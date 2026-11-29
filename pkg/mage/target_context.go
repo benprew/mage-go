@@ -338,7 +338,7 @@ func hasTargetCostReduction(card *Card) bool {
 func (g *Game) SpellMaxXByTargetCount(controller uuid.UUID, card *Card, candidates []uuid.UUID) []int {
 	cost := card.ManaCost()
 	targets := card.CastTargets()
-	if !cost.HasX || len(targets) != 1 || targets[0].Min() != 1 || targets[0].Max() <= 1 ||
+	if !cost.HasX || len(targets) != 1 || targets[0].Min() > 1 || targets[0].Max() <= 1 ||
 		TargetsUseX(targets) || hasTargetCostReduction(card) {
 		return nil
 	}

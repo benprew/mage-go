@@ -244,6 +244,21 @@ func TestFork(t *testing.T) {
 }
 
 func TestFireball(t *testing.T) {
+	t.Run("zero_targets_deals_no_damage", func(t *testing.T) {
+		g := gametest.NewTestGame(t)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Mountain", 3)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Grizzly Bears")
+		g.AddCard(core.ZoneHand, gametest.PlayerA, "Fireball")
+		g.CastSpellWithX(1, core.PrecombatMain, gametest.PlayerA, "Fireball", 2)
+		g.StopAt(1, core.BeginCombat)
+		g.Execute()
+
+		g.AssertGraveyardCount(gametest.PlayerA, "Fireball", 1)
+		g.AssertLife(gametest.PlayerA, 20)
+		g.AssertLife(gametest.PlayerB, 20)
+		g.AssertPermanentCount(gametest.PlayerB, "Grizzly Bears", 1)
+	})
+
 	t.Run("single_target_deals_X_damage", func(t *testing.T) {
 		g := gametest.NewTestGame(t)
 		g.AddCard(core.ZoneHand, gametest.PlayerA, "Fireball")

@@ -304,6 +304,7 @@
 //
 // # Targeting Helpers
 //
+// A player can select zero targets with [TargetDamageAnyNumberOfTargets].
 // Compose characteristic restrictions with [ObjectAnd], [IsCardType], and
 // [ManaValueIs]. For example, an artifact with mana value X uses:
 //

@@ -625,11 +625,11 @@ func TargetDamageAnyTarget() Target {
 	}
 }
 
-// TargetDamageAnyNumberOfTargets creates a target that selects any number (1 or more)
-// of creatures, planeswalkers, or players ("any number of targets").
+// TargetDamageAnyNumberOfTargets lets a player select zero or more creatures,
+// planeswalkers, or players for damage.
 func TargetDamageAnyNumberOfTargets() Target {
 	return &DamageAnyTarget{
-		min: 1, max: 100,
+		min: 0, max: 100,
 	}
 }
 
