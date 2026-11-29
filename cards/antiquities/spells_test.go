@@ -144,28 +144,17 @@ func TestDetonate(t *testing.T) {
 		g.AssertLife(gametest.PlayerB, 17) // 3 damage
 	})
 
-	t.Run("snapshot offers Detonate for affordable non-zero CMC artifact", func(t *testing.T) {
+	t.Run("snapshot offers each affordable artifact at its mana value", func(t *testing.T) {
 		g := gametest.NewTestGame(t)
-		for range 5 {
-			g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Mountain")
-		}
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Mountain", 5)
 		g.AddCard(core.ZoneHand, gametest.PlayerA, "Detonate")
+		ornithopter := g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Ornithopter")
 		tome := g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Jayemdae Tome")
 		colossus := g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Colossus of Sardia")
 		g.StopAt(1, core.PrecombatMain)
 		g.Execute()
 
-		playerAID := g.AllPlayers()[0].PlayerID()
-		var tomePermID, colossusPermID uuid.UUID
-		for _, perm := range g.AllBattlefield() {
-			switch perm.Card.ID() {
-			case tome:
-				tomePermID = perm.ID()
-			case colossus:
-				colossusPermID = perm.ID()
-			}
-		}
-
+		playerAID := g.GetPlayer(gametest.PlayerA).PlayerID()
 		actions := interactive.GetAvailableActions(g.Game, playerAID)
 		var detonateOpt *interactive.ActionOption
 		for i := range actions {
@@ -175,13 +164,26 @@ func TestDetonate(t *testing.T) {
 			}
 		}
 		if detonateOpt == nil {
-			t.Fatal("expected Detonate to be offered in GetAvailableActions when CMC 4 artifact is affordable")
+			t.Fatal("Detonate is missing from the available actions")
 		}
-		if !slices.Contains(detonateOpt.ValidTargets, tomePermID) {
-			t.Errorf("expected ValidTargets %v to contain Jayemdae Tome (%v)", detonateOpt.ValidTargets, tomePermID)
+		if !slices.Contains(detonateOpt.ValidTargets, ornithopter) || !slices.Contains(detonateOpt.ValidTargets, tome) {
+			t.Errorf("targets %v must include Ornithopter and Jayemdae Tome", detonateOpt.ValidTargets)
 		}
-		if slices.Contains(detonateOpt.ValidTargets, colossusPermID) {
-			t.Errorf("expected ValidTargets %v not to contain unaffordable Colossus of Sardia (%v, CMC 9)", detonateOpt.ValidTargets, colossusPermID)
+		if slices.Contains(detonateOpt.ValidTargets, colossus) {
+			t.Errorf("targets %v include unaffordable Colossus of Sardia", detonateOpt.ValidTargets)
+		}
+		options := detonateOpt.XTargetOptions
+		if len(options) != 2 {
+			t.Fatalf("expected target options for X=0 and X=4, got %+v", options)
+		}
+		for i, want := range []struct {
+			x      int
+			target uuid.UUID
+		}{{x: 0, target: ornithopter}, {x: 4, target: tome}} {
+			option := options[i]
+			if option.XValue != want.x || len(option.Candidates) != 1 || !slices.Equal(option.Candidates[0], []uuid.UUID{want.target}) {
+				t.Errorf("option %+v, want X=%d with only target %v", option, want.x, want.target)
+			}
 		}
 	})
 

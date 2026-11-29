@@ -1,7 +1,9 @@
 package thedark
 
 import (
+	"slices"
 	"testing"
+	"uuid"
 
 	_ "github.com/benprew/mage-go/cards/legends"
 	_ "github.com/benprew/mage-go/cards/limited"
@@ -205,6 +207,40 @@ func TestStoneCalendar(t *testing.T) {
 	g.Execute()
 
 	g.AssertPermanentCount(gametest.PlayerA, "Grizzly Bears", 1)
+}
+
+func TestStoneCalendarReducesFireballCost(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		x           int
+		targetCount int
+	}{
+		{name: "one generic mana for X", x: 1, targetCount: 0},
+		{name: "one generic mana for the second target", x: 0, targetCount: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := gametest.NewTestGame(t)
+			g.SetStep(core.PrecombatMain)
+			g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Stone Calendar")
+			g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Mountain")
+			g.AddCard(core.ZoneHand, gametest.PlayerA, "Fireball")
+			player := g.GetPlayer(gametest.PlayerA)
+			fireball := player.Hand()[0]
+			a := player.PlayerID()
+			b := g.GetPlayer(gametest.PlayerB).PlayerID()
+			candidates := []uuid.UUID{a, b}
+
+			if limits := g.SpellMaxXByTargetCount(a, fireball, candidates); !slices.Equal(limits, []int{1, 0}) {
+				t.Errorf("max X for one and two targets = %v, want [1 0]", limits)
+			}
+			if err := g.CastSpellByID(a, fireball.ID(), candidates[:tc.targetCount], tc.x); err != nil {
+				t.Fatalf("cast Fireball at X=%d with %d targets and one Mountain: %v", tc.x, tc.targetCount, err)
+			}
+			g.ResolveStack()
+			g.AssertTapped(gametest.PlayerA, "Mountain", true)
+			g.AssertGraveyardCount(gametest.PlayerA, "Fireball", 1)
+		})
+	}
 }
 
 func TestTormodsCrypt(t *testing.T) {

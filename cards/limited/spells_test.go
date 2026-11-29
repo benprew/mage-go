@@ -2,6 +2,7 @@ package limited
 
 import (
 	"testing"
+	"uuid"
 
 	"github.com/benprew/mage-go/pkg/mage/core"
 	"github.com/benprew/mage-go/pkg/mage/gametest"
@@ -284,6 +285,29 @@ func TestFireball(t *testing.T) {
 		g.AssertLife(gametest.PlayerB, 18)
 	})
 
+	t.Run("two_targets_at_zero_X_cost_two_mana", func(t *testing.T) {
+		g := gametest.NewTestGame(t)
+		g.SetStep(core.PrecombatMain)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Mountain", 2)
+		g.AddCard(core.ZoneHand, gametest.PlayerA, "Fireball")
+		a := g.GetPlayer(gametest.PlayerA).PlayerID()
+		b := g.GetPlayer(gametest.PlayerB).PlayerID()
+		targets := []uuid.UUID{a, b}
+
+		if err := g.CastSpellByName(a, "Fireball", targets, 0); err != nil {
+			t.Fatalf("cast Fireball at X=0 with two targets: %v", err)
+		}
+		for _, land := range g.AllBattlefield() {
+			if !land.Tapped {
+				t.Error("Fireball must use both Mountains")
+			}
+		}
+		g.ResolveStack()
+		g.AssertGraveyardCount(gametest.PlayerA, "Fireball", 1)
+		g.AssertLife(gametest.PlayerA, 20)
+		g.AssertLife(gametest.PlayerB, 20)
+	})
+
 	t.Run("three_targets_divided_evenly_rounded_down", func(t *testing.T) {
 		g := gametest.NewTestGame(t)
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Mountain", 8)
@@ -345,6 +369,23 @@ func TestFireball(t *testing.T) {
 		g.AssertPermanentCount(gametest.PlayerB, "Grizzly Bears", 1)
 		g.AssertLife(gametest.PlayerB, 20)
 	})
+}
+
+func TestDisintegrateCastWithZeroX(t *testing.T) {
+	g := gametest.NewTestGame(t)
+	g.SetStep(core.PrecombatMain)
+	g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Mountain")
+	g.AddCard(core.ZoneHand, gametest.PlayerA, "Disintegrate")
+	a := g.GetPlayer(gametest.PlayerA).PlayerID()
+	b := g.GetPlayer(gametest.PlayerB).PlayerID()
+
+	if err := g.CastSpellByName(a, "Disintegrate", []uuid.UUID{b}, 0); err != nil {
+		t.Fatalf("cast Disintegrate at X=0: %v", err)
+	}
+	g.ResolveStack()
+	g.AssertTapped(gametest.PlayerA, "Mountain", true)
+	g.AssertGraveyardCount(gametest.PlayerA, "Disintegrate", 1)
+	g.AssertLife(gametest.PlayerB, 20)
 }
 
 func TestShock(t *testing.T) {
