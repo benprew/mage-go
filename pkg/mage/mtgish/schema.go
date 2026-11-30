@@ -218,10 +218,13 @@ func (c MtgishCard) ToCardDefinitionSpec() (spec mage.CardDefinitionSpec, err er
 		spec.TypeLine.SuperTypes = append(spec.TypeLine.SuperTypes, kind)
 	}
 	spec.TypeLine.SubTypes = slices.Clone(c.Typeline.Subtypes)
+	for i, subtype := range spec.TypeLine.SubTypes {
+		spec.TypeLine.SubTypes[i] = oracleSubtype(subtype)
+	}
 	if c.ManaCost == nil && !slices.Contains(spec.TypeLine.CardTypes, core.TypeLand) {
 		return spec, diagnostic("/ManaCost", EngineGap, "", "", "the engine cannot preserve an absent nonland mana cost")
 	}
-	spec.ManaCost, err = mtgishBaseManaCost(c.ManaCost)
+	spec.ManaCost, err = mtgishBaseManaCost(c.ManaCost, "/ManaCost")
 	if err != nil {
 		return spec, err
 	}
@@ -247,7 +250,7 @@ func (c MtgishCard) ToCardDefinitionSpec() (spec mage.CardDefinitionSpec, err er
 	return spec, nil
 }
 
-func mtgishBaseManaCost(symbols []MtgishManaSymbol) (core.ManaCost, error) {
+func mtgishBaseManaCost(symbols []MtgishManaSymbol, path string) (core.ManaCost, error) {
 	var cost core.ManaCost
 	hybrids := map[string]core.HybridSymbol{
 		"ManaCostWU": {A: core.White, B: core.Blue},
@@ -263,7 +266,7 @@ func mtgishBaseManaCost(symbols []MtgishManaSymbol) (core.ManaCost, error) {
 	}
 	var total int64
 	for i, symbol := range symbols {
-		path := indexPath("/ManaCost", i)
+		path := indexPath(path, i)
 		if err := symbol.validate(path); err != nil {
 			return core.ManaCost{}, err
 		}
@@ -302,6 +305,20 @@ func mtgishBaseManaCost(symbols []MtgishManaSymbol) (core.ManaCost, error) {
 		}
 	}
 	return cost, nil
+}
+
+var oracleSubtypes = map[string]string{
+	"AssemblyWorker": "Assembly-Worker",
+	"PowerPlant":     "Power-Plant",
+	"TimeLord":       "Time Lord",
+	"Urzas":          "Urza's",
+}
+
+func oracleSubtype(subtype string) string {
+	if name, ok := oracleSubtypes[subtype]; ok {
+		return name
+	}
+	return subtype
 }
 
 // ParseMtgishJSON reads one complete card record and checks its structure.

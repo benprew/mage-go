@@ -12,7 +12,7 @@ func TestDwarvenRuins(t *testing.T) {
 	t.Run("taps for red mana", func(t *testing.T) {
 		g := gametest.NewTestGame(t)
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Dwarven Ruins")
-		g.ActivateAbility(1, core.PrecombatMain, gametest.PlayerA, "Dwarven Ruins")
+		g.ActivateAbilityIndex(1, core.PrecombatMain, gametest.PlayerA, "Dwarven Ruins", 1)
 		g.StopAt(1, core.BeginCombat)
 		g.Execute()
 		pool := g.AllPlayers()[0].ManaPool()
@@ -24,8 +24,7 @@ func TestDwarvenRuins(t *testing.T) {
 	t.Run("sacrifice for two red mana", func(t *testing.T) {
 		g := gametest.NewTestGame(t)
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Dwarven Ruins")
-		// Activate the sacrifice ability (second ability)
-		g.ActivateAbility(1, core.PrecombatMain, gametest.PlayerA, "Dwarven Ruins")
+		g.ActivateAbilityIndex(1, core.PrecombatMain, gametest.PlayerA, "Dwarven Ruins", 2)
 		g.StopAt(1, core.BeginCombat)
 		g.Execute()
 		g.AssertPermanentCount(gametest.PlayerA, "Dwarven Ruins", 0)
@@ -36,7 +35,7 @@ func TestEbonStronghold(t *testing.T) {
 	t.Run("sacrifice for two black mana", func(t *testing.T) {
 		g := gametest.NewTestGame(t)
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Ebon Stronghold")
-		g.ActivateAbility(1, core.PrecombatMain, gametest.PlayerA, "Ebon Stronghold")
+		g.ActivateAbilityIndex(1, core.PrecombatMain, gametest.PlayerA, "Ebon Stronghold", 2)
 		g.StopAt(1, core.BeginCombat)
 		g.Execute()
 		g.AssertPermanentCount(gametest.PlayerA, "Ebon Stronghold", 0)
@@ -47,7 +46,7 @@ func TestHavenwoodBattleground(t *testing.T) {
 	t.Run("sacrifice for two green mana", func(t *testing.T) {
 		g := gametest.NewTestGame(t)
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Havenwood Battleground")
-		g.ActivateAbility(1, core.PrecombatMain, gametest.PlayerA, "Havenwood Battleground")
+		g.ActivateAbilityIndex(1, core.PrecombatMain, gametest.PlayerA, "Havenwood Battleground", 2)
 		g.StopAt(1, core.BeginCombat)
 		g.Execute()
 		g.AssertPermanentCount(gametest.PlayerA, "Havenwood Battleground", 0)
@@ -58,7 +57,7 @@ func TestRuinsOfTrokair(t *testing.T) {
 	t.Run("sacrifice for two white mana", func(t *testing.T) {
 		g := gametest.NewTestGame(t)
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Ruins of Trokair")
-		g.ActivateAbility(1, core.PrecombatMain, gametest.PlayerA, "Ruins of Trokair")
+		g.ActivateAbilityIndex(1, core.PrecombatMain, gametest.PlayerA, "Ruins of Trokair", 2)
 		g.StopAt(1, core.BeginCombat)
 		g.Execute()
 		g.AssertPermanentCount(gametest.PlayerA, "Ruins of Trokair", 0)
@@ -69,7 +68,7 @@ func TestSvyeluniteTemple(t *testing.T) {
 	t.Run("sacrifice for two blue mana", func(t *testing.T) {
 		g := gametest.NewTestGame(t)
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Svyelunite Temple")
-		g.ActivateAbility(1, core.PrecombatMain, gametest.PlayerA, "Svyelunite Temple")
+		g.ActivateAbilityIndex(1, core.PrecombatMain, gametest.PlayerA, "Svyelunite Temple", 2)
 		g.StopAt(1, core.BeginCombat)
 		g.Execute()
 		g.AssertPermanentCount(gametest.PlayerA, "Svyelunite Temple", 0)

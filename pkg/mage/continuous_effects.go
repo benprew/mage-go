@@ -505,23 +505,33 @@ func PreventFromAttackingIfDefendingPlayerControls(filter PermanentFilter) Conti
 	})
 }
 
-// BoostAllCreatures creates a continuous effect that boosts all matching creatures
-// except the source (typical lord behavior).
-func BoostAllCreatures(power, toughness int, filter PermanentFilter, duration Duration) ContinuousEffect {
-	return FuncContinuousEffect(LayerPT, duration, func(g *Game, sourceID uuid.UUID) error {
-		for _, p := range g.zones.battlefield {
-			if !p.HasType(TypeCreature) || p.ID() == sourceID {
-				continue
-			}
-			if !filter.Match(p, g) {
-				continue
-			}
-			p = g.MutablePermanent(p.ID())
-			if p == nil {
-				continue
-			}
+// BoostMatchingPermanents changes power and toughness for each matching permanent.
+func BoostMatchingPermanents(power, toughness int, filter ObjectFilter) ContinuousEffect {
+	return matchingPermanentsEffect(LayerPT, filter, func(g *Game, p *Permanent) {
+		p = g.MutablePermanent(p.ID())
+		if p != nil {
 			p.powerBonus += power
 			p.toughBonus += toughness
+		}
+	})
+}
+
+// GrantKeywordToMatchingPermanents gives a keyword to each matching permanent.
+func GrantKeywordToMatchingPermanents(keyword Keyword, filter ObjectFilter) ContinuousEffect {
+	return matchingPermanentsEffect(LayerAbility, filter, func(g *Game, p *Permanent) {
+		g.effects.GrantAttr(p.ID(), keyword)
+	})
+}
+
+func matchingPermanentsEffect(layer Layer, filter ObjectFilter, apply func(*Game, *Permanent)) ContinuousEffect {
+	return FuncContinuousEffect(layer, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		source := g.FindPermanent(sourceID)
+		if source == nil {
+			return nil
+		}
+		ctx := AbilityContext{SourceID: sourceID, Controller: source.ControllerID()}
+		for _, permanent := range g.FilterBattlefield(filter.Permanents(ctx)) {
+			apply(g, permanent)
 		}
 		return nil
 	})

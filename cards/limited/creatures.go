@@ -15,14 +15,6 @@ func init() {
 func registerCreatures() {
 	// ===== WHITE CREATURES =====
 
-	Register("White Knight", func() *Card {
-		return NewCreature("White Knight", "{W}{W}", 2, 2,
-			WithSubTypes("Human", "Knight"),
-			WithKeyword(FirstStrike),
-			WithAbility(ProtectionFromColor(Black)),
-		)
-	})
-
 	Register("Northern Paladin", func() *Card {
 		return NewCreature("Northern Paladin", "{2}{W}{W}", 3, 3,
 			WithSubTypes("Human", "Knight"),
@@ -54,15 +46,6 @@ func registerCreatures() {
 		)
 	})
 
-	Register("Phantasmal Forces", func() *Card {
-		return NewCreature("Phantasmal Forces", "{3}{U}", 4, 1,
-			WithSubTypes("Illusion"),
-			WithKeyword(Flying),
-			// At the beginning of your upkeep, sacrifice Phantasmal Forces unless you pay {U}.
-			WithAbility(SacrificeAtUpkeepUnlessPay("{U}")),
-		)
-	})
-
 	Register("Clone", func() *Card {
 		return NewCreature("Clone", "{3}{U}", 0, 0,
 			WithSubTypes("Shapeshifter"),
@@ -71,43 +54,6 @@ func registerCreatures() {
 	})
 
 	// ===== BLACK CREATURES =====
-
-	Register("Black Knight", func() *Card {
-		return NewCreature("Black Knight", "{B}{B}", 2, 2,
-			WithSubTypes("Human", "Knight"),
-			WithKeyword(FirstStrike),
-			WithAbility(ProtectionFromColor(White)),
-		)
-	})
-
-	Register("Bog Wraith", func() *Card {
-		return NewCreature("Bog Wraith", "{3}{B}", 3, 3,
-			WithSubTypes("Wraith"),
-			WithKeyword(Swampwalk),
-		)
-	})
-
-	Register("Drudge Skeletons", func() *Card {
-		return NewCreature("Drudge Skeletons", "{1}{B}", 1, 1,
-			WithSubTypes("Skeleton"),
-			// {B}: Regenerate Drudge Skeletons.
-			WithActivatedAbility(
-				RegenerateSource(),
-				ManaCostOf("{B}"),
-			),
-		)
-	})
-
-	Register("Frozen Shade", func() *Card {
-		return NewCreature("Frozen Shade", "{2}{B}", 0, 1,
-			WithSubTypes("Shade"),
-			// {B}: +1/+1 until end of turn
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(1)).Targeting(ToSource()),
-				ManaCostOf("{B}"),
-			),
-		)
-	})
 
 	Register("Hypnotic Specter", func() *Card {
 		return NewCreature("Hypnotic Specter", "{1}{B}{B}", 2, 2,
@@ -171,18 +117,6 @@ func registerCreatures() {
 			WithKeyword(Flying),
 			// Whenever a creature dealt damage by Sengir Vampire this turn dies, put a +1/+1 counter on Sengir Vampire
 			WithAbility(CreatureDealtDamageBySourceDiesTrigger(AddCounters(P1P1, Fixed(1)).Targeting(ToSource()), false)),
-		)
-	})
-
-	Register("Will-o'-the-Wisp", func() *Card {
-		return NewCreature("Will-o'-the-Wisp", "{B}", 0, 1,
-			WithSubTypes("Spirit"),
-			WithKeyword(Flying),
-			// {B}: Regenerate Will-o'-the-Wisp.
-			WithActivatedAbility(
-				RegenerateSource(),
-				ManaCostOf("{B}"),
-			),
 		)
 	})
 
@@ -255,29 +189,6 @@ func registerCreatures() {
 		)
 	})
 
-	Register("Goblin Balloon Brigade", func() *Card {
-		return NewCreature("Goblin Balloon Brigade", "{R}", 1, 1,
-			WithSubTypes("Goblin", "Warrior"),
-			// {R}: Goblin Balloon Brigade gains flying until end of turn.
-			WithActivatedAbility(
-				GrantKeyword(Flying).Targeting(ToSource()),
-				ManaCostOf("{R}"),
-			),
-		)
-	})
-
-	Register("Granite Gargoyle", func() *Card {
-		return NewCreature("Granite Gargoyle", "{2}{R}", 2, 2,
-			WithSubTypes("Gargoyle"),
-			WithKeyword(Flying),
-			// {R}: +0/+1 until end of turn
-			WithActivatedAbility(
-				Boost(Fixed(0), Fixed(1)).Targeting(ToSource()),
-				ManaCostOf("{R}"),
-			),
-		)
-	})
-
 	// Ironclaw Orcs {1}{R}
 	// Creature — Orc
 	// 2/2
@@ -286,29 +197,6 @@ func registerCreatures() {
 		return NewCreature("Ironclaw Orcs", "{1}{R}", 2, 2,
 			WithSubTypes("Orc"),
 			WithStaticAbility(SourceCanBlockOnly(HasPowerLTE(1))),
-		)
-	})
-
-	Register("Shivan Dragon", func() *Card {
-		return NewCreature("Shivan Dragon", "{4}{R}{R}", 5, 5,
-			WithSubTypes("Dragon"),
-			WithKeyword(Flying),
-			// {R}: +1/+0 until end of turn (firebreathing)
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()),
-				ManaCostOf("{R}"),
-			),
-		)
-	})
-
-	Register("Uthden Troll", func() *Card {
-		return NewCreature("Uthden Troll", "{2}{R}", 2, 2,
-			WithSubTypes("Troll"),
-			// {R}: Regenerate Uthden Troll.
-			WithActivatedAbility(
-				RegenerateSource(),
-				ManaCostOf("{R}"),
-			),
 		)
 	})
 
@@ -336,17 +224,6 @@ func registerCreatures() {
 		)
 	})
 
-	Register("Goblin King", func() *Card {
-		return NewCreature("Goblin King", "{1}{R}{R}", 2, 2,
-			WithSubTypes("Goblin"),
-			// Other Goblin creatures get +1/+1 and mountainwalk
-			WithStaticAbility(
-				BoostAllCreatures(1, 1, HasSubType("Goblin"), WhileOnBattlefield),
-				GrantKeywordToAll(Mountainwalk, HasSubType("Goblin")),
-			),
-		)
-	})
-
 	// ===== GREEN CREATURES =====
 
 	Register("Force of Nature", func() *Card {
@@ -371,26 +248,10 @@ func registerCreatures() {
 		)
 	})
 
-	Register("Shanodin Dryads", func() *Card {
-		return NewCreature("Shanodin Dryads", "{G}", 1, 1,
-			WithSubTypes("Nymph", "Dryad"),
-			WithKeyword(Forestwalk),
-		)
-	})
-
 	Register("Thicket Basilisk", func() *Card {
 		return NewCreature("Thicket Basilisk", "{3}{G}{G}", 2, 4,
 			WithSubTypes("Basilisk"),
 			WithKeyword(BasiliskTouch),
-		)
-	})
-
-	Register("Birds of Paradise", func() *Card {
-		return NewCreature("Birds of Paradise", "{G}", 0, 1,
-			WithSubTypes("Bird"),
-			WithKeyword(Flying),
-			// {T}: Add one mana of any color.
-			WithAnyColorMana(),
 		)
 	})
 
@@ -416,56 +277,6 @@ func registerCreatures() {
 			// P/T equal to number of non-Wall creatures you control
 			WithStaticAbility(
 				PTEqualsControlledCount(And(IsCreature, Not(HasSubType("Wall")))),
-			),
-		)
-	})
-
-	// ===== WALLS =====
-
-	Register("Wall of Bone", func() *Card {
-		return NewCreature("Wall of Bone", "{2}{B}", 1, 4,
-			WithSubTypes("Wall", "Skeleton"),
-			WithKeyword(Defender),
-			// {B}: Regenerate Wall of Bone.
-			WithActivatedAbility(
-				RegenerateSource(),
-				ManaCostOf("{B}"),
-			),
-		)
-	})
-
-	Register("Wall of Brambles", func() *Card {
-		return NewCreature("Wall of Brambles", "{2}{G}", 2, 3,
-			WithSubTypes("Wall", "Plant"),
-			WithKeyword(Defender),
-			// {G}: Regenerate Wall of Brambles.
-			WithActivatedAbility(
-				RegenerateSource(),
-				ManaCostOf("{G}"),
-			),
-		)
-	})
-
-	Register("Wall of Fire", func() *Card {
-		return NewCreature("Wall of Fire", "{1}{R}{R}", 0, 5,
-			WithSubTypes("Wall"),
-			WithKeyword(Defender),
-			// {R}: +1/+0 until end of turn
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()),
-				ManaCostOf("{R}"),
-			),
-		)
-	})
-
-	Register("Wall of Water", func() *Card {
-		return NewCreature("Wall of Water", "{1}{U}{U}", 0, 5,
-			WithSubTypes("Wall"),
-			WithKeyword(Defender),
-			// {U}: +1/+0 until end of turn
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()),
-				ManaCostOf("{U}"),
 			),
 		)
 	})
@@ -503,31 +314,7 @@ func registerCreatures() {
 		)
 	})
 
-	Register("Living Wall", func() *Card {
-		return NewCreature("Living Wall", "{4}", 0, 6,
-			WithSubTypes("Wall"),
-			WithCardType(TypeArtifact),
-			WithKeyword(Defender),
-			// {1}: Regenerate Living Wall.
-			WithActivatedAbility(
-				RegenerateSource(),
-				GenericCost(1),
-			),
-		)
-	})
-
 	// ===== LORD/ANTHEM CREATURES =====
-
-	Register("Lord of Atlantis", func() *Card {
-		return NewCreature("Lord of Atlantis", "{U}{U}", 2, 2,
-			WithSubTypes("Merfolk"),
-			// Other Merfolk creatures get +1/+1 and islandwalk
-			WithStaticAbility(
-				BoostAllCreatures(1, 1, HasSubType("Merfolk"), WhileOnBattlefield),
-				GrantKeywordToAll(Islandwalk, HasSubType("Merfolk")),
-			),
-		)
-	})
 
 	Register("Zombie Master", func() *Card {
 		return NewCreature("Zombie Master", "{1}{B}{B}", 2, 3,

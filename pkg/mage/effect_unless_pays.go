@@ -9,6 +9,7 @@ import "fmt"
 // opponent, etc. The cost is paid via Game's standard cost machinery
 // (it's not a CostFunc — pass any Cost, e.g. ManaCostOf("{3}") or
 // LifeCost(2)).
+// Use an empty prompt to describe the unpaid effect in the choice.
 func UnlessTargetPays(payer PlayerSelector, cost Cost, prompt string, ifNotPaid Effect) Effect {
 	text := fmt.Sprintf("%s unless %s pays %s", ifNotPaid.Text(), payer.Text(), cost.Text())
 	return newIfPlayerPays(payer, cost, text, prompt, nil, ifNotPaid)

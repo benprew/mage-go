@@ -123,6 +123,20 @@ func ObjectHasKeyword(kw Keyword) ObjectFilter {
 	return CharacteristicFilter(kw.String(), func(o ObjectView, _ GameReader) bool { return o.ViewHasKeyword(kw) })
 }
 
+// ObjectIsUntapped tests the tap status of a permanent.
+func ObjectIsUntapped() ObjectFilter {
+	return CharacteristicFilter("untapped", func(o ObjectView, _ GameReader) bool {
+		switch view := o.(type) {
+		case livePermanentView:
+			return !view.p.Tapped
+		case *PermanentLKI:
+			return view.Snapshot != nil && !view.Snapshot.Tapped
+		default:
+			return false
+		}
+	})
+}
+
 // ObjectHasColor tests the current color.
 func ObjectHasColor(color Color) ObjectFilter {
 	return CharacteristicFilter(color.String(), func(o ObjectView, _ GameReader) bool { return slices.Contains(o.ViewColors(), color) })

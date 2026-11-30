@@ -20,12 +20,17 @@ func Compile(card MtgishCard) (*mage.CardDefinition, error) {
 	}
 	hasSpellActions := false
 	for i, raw := range card.Rules {
-		ability, err := compileRule(raw, indexPath("/Rules", i), hasSpellActions)
+		ability, err := compileRule(raw, indexPath("/Rules", i), hasSpellActions, &spec)
 		if err != nil {
 			return nil, withCard(err, card.Name)
 		}
-		spec.Abilities = append(spec.Abilities, ability)
-		hasSpellActions = hasSpellActions || ability.Type() == core.AbilitySpell
+		if ability != nil {
+			spec.Abilities = append(spec.Abilities, ability)
+			hasSpellActions = hasSpellActions || ability.Type() == core.AbilitySpell
+		}
+	}
+	if isAura(&spec) && len(spec.CastTargets) == 0 {
+		return nil, withCard(diagnostic("/Rules", InvalidInput, "_Rule", "EnchantPermanent", "an Aura requires an enchant restriction"), card.Name)
 	}
 	if slices.Contains(spec.TypeLine.CardTypes, core.TypeLand) {
 		seen := make(map[core.Color]bool)
@@ -112,6 +117,17 @@ func (n taggedNode) decodeArgs(value any) error {
 	return nil
 }
 
+func (n taggedNode) stringArg() (string, error) {
+	var value string
+	if err := n.decodeArgs(&value); err != nil {
+		return "", err
+	}
+	if value == "" {
+		return "", n.errorAt(n.argsPath(), InvalidInput, "expected a nonempty string")
+	}
+	return value, nil
+}
+
 func (n taggedNode) tuple(size int) ([]json.RawMessage, error) {
 	var args []json.RawMessage
 	if err := n.decodeArgs(&args); err != nil {
@@ -123,18 +139,26 @@ func (n taggedNode) tuple(size int) ([]json.RawMessage, error) {
 	return args, nil
 }
 
-func requireNullaryTag(raw json.RawMessage, family, tag, path string) error {
+func expectTag(raw json.RawMessage, family, tag, path string) (taggedNode, error) {
 	node, err := decodeTaggedNode(raw, family, path)
 	if err != nil {
-		return err
+		return taggedNode{}, err
 	}
 	if node.Tag != tag {
-		return node.unsupported()
+		return taggedNode{}, node.unsupported()
+	}
+	return node, nil
+}
+
+func requireNullaryTag(raw json.RawMessage, family, tag, path string) error {
+	node, err := expectTag(raw, family, tag, path)
+	if err != nil {
+		return err
 	}
 	return node.rejectArgs()
 }
 
-func compileRule(raw json.RawMessage, path string, hasSpellActions bool) (mage.Ability, error) {
+func compileRule(raw json.RawMessage, path string, hasSpellActions bool, spec *mage.CardDefinitionSpec) (mage.Ability, error) {
 	if err := validateJSONDepth(raw, path, 2); err != nil {
 		return nil, err
 	}
@@ -150,6 +174,31 @@ func compileRule(raw json.RawMessage, path string, hasSpellActions bool) (mage.A
 	}
 
 	switch node.Tag {
+	case "Landwalk":
+		attr, err := compileLandwalk(node.Args, node.argsPath())
+		if err != nil {
+			return nil, err
+		}
+		return mage.NewAttributeAbility(attr), nil
+	case "Protection":
+		return compileProtection(node.Args, node.argsPath())
+	case "Rampage":
+		var amount int32
+		if err := node.decodeArgs(&amount); err != nil {
+			return nil, err
+		}
+		if amount <= 0 {
+			return nil, node.errorAt(node.argsPath(), InvalidInput, "rampage requires a positive amount")
+		}
+		return mage.RampageTrigger(int(amount)), nil
+	case "EachPermanentRuleEffect":
+		return compileLandwalkWaiver(node)
+	case "TriggerA":
+		return compileTriggerRule(node)
+	case "EnchantPermanent":
+		return nil, compileEnchant(node, spec)
+	case "PermanentLayerEffect", "EachPermanentLayerEffect":
+		return compileStaticLayers(node, spec)
 	case "SpellActions":
 		if hasSpellActions {
 			return nil, node.errorAt(path, UnsupportedConstruct, "multiple SpellActions sections")
@@ -163,11 +212,13 @@ func compileRule(raw json.RawMessage, path string, hasSpellActions bool) (mage.A
 		if err != nil {
 			return nil, err
 		}
-		cost, err := compileCost(args[0], indexPath(node.argsPath(), 0))
+		costs, err := compileCosts(args[0], indexPath(node.argsPath(), 0))
 		if err != nil {
 			return nil, err
 		}
-		return compileActionDefinition(args[1], indexPath(node.argsPath(), 1), mage.ActionActivated, cost)
+		return compileActionDefinition(args[1], indexPath(node.argsPath(), 1), mage.ActionActivated, costs)
+	case "AsPermanentEnters":
+		return compileEntersTapped(node)
 	default:
 		return nil, node.errorAt(path, UnsupportedConstruct, fmt.Sprintf("unsupported rule %q", node.Tag))
 	}

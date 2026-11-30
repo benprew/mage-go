@@ -184,28 +184,6 @@ func registerEnchantments() {
 		)
 	})
 
-	// Crevasse {2}{R}
-	// Enchantment
-	// Creatures with mountainwalk can be blocked as though they didn't have mountainwalk.
-	Register("Crevasse", func() *Card {
-		return NewEnchantment("Crevasse", "{2}{R}",
-			WithStaticAbility(
-				NullifyLandwalkEffect(Mountainwalk),
-			),
-		)
-	})
-
-	// Deadfall {2}{G}
-	// Enchantment
-	// Creatures with forestwalk can be blocked as though they didn't have forestwalk.
-	Register("Deadfall", func() *Card {
-		return NewEnchantment("Deadfall", "{2}{G}",
-			WithStaticAbility(
-				NullifyLandwalkEffect(Forestwalk),
-			),
-		)
-	})
-
 	// Demonic Torment {2}{B}
 	// Enchantment — Aura
 	// Enchant creature
@@ -241,14 +219,6 @@ func registerEnchantments() {
 				// XXX: needs game draw mechanic — when last counter is removed, game is a draw
 			)),
 		)
-	})
-
-	// Divine Transformation {2}{W}{W}
-	// Enchantment — Aura
-	// Enchant creature
-	// Enchanted creature gets +3/+3.
-	Register("Divine Transformation", func() *Card {
-		return NewBoostAura("Divine Transformation", "{2}{W}{W}", 3, 3)
 	})
 
 	// Dream Coat {U}
@@ -295,18 +265,6 @@ func registerEnchantments() {
 		)
 	})
 
-	// Eternal Warrior {R}
-	// Enchantment — Aura
-	// Enchant creature
-	// Enchanted creature has vigilance.
-	Register("Eternal Warrior", func() *Card {
-		return NewAura("Eternal Warrior", "{R}",
-			WithStaticAbility(
-				GrantAbilityToAttached(Vigilance, AttachAura),
-			),
-		)
-	})
-
 	// Field of Dreams {U}
 	// World Enchantment
 	// Players play with the top card of their libraries revealed.
@@ -345,14 +303,6 @@ func registerEnchantments() {
 		)
 	})
 
-	// Giant Strength {R}{R}
-	// Enchantment — Aura
-	// Enchant creature
-	// Enchanted creature gets +2/+2.
-	Register("Giant Strength", func() *Card {
-		return NewBoostAura("Giant Strength", "{R}{R}", 2, 2)
-	})
-
 	// Gravity Sphere {2}{R}
 	// World Enchantment
 	// All creatures lose flying.
@@ -361,17 +311,6 @@ func registerEnchantments() {
 			WithSuperTypes(SuperWorld),
 			WithStaticAbility(
 				RevokeKeywordFromAll(Flying, AnyPermanent),
-			),
-		)
-	})
-
-	// Great Wall {2}{W}
-	// Enchantment
-	// Creatures with plainswalk can be blocked as though they didn't have plainswalk.
-	Register("Great Wall", func() *Card {
-		return NewEnchantment("Great Wall", "{2}{W}",
-			WithStaticAbility(
-				NullifyLandwalkEffect(Plainswalk),
 			),
 		)
 	})
@@ -425,14 +364,6 @@ func registerEnchantments() {
 				WithTarget(TargetCreature(HasColorFilter(Black))),
 			),
 		)
-	})
-
-	// Immolation {R}
-	// Enchantment — Aura
-	// Enchant creature
-	// Enchanted creature gets +2/-2.
-	Register("Immolation", func() *Card {
-		return NewBoostAura("Immolation", "{R}", 2, -2)
 	})
 
 	// Imprison {B}
@@ -892,17 +823,6 @@ func registerEnchantments() {
 		)
 	})
 
-	// Quagmire {2}{B}
-	// Enchantment
-	// Creatures with swampwalk can be blocked as though they didn't have swampwalk.
-	Register("Quagmire", func() *Card {
-		return NewEnchantment("Quagmire", "{2}{B}",
-			WithStaticAbility(
-				NullifyLandwalkEffect(Swampwalk),
-			),
-		)
-	})
-
 	// Relic Bind {2}{U}
 	// Enchantment — Aura
 	// Enchant artifact an opponent controls
@@ -1113,17 +1033,6 @@ func registerEnchantments() {
 					ManaCostOf("{R}{R}{R}"),
 					AttachAura,
 				),
-			),
-		)
-	})
-
-	// Undertow {2}{U}
-	// Enchantment
-	// Creatures with islandwalk can be blocked as though they didn't have islandwalk.
-	Register("Undertow", func() *Card {
-		return NewEnchantment("Undertow", "{2}{U}",
-			WithStaticAbility(
-				NullifyLandwalkEffect(Islandwalk),
 			),
 		)
 	})

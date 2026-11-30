@@ -4,8 +4,9 @@ import "uuid"
 
 // DestroyPermanentAction represents a permanent about to be destroyed.
 type DestroyPermanentAction struct {
-	source      uuid.UUID
-	permanentID uuid.UUID
+	source         uuid.UUID
+	permanentID    uuid.UUID
+	noRegeneration bool
 }
 
 func NewDestroyPermanentAction(source, permanentID uuid.UUID) *DestroyPermanentAction {

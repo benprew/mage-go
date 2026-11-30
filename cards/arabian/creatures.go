@@ -60,14 +60,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Oracle: "Protection from red"
-	Register("Repentant Blacksmith", func() *Card {
-		return NewCreature("Repentant Blacksmith", "{1}{W}", 1, 2,
-			WithSubTypes("Human"),
-			WithAbility(ProtectionFromColor(Red)),
-		)
-	})
-
 	// ===== BLUE CREATURES =====
 
 	// Oracle: "Dandân can't attack unless defending player controls an Island.
@@ -190,17 +182,6 @@ func registerCreatures() {
 			// "When you control no lands, sacrifice Serendib Djinn."
 			WithAbility(NewStateTriggered(false, SacrificeSource()).
 				SetConditionData(ControllerHasNoPermanentMatching{Filter: IsLand})),
-		)
-	})
-
-	// Oracle: "Flying. At the beginning of your upkeep, Serendib Efreet deals 1 damage to you."
-	Register("Serendib Efreet", func() *Card {
-		return NewCreature("Serendib Efreet", "{2}{U}", 3, 4,
-			WithSubTypes("Efreet"),
-			WithKeyword(Flying),
-			WithAbility(BeginningOfUpkeepTrigger(
-				DealDamageToPlayers(Fixed(1), SelectController()), false,
-			)),
 		)
 	})
 
@@ -336,25 +317,6 @@ func registerCreatures() {
 			WithSubTypes("Ogre"),
 			WithAbility(AttacksTrigger(
 				DamageUnlessPayMana("{2}", 3), false,
-			)),
-		)
-	})
-
-	// Oracle: "Flying. At the beginning of your upkeep, sacrifice Junún Efreet unless you pay {B}{B}."
-	Register("Junún Efreet", func() *Card {
-		return NewCreature("Junún Efreet", "{1}{B}{B}", 3, 3,
-			WithSubTypes("Efreet"),
-			WithKeyword(Flying),
-			WithAbility(SacrificeAtUpkeepUnlessPay("{B}{B}")),
-		)
-	})
-
-	// Oracle: "At the beginning of your upkeep, Juzám Djinn deals 1 damage to you."
-	Register("Juzám Djinn", func() *Card {
-		return NewCreature("Juzám Djinn", "{2}{B}{B}", 5, 5,
-			WithSubTypes("Djinn"),
-			WithAbility(BeginningOfUpkeepTrigger(
-				DealDamageToPlayers(Fixed(1), SelectController()), false,
 			)),
 		)
 	})
@@ -688,18 +650,6 @@ func registerCreatures() {
 				SetPowerUntilEndOfTurn(0, SelectTarget),
 				Tap(),
 				WithTarget(TargetCreature(IsAttacking)),
-			),
-		)
-	})
-
-	// Oracle: "{T}: Target creature gets +1/+1 until end of turn."
-	Register("Wyluli Wolf", func() *Card {
-		return NewCreature("Wyluli Wolf", "{1}{G}", 1, 1,
-			WithSubTypes("Wolf"),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(1)),
-				Tap(),
-				WithTarget(TargetCreature()),
 			),
 		)
 	})

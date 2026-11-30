@@ -23,19 +23,9 @@ func DestroyTargetPermanent() Effect {
 	return Destroy(legacyFirstReference{})
 }
 
-// DestroyTargetLand creates an effect that destroys a target land (e.g. Stone Rain, Sinkhole).
-func DestroyTargetLand() Effect {
-	return Destroy(legacyFirstReference{})
-}
-
 // DestroyTargetArtifact creates an effect that destroys a target artifact (e.g. Shatter).
 func DestroyTargetArtifact() Effect {
 	return Destroy(legacyFirstReference{})
-}
-
-// DestroyAllLands destroys all lands (Armageddon).
-func DestroyAllLands() Effect {
-	return DestroyAllMatching(IsLand, "destroy all lands")
 }
 
 // DestroyAllEnchantments destroys all enchantments (Tranquility).
@@ -55,14 +45,6 @@ func DestroyAllCreatures() Effect {
 	return DestroyAllMatching(IsCreature, "destroy all creatures")
 }
 
-// destroyAllMatchingNoRegenEffect destroys all matching permanents with "can't be regenerated".
-
-// DestroyAllMatchingNoRegen creates an effect that destroys all permanents matching the filter.
-// The destroyed permanents can't be regenerated (e.g. Shatterstorm).
-func DestroyAllMatchingNoRegen(filter PermanentFilter, text string) Effect {
-	return Destroy(BattlefieldObjects(filter), WithoutRegeneration())
-}
-
 // destroyTargetNoRegenEffect destroys a target permanent, preventing regeneration.
 
 // DestroyTargetNoRegen creates an effect that destroys the first target permanent.
@@ -73,11 +55,6 @@ func DestroyTargetNoRegen() Effect {
 
 // DestroyTargetNoRegenStep returns the Effect for use in pipelines/ForEach.
 func DestroyTargetNoRegenStep() Effect { return Destroy(legacyFirstReference{}, WithoutRegeneration()) }
-
-// DestroyAllCreaturesNoRegen destroys all creatures; they can't be regenerated (e.g. Wrath of God).
-func DestroyAllCreaturesNoRegen() Effect {
-	return DestroyAllMatchingNoRegen(IsCreature, "destroy all creatures (can't be regenerated)")
-}
 
 // ExileTarget creates an effect that exiles a target permanent.
 func ExileTarget() Effect {

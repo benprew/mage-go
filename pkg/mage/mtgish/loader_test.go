@@ -41,7 +41,7 @@ func TestLoadJSONL(t *testing.T) {
 }
 
 func TestLoadJSONLFailureIsAtomic(t *testing.T) {
-	unsupported := `{"_OracleCard":"Card","Name":"Unsupported","Typeline":{"Cardtypes":["Instant"]},"ManaCost":[{"_ManaSymbol":"ManaCostW"}],"Rules":[{"_Rule":"SpellActions","args":{"_Actions":"ActionList","args":[{"_Action":"GainLife"}]}}]}`
+	unsupported := `{"_OracleCard":"Card","Name":"Unsupported","Typeline":{"Cardtypes":["Instant"]},"ManaCost":[{"_ManaSymbol":"ManaCostW"}],"Rules":[{"_Rule":"SpellActions","args":{"_Actions":"ActionList","args":[{"_Action":"DiscardACard"}]}}]}`
 	readErr := errors.New("read failed")
 	for _, tt := range []struct {
 		name    string

@@ -33,20 +33,6 @@ func registerArtifacts() {
 		)
 	})
 
-	// Arcane Encyclopedia {3}
-	// Artifact — Book
-	// {3}, {T}: Draw a card.
-	Register("Arcane Encyclopedia", func() *Card {
-		return NewArtifact("Arcane Encyclopedia", "{3}",
-			WithSubTypes("Book"),
-			WithActivatedAbility(
-				DrawCards(Fixed(1)),
-				GenericCost(3),
-				WithCost(Tap()),
-			),
-		)
-	})
-
 	// Bubbling Cauldron {2}
 	// Artifact
 	// {1}, {T}, Sacrifice a creature: You gain 4 life.

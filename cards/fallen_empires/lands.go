@@ -10,22 +10,6 @@ func init() {
 	registerLands()
 }
 
-// sacLandFactory creates a sacrifice land that enters tapped, taps for one mana
-// of the given color, and can be sacrificed (with tap) to add two mana of that color.
-func sacLandFactory(name string, color Color) func() *Card {
-	return withExpansion(func() *Card {
-		return NewLand(name,
-			WithKeyword(EntersTapped),
-			WithManaAbility(color),
-			WithActivatedAbility(
-				AddMana(color, 2),
-				Tap(),
-				WithCost(SacrificeSourceCost()),
-			),
-		)
-	})
-}
-
 // storageLandFactory creates a storage land that enters tapped, may choose not to untap,
 // gains storage counters each upkeep while tapped, and taps to remove all storage counters
 // for mana of the given color.
@@ -95,27 +79,6 @@ func registerLands() {
 	// {T}, Remove any number of storage counters from this land: Add {R} for each storage counter removed this way.
 	Register("Dwarven Hold", storageLandFactory("Dwarven Hold", Red))
 
-	// Dwarven Ruins
-	// Land
-	// This land enters tapped.
-	// {T}: Add {R}.
-	// {T}, Sacrifice this land: Add {R}{R}.
-	Register("Dwarven Ruins", sacLandFactory("Dwarven Ruins", Red))
-
-	// Ebon Stronghold
-	// Land
-	// This land enters tapped.
-	// {T}: Add {B}.
-	// {T}, Sacrifice this land: Add {B}{B}.
-	Register("Ebon Stronghold", sacLandFactory("Ebon Stronghold", Black))
-
-	// Havenwood Battleground
-	// Land
-	// This land enters tapped.
-	// {T}: Add {G}.
-	// {T}, Sacrifice this land: Add {G}{G}.
-	Register("Havenwood Battleground", sacLandFactory("Havenwood Battleground", Green))
-
 	// Hollow Trees
 	// Land
 	// This land enters tapped.
@@ -140,13 +103,6 @@ func registerLands() {
 		return NewLand("Rainbow Vale")
 	}))
 
-	// Ruins of Trokair
-	// Land
-	// This land enters tapped.
-	// {T}: Add {W}.
-	// {T}, Sacrifice this land: Add {W}{W}.
-	Register("Ruins of Trokair", sacLandFactory("Ruins of Trokair", White))
-
 	// Sand Silos
 	// Land
 	// This land enters tapped.
@@ -155,10 +111,4 @@ func registerLands() {
 	// {T}, Remove any number of storage counters from this land: Add {U} for each storage counter removed this way.
 	Register("Sand Silos", storageLandFactory("Sand Silos", Blue))
 
-	// Svyelunite Temple
-	// Land
-	// This land enters tapped.
-	// {T}: Add {U}.
-	// {T}, Sacrifice this land: Add {U}{U}.
-	Register("Svyelunite Temple", sacLandFactory("Svyelunite Temple", Blue))
 }

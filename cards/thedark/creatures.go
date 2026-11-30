@@ -31,18 +31,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Knights of Thorn {3}{W}
-	// Creature — Human Knight
-	// 2/2
-	// Protection from red; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)
-	Register("Knights of Thorn", func() *Card {
-		return NewCreature("Knights of Thorn", "{3}{W}", 2, 2,
-			WithSubTypes("Human", "Knight"),
-			WithKeyword(Banding),
-			WithAbility(ProtectionFromColor(Red)),
-		)
-	})
-
 	// Miracle Worker {W}
 	// Creature — Human Cleric
 	// 1/1
@@ -97,20 +85,6 @@ func registerCreatures() {
 	})
 
 	// ===== BLUE CREATURES =====
-
-	// Drowned {1}{U}
-	// Creature — Zombie
-	// 1/1
-	// {B}: Regenerate this creature.
-	Register("Drowned", func() *Card {
-		return NewCreature("Drowned", "{1}{U}", 1, 1,
-			WithSubTypes("Zombie"),
-			WithActivatedAbility(
-				RegenerateSource(),
-				ManaCostOf("{B}"),
-			),
-		)
-	})
 
 	// Electric Eel {U}
 	// Creature — Fish
@@ -569,19 +543,6 @@ func registerCreatures() {
 				ManaCostOf("{B}{B}"),
 				WithEffect(DealDamageToPlayers(Fixed(2), SelectController())),
 			),
-		)
-	})
-
-	// ===== MULTICOLOR CREATURES =====
-
-	// Marsh Goblins {B}{R}
-	// Creature — Goblin
-	// 1/1
-	// Swampwalk (This creature can't be blocked as long as defending player controls a Swamp.)
-	Register("Marsh Goblins", func() *Card {
-		return NewCreature("Marsh Goblins", "{B}{R}", 1, 1,
-			WithSubTypes("Goblin"),
-			WithKeyword(Swampwalk),
 		)
 	})
 

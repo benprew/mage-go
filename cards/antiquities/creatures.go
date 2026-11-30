@@ -51,21 +51,6 @@ func (c *sacrificeArtifactCaptureCMCCost) Text() string { return "Sacrifice an a
 func registerCreatures() {
 	// ===== WHITE CREATURES =====
 
-	// Argivian Archaeologist {1}{W}{W}
-	// Creature — Human Artificer
-	// {W}{W}, {T}: Return target artifact card from your graveyard to your hand.
-	Register("Argivian Archaeologist", func() *Card {
-		return NewCreature("Argivian Archaeologist", "{1}{W}{W}", 1, 1,
-			WithSubTypes("Human", "Artificer"),
-			WithActivatedAbility(
-				ReturnFromGraveyardToHandTarget(),
-				ManaCostOf("{W}{W}"),
-				WithCost(Tap()),
-				WithTarget(TargetCardInYourGraveyard(IsArtifactCard)),
-			),
-		)
-	})
-
 	// Argivian Blacksmith {1}{W}{W}
 	// Creature — Human Artificer
 	// {T}: Prevent the next 2 damage that would be dealt to target artifact creature this turn.
@@ -445,20 +430,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Clay Statue {4}
-	// Artifact Creature — Golem
-	// {2}: Regenerate Clay Statue.
-	Register("Clay Statue", func() *Card {
-		return NewCreature("Clay Statue", "{4}", 3, 1,
-			WithSubTypes("Golem"),
-			WithCardType(TypeArtifact),
-			WithActivatedAbility(
-				RegenerateSource(),
-				GenericCost(2),
-			),
-		)
-	})
-
 	// Clockwork Avian {5}
 	// Artifact Creature — Bird
 	// Flying
@@ -510,20 +481,6 @@ func registerCreatures() {
 				UntapSource(),
 				GenericCost(9),
 				WithUpkeepOnly(),
-			),
-		)
-	})
-
-	// Dragon Engine {3}
-	// Artifact Creature — Construct
-	// {2}: Dragon Engine gets +1/+0 until end of turn.
-	Register("Dragon Engine", func() *Card {
-		return NewCreature("Dragon Engine", "{3}", 1, 3,
-			WithSubTypes("Construct"),
-			WithCardType(TypeArtifact),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()),
-				GenericCost(2),
 			),
 		)
 	})

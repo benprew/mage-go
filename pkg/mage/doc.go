@@ -255,6 +255,8 @@
 // at most once. Prevention has no automatic precedence over other replacements.
 // These actions do not include entering the battlefield; the special ordering
 // of entry replacements is outside this pipeline.
+// Regeneration shields apply to one permanent incarnation. The
+// [WithoutRegeneration] option applies to the destruction that uses it.
 //
 // # Sacrifice
 //
@@ -278,7 +280,12 @@
 //
 // Effects that state "a source of your choice" do not target. The player
 // selects the source when the effect resolves. [ChooseDamageSource] prompts the
-// player to choose a permanent or a spell on the stack.
+// player to choose a permanent, spell, or object referenced by a stack
+// object or pending effect.
+// [PreventNextDamageFromChosenSourceOfColor] checks the source's color when
+// the player chooses it and again when it would deal damage. A resolving
+// ability uses the source incarnation recorded on the stack. The shield
+// follows a permanent spell to the battlefield and expires at end of turn.
 // [AddReverseDamageShield] prevents damage from that source and adds life to
 // the player until end of turn. [AddReverseDamageShieldStep] combines these
 // actions in card pipelines.
@@ -423,7 +430,9 @@
 // change ownership with [ChangeOwnerGathered]. They can move an exiled card to
 // the graveyard of its current owner with [MoveExiledGatheredToGraveyard].
 // [IfPlayerPays] provides branches for paid and unpaid outcomes. [EffectIfPaid]
-// and [UnlessTargetPays] provide simplified wrappers for this check.
+// and [UnlessTargetPays] provide simplified wrappers for this check. Mana
+// payments during resolution use the full cost. An empty unpaid-branch prompt
+// describes the choice and names the source if it can be sacrificed.
 //
 // # Variable Target Counts
 //
@@ -606,6 +615,10 @@
 // including typed nil pointers. ObjectControlledBy and ObjectOwnedBy require
 // a nonzero player identifier on the object. Live object views include current
 // power and toughness bonuses even without a game reader.
+// [ObjectIsUntapped] checks live tap status or last known tap status.
+// [BattlefieldObjectsMatching], [BoostMatchingPermanents], and
+// [GrantKeywordToMatchingPermanents] evaluate filters with the source and
+// controller of the effect.
 //
 // TriggerSpec separates event checks from ability effects. NewTriggeredAbility
 // accepts a TriggerSpec, effects, and WithTarget options. Use TriggerOr for
@@ -625,6 +638,8 @@
 // and player effects. TargetsOnlyCreatures supplies a conservative static
 // restriction for AI inspection. ObjectAnd and ObjectOr preserve this restriction
 // when their child filters guarantee it.
+// An Aura's cast target filter also defines its enchant restriction on the
+// battlefield.
 //
 // StaticInt reads Fixed, Add, and Mul expressions without an execution context.
 // It returns false for dynamic values. Boost uses this check for text and AI

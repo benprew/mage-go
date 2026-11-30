@@ -393,18 +393,6 @@ func registerEnchantments() {
 		)
 	})
 
-	// Feral Invocation {2}{G}
-	// Enchantment — Aura
-	// Flash (You may cast this spell any time you could cast an instant.)
-	// Enchant creature
-	// Enchanted creature gets +2/+2.
-	Register("Feral Invocation", func() *Card {
-		return NewAura("Feral Invocation", "{2}{G}",
-			WithKeyword(Flash),
-			WithStaticAbility(BoostAttached(2, 2, AttachAura)),
-		)
-	})
-
 	// Forced Worship {1}{W}
 	// Enchantment — Aura
 	// Enchant creature
@@ -433,18 +421,6 @@ func registerEnchantments() {
 					}),
 				ManaCostOf("{2}{W}"),
 			),
-		)
-	})
-
-	// Indomitable Will {1}{W}
-	// Enchantment — Aura
-	// Flash (You may cast this spell any time you could cast an instant.)
-	// Enchant creature
-	// Enchanted creature gets +1/+2.
-	Register("Indomitable Will", func() *Card {
-		return NewAura("Indomitable Will", "{1}{W}",
-			WithKeyword(Flash),
-			WithStaticAbility(BoostAttached(1, 2, AttachAura)),
 		)
 	})
 

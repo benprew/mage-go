@@ -13,17 +13,6 @@ func init() {
 func registerArtifacts() {
 	// ===== MANA ARTIFACTS =====
 
-	Register("Black Lotus", func() *Card {
-		return NewArtifact("Black Lotus", "{0}",
-			// {T}, Sacrifice: Add 3 mana of any one color
-			WithActivatedAbility(
-				AddAnyMana(3, Green),
-				Tap(),
-				WithCost(SacrificeSourceCost()),
-			),
-		)
-	})
-
 	Register("Basalt Monolith", func() *Card {
 		return NewArtifact("Basalt Monolith", "{3}",
 			WithKeyword(DoesNotUntapKW),
@@ -66,17 +55,6 @@ func registerArtifacts() {
 
 	// ===== UTILITY ARTIFACTS =====
 
-	Register("Jayemdae Tome", func() *Card {
-		return NewArtifact("Jayemdae Tome", "{4}",
-			// {4}, {T}: Draw a card
-			WithActivatedAbility(
-				DrawCards(Fixed(1)),
-				GenericCost(4),
-				WithCost(Tap()),
-			),
-		)
-	})
-
 	// Disrupting Scepter {3}
 	// Artifact
 	// {3}, {T}: Target player discards a card. Activate only during your turn.
@@ -100,18 +78,6 @@ func registerArtifacts() {
 				GenericCost(1),
 				WithCost(Tap()),
 				WithTarget(TargetPermanent(Or(IsArtifact, IsCreature, IsLand))),
-			),
-		)
-	})
-
-	Register("Rod of Ruin", func() *Card {
-		return NewArtifact("Rod of Ruin", "{4}",
-			// {3}, {T}: Deal 1 damage to any target
-			WithActivatedAbility(
-				DealDamage(Fixed(1)),
-				GenericCost(3),
-				WithCost(Tap()),
-				WithTarget(TargetDamageAnyTarget()),
 			),
 		)
 	})
@@ -291,18 +257,6 @@ func registerArtifacts() {
 		)
 	})
 
-	Register("Helm of Chatzuk", func() *Card {
-		return NewArtifact("Helm of Chatzuk", "{1}",
-			// {1}, {T}: Target creature gains banding until end of turn.
-			WithActivatedAbility(
-				HelmOfChatzukEffect(),
-				GenericCost(1),
-				WithCost(Tap()),
-				WithTarget(TargetCreature()),
-			),
-		)
-	})
-
 	Register("Sunglasses of Urza", func() *Card {
 		return NewArtifact("Sunglasses of Urza", "{3}",
 			WithStaticAbility(ManaConversion(White, Red)),
@@ -401,26 +355,6 @@ func registerArtifacts() {
 	})
 
 	// ===== LUCKY CHARMS =====
-
-	Register("Crystal Rod", func() *Card {
-		return NewLuckyCharm("Crystal Rod", "{1}", Blue)
-	})
-
-	Register("Iron Star", func() *Card {
-		return NewLuckyCharm("Iron Star", "{1}", Red)
-	})
-
-	Register("Ivory Cup", func() *Card {
-		return NewLuckyCharm("Ivory Cup", "{1}", White)
-	})
-
-	Register("Throne of Bone", func() *Card {
-		return NewLuckyCharm("Throne of Bone", "{1}", Black)
-	})
-
-	Register("Wooden Sphere", func() *Card {
-		return NewLuckyCharm("Wooden Sphere", "{1}", Green)
-	})
 
 	Register("Soul Net", func() *Card {
 		return NewArtifact("Soul Net", "{1}",

@@ -67,12 +67,6 @@ func registerSpells() {
 		)
 	})
 
-	Register("Disenchant", func() *Card {
-		return NewInstant("Disenchant", "{1}{W}",
-			NewTargetedSpell(TargetArtifactOrEnchantment(), DisenchantEffect()),
-		)
-	})
-
 	Register("Healing Salve", func() *Card {
 		c := NewInstant("Healing Salve", "{W}", nil)
 		c.AddAbility(NewModalSpell([]Mode{
@@ -88,12 +82,6 @@ func registerSpells() {
 			},
 		}))
 		return c
-	})
-
-	Register("Armageddon", func() *Card {
-		return NewSorcery("Armageddon", "{3}{W}",
-			NewSpellAbility(DestroyAllLands()),
-		)
 	})
 
 	Register("Balance", func() *Card {
@@ -134,27 +122,9 @@ func registerSpells() {
 
 	// ===== BLUE SPELLS =====
 
-	Register("Ancestral Recall", func() *Card {
-		return NewInstant("Ancestral Recall", "{U}",
-			NewTargetedSpell(TargetPlayer(), AncestralRecallEffect()),
-		)
-	})
-
 	Register("Braingeyser", func() *Card {
 		return NewSorcery("Braingeyser", "{X}{U}{U}",
 			NewTargetedSpell(TargetPlayer(), DrawCards(XValue())),
-		)
-	})
-
-	Register("Counterspell", func() *Card {
-		return NewInstant("Counterspell", "{U}{U}",
-			NewTargetedSpell(TargetSpellOnStack(), CounterSpell()),
-		)
-	})
-
-	Register("Unsummon", func() *Card {
-		return NewInstant("Unsummon", "{U}",
-			NewTargetedSpell(TargetCreature(), UnsummonEffect()),
 		)
 	})
 
@@ -217,12 +187,6 @@ func registerSpells() {
 		)
 	})
 
-	Register("Raise Dead", func() *Card {
-		return NewSorcery("Raise Dead", "{B}",
-			NewTargetedSpell(TargetCreatureInYourGraveyard(), ReturnFromGraveyardToHandTarget()),
-		)
-	})
-
 	Register("Demonic Tutor", func() *Card {
 		return NewSorcery("Demonic Tutor", "{1}{B}",
 			NewSpellAbility(SearchLibraryToHand()),
@@ -277,10 +241,6 @@ func registerSpells() {
 		return NewSorcery("Mind Twist", "{X}{B}",
 			NewTargetedSpell(TargetPlayer(), DiscardCards(XValue())),
 		)
-	})
-
-	Register("Sinkhole", func() *Card {
-		return NewLandDestruction("Sinkhole", "{B}{B}")
 	})
 
 	// XXX: missing destroy mode — Oracle is modal: "Counter target blue spell" / "Destroy target blue permanent"
@@ -342,25 +302,6 @@ func registerSpells() {
 		)
 	})
 
-	Register("Shatter", func() *Card {
-		return NewInstant("Shatter", "{1}{R}",
-			NewTargetedSpell(TargetArtifact(), DestroyTargetArtifact()),
-		)
-	})
-
-	Register("Stone Rain", func() *Card {
-		return NewLandDestruction("Stone Rain", "{2}{R}")
-	})
-
-	Register("Flashfires", func() *Card {
-		return NewSorcery("Flashfires", "{3}{R}",
-			NewSpellAbility(DestroyAllMatching(
-				HasSubType("Plains"),
-				"destroy all Plains",
-			)),
-		)
-	})
-
 	// Wheel of Fortune {2}{R}
 	// Sorcery
 	// Each player discards their hand, then draws seven cards.
@@ -390,12 +331,6 @@ func registerSpells() {
 
 	// ===== GREEN SPELLS =====
 
-	Register("Giant Growth", func() *Card {
-		return NewInstant("Giant Growth", "{G}",
-			NewTargetedSpell(TargetCreature(), GiantGrowthEffect()),
-		)
-	})
-
 	Register("Regrowth", func() *Card {
 		return NewSorcery("Regrowth", "{1}{G}",
 			NewTargetedSpell(TargetCardInYourGraveyard(), ReturnFromGraveyardToHandTarget()),
@@ -410,25 +345,6 @@ func registerSpells() {
 				DealDamageToPlayers(XValue(), SelectEachPlayer()),
 			)),
 		)
-	})
-
-	Register("Tranquility", func() *Card {
-		return NewSorcery("Tranquility", "{2}{G}",
-			NewSpellAbility(DestroyAllEnchantments()),
-		)
-	})
-
-	Register("Tsunami", func() *Card {
-		return NewSorcery("Tsunami", "{3}{G}",
-			NewSpellAbility(DestroyAllMatching(
-				HasSubType("Island"),
-				"destroy all Islands",
-			)),
-		)
-	})
-
-	Register("Ice Storm", func() *Card {
-		return NewLandDestruction("Ice Storm", "{2}{G}")
 	})
 
 	Register("Stream of Life", func() *Card {
@@ -469,12 +385,6 @@ func registerSpells() {
 	})
 
 	// ===== COLORLESS SPELLS =====
-
-	Register("Wrath of God", func() *Card {
-		return NewSorcery("Wrath of God", "{2}{W}{W}",
-			NewSpellAbility(DestroyAllCreaturesNoRegen()),
-		)
-	})
 
 	// Psionic Blast {2}{U}
 	// Instant
@@ -735,12 +645,6 @@ func registerSpells() {
 	Register("Magical Hack", func() *Card {
 		return NewInstant("Magical Hack", "{U}",
 			NewTargetedSpell(TargetPermanent(), ReplaceKeywordEffect(Swampwalk, Forestwalk)),
-		)
-	})
-
-	Register("Jump", func() *Card {
-		return NewInstant("Jump", "{U}",
-			NewTargetedSpell(TargetCreature(), GrantKeyword(Flying)),
 		)
 	})
 

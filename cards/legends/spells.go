@@ -15,15 +15,6 @@ func init() {
 
 func registerSpells() {
 
-	// Acid Rain {3}{U}
-	// Sorcery
-	// Destroy all Forests.
-	Register("Acid Rain", func() *Card {
-		return NewSorcery("Acid Rain", "{3}{U}",
-			NewSpellAbility(DestroyAllMatching(And(IsLand, HasSubType("Forest")), "destroy all Forests")),
-		)
-	})
-
 	// Active Volcano {R}
 	// Instant
 	// Choose one —
@@ -127,15 +118,6 @@ func registerSpells() {
 	Register("Blood Lust", func() *Card {
 		return NewInstant("Blood Lust", "{1}{R}",
 			NewTargetedSpell(TargetCreature(), BloodLustEffect()),
-		)
-	})
-
-	// Boomerang {U}{U}
-	// Instant
-	// Return target permanent to its owner's hand.
-	Register("Boomerang", func() *Card {
-		return NewInstant("Boomerang", "{U}{U}",
-			NewTargetedSpell(TargetPermanent(), BoomerangEffect()),
 		)
 	})
 
@@ -321,18 +303,6 @@ func registerSpells() {
 					return nil
 				},
 			)),
-		)
-	})
-
-	// Flash Counter {1}{U}
-	// Instant
-	// Counter target instant spell.
-	Register("Flash Counter", func() *Card {
-		return NewInstant("Flash Counter", "{1}{U}",
-			NewTargetedSpell(
-				TargetSpellOnStack(IsInstantCard),
-				CounterSpell(),
-			),
 		)
 	})
 
@@ -971,18 +941,6 @@ func registerSpells() {
 	Register("Remove Enchantments", func() *Card {
 		return NewInstant("Remove Enchantments", "{W}",
 			NewSpellAbility(),
-		)
-	})
-
-	// Remove Soul {1}{U}
-	// Instant
-	// Counter target creature spell.
-	Register("Remove Soul", func() *Card {
-		return NewInstant("Remove Soul", "{1}{U}",
-			NewTargetedSpell(
-				TargetSpellOnStack(IsCreatureCard),
-				CounterSpell(),
-			),
 		)
 	})
 

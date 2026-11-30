@@ -278,26 +278,6 @@ func TestRegenerationSurvivesDestroy(t *testing.T) {
 	g.AssertTapped(PlayerA, "Regenerating Troll", true)
 }
 
-// TestColorPreventionConsumed verifies that color prevention is one-shot:
-// it prevents the first matching source then expires.
-func TestColorPreventionConsumed(t *testing.T) {
-	registerReplacementTestCards()
-
-	g := NewTestGame(t)
-	g.AddCard(core.ZoneHand, PlayerA, "Lightning Bolt")
-	g.AddCard(core.ZoneHand, PlayerA, "Lightning Bolt")
-
-	// Add one-shot red prevention
-	g.AddColorPrevention(g.AllPlayers()[1].PlayerID(), core.Red)
-
-	g.CastSpell(1, core.PrecombatMain, PlayerA, "Lightning Bolt", "PlayerB")
-	g.CastSpell(1, core.PrecombatMain, PlayerA, "Lightning Bolt", "PlayerB")
-	g.StopAt(1, core.BeginCombat)
-	g.Execute()
-	// First bolt prevented, second bolt deals 3
-	g.AssertLife(PlayerB, 17)
-}
-
 // TestSkipDrawReplacement verifies that skip-draw prevents the normal draw
 // step draw but not effect-based draws.
 func TestSkipDrawReplacement(t *testing.T) {

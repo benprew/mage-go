@@ -122,25 +122,6 @@ func registerCreatures() {
 		)
 	}))
 
-	// Icatian Infantry {W}
-	// Creature — Human Soldier
-	// 1/1
-	// {1}: This creature gains first strike until end of turn.
-	// {1}: This creature gains banding until end of turn. (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)
-	Register("Icatian Infantry", withExpansion(func() *Card {
-		return NewCreature("Icatian Infantry", "{W}", 1, 1,
-			WithSubTypes("Human", "Soldier"),
-			WithActivatedAbility(
-				GrantKeyword(FirstStrike).Targeting(ToSource()),
-				GenericCost(1),
-			),
-			WithActivatedAbility(
-				GrantKeyword(Banding).Targeting(ToSource()),
-				GenericCost(1),
-			),
-		)
-	}))
-
 	// Icatian Javelineers {W}
 	// Creature — Human Soldier
 	// 1/1
@@ -200,22 +181,6 @@ func registerCreatures() {
 		)
 	}))
 
-	// Icatian Scout {W}
-	// Creature — Human Soldier Scout
-	// 1/1
-	// {1}, {T}: Target creature gains first strike until end of turn.
-	Register("Icatian Scout", withExpansion(func() *Card {
-		return NewCreature("Icatian Scout", "{W}", 1, 1,
-			WithSubTypes("Human", "Soldier", "Scout"),
-			WithActivatedAbility(
-				GrantKeyword(FirstStrike),
-				GenericCost(1),
-				WithCost(Tap()),
-				WithTarget(TargetCreature()),
-			),
-		)
-	}))
-
 	// Icatian Skirmishers {3}{W}
 	// Creature — Human Soldier
 	// 1/1
@@ -225,27 +190,6 @@ func registerCreatures() {
 	Register("Icatian Skirmishers", withExpansion(func() *Card {
 		return NewCreature("Icatian Skirmishers", "{3}{W}", 1, 1,
 			WithSubTypes("Human", "Soldier"),
-		)
-	}))
-
-	// Order of Leitbur {W}{W}
-	// Creature — Human Cleric Knight
-	// 2/1
-	// Protection from black
-	// {W}: This creature gains first strike until end of turn.
-	// {W}{W}: This creature gets +1/+0 until end of turn.
-	Register("Order of Leitbur", withExpansion(func() *Card {
-		return NewCreature("Order of Leitbur", "{W}{W}", 2, 1,
-			WithSubTypes("Human", "Cleric", "Knight"),
-			WithAbility(ProtectionFromColor(Black)),
-			WithActivatedAbility(
-				GrantKeyword(FirstStrike).Targeting(ToSource()),
-				ManaCostOf("{W}"),
-			),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()),
-				ManaCostOf("{W}{W}"),
-			),
 		)
 	}))
 
@@ -497,21 +441,6 @@ func registerCreatures() {
 		)
 	}))
 
-	// Basal Thrull {B}{B}
-	// Creature — Thrull
-	// 1/2
-	// {T}, Sacrifice this creature: Add {B}{B}.
-	Register("Basal Thrull", withExpansion(func() *Card {
-		return NewCreature("Basal Thrull", "{B}{B}", 1, 2,
-			WithSubTypes("Thrull"),
-			WithActivatedAbility(
-				AddMana(Black, 2),
-				Tap(),
-				WithCost(SacrificeSourceCost()),
-			),
-		)
-	}))
-
 	// Derelor {3}{B}
 	// Creature — Thrull
 	// 4/4
@@ -606,27 +535,6 @@ func registerCreatures() {
 					}),
 			).
 				SetConditionData(SourceIsUnblockedAttacker{})),
-		)
-	}))
-
-	// Order of the Ebon Hand {B}{B}
-	// Creature — Cleric Knight
-	// 2/1
-	// Protection from white
-	// {B}: This creature gains first strike until end of turn.
-	// {B}{B}: This creature gets +1/+0 until end of turn.
-	Register("Order of the Ebon Hand", withExpansion(func() *Card {
-		return NewCreature("Order of the Ebon Hand", "{B}{B}", 2, 1,
-			WithSubTypes("Cleric", "Knight"),
-			WithAbility(ProtectionFromColor(White)),
-			WithActivatedAbility(
-				GrantKeyword(FirstStrike).Targeting(ToSource()),
-				ManaCostOf("{B}"),
-			),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()),
-				ManaCostOf("{B}{B}"),
-			),
 		)
 	}))
 

@@ -210,20 +210,6 @@ func registerArtifacts() {
 		)
 	})
 
-	// Skull of Orm {3}
-	// Artifact
-	// {5}, {T}: Return target enchantment card from your graveyard to your hand.
-	Register("Skull of Orm", func() *Card {
-		return NewArtifact("Skull of Orm", "{3}",
-			WithActivatedAbility(
-				ReturnFromGraveyardToHandTarget(),
-				ManaCostOf("{5}"),
-				WithCost(Tap()),
-				WithTarget(TargetCardInYourGraveyard(IsEnchantmentCard)),
-			),
-		)
-	})
-
 	// Standing Stones {3}
 	// Artifact
 	// {1}, {T}, Pay 1 life: Add one mana of any color.

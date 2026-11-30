@@ -25,6 +25,7 @@ type ResolutionState struct {
 	// Card currently being resolved from the stack
 	resolvingCard              *Card
 	resolvingSourceID          uuid.UUID
+	resolvingSourceCard        *Card
 	resolvingController        uuid.UUID
 	resolvingSourceIncarnation uuid.UUID
 
@@ -78,6 +79,7 @@ func (s *ResolutionState) Begin(obj *StackObject) func() {
 	s.currentEventSourceID = obj.EventSourceID
 	s.resolvingCard = obj.Card
 	s.resolvingSourceID = obj.SourceID
+	s.resolvingSourceCard = obj.TargetSource
 	s.resolvingController = obj.Controller
 	s.resolvingSourceIncarnation = obj.SourceIncarnation
 	s.resolvingTargets = obj.Targets
@@ -120,6 +122,7 @@ func (s *ResolutionState) Clear() {
 	s.currentEventSourceID = uuid.Nil()
 	s.resolvingCard = nil
 	s.resolvingSourceID = uuid.Nil()
+	s.resolvingSourceCard = nil
 	s.resolvingController = uuid.Nil()
 	s.resolvingSourceIncarnation = uuid.Nil()
 	s.resolvingTargets = nil
@@ -184,6 +187,7 @@ func (s *ResolutionState) clone(ctx *gameCloneContext) ResolutionState {
 		currentX:                   s.currentX,
 		resolvingController:        s.resolvingController,
 		resolvingSourceID:          s.resolvingSourceID,
+		resolvingSourceCard:        ctx.card(s.resolvingSourceCard),
 		resolvingSourceIncarnation: s.resolvingSourceIncarnation,
 		currentMode:                s.currentMode,
 		currentEventAmount:         s.currentEventAmount,

@@ -353,20 +353,6 @@ func registerArtifacts() {
 		)
 	})
 
-	// Staff of Zegon {4}
-	// Artifact
-	// {3}, {T}: Target creature gets -2/-0 until end of turn.
-	Register("Staff of Zegon", func() *Card {
-		return NewArtifact("Staff of Zegon", "{4}",
-			WithActivatedAbility(
-				StaffOfZegonEffect(),
-				GenericCost(3),
-				WithCost(Tap()),
-				WithTarget(TargetCreature()),
-			),
-		)
-	})
-
 	// Tablet of Epityr {1}
 	// Artifact
 	// Whenever an artifact you control is put into a graveyard from the battlefield, you may

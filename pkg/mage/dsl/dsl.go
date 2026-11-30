@@ -173,11 +173,8 @@ var (
 	NewInstant                   = mage.NewInstant
 	NewSorcery                   = mage.NewSorcery
 	NewLand                      = mage.NewLand
-	NewLandDestruction           = mage.NewLandDestruction
 	NewAura                      = mage.NewAura
-	NewBoostAura                 = mage.NewBoostAura
 	WithAuraAIProfile            = mage.WithAuraAIProfile
-	NewLuckyCharm                = mage.NewLuckyCharm
 	NewToken                     = mage.NewToken
 	WithSubTypes                 = mage.WithSubTypes
 	WithCardType                 = mage.WithCardType
@@ -234,7 +231,6 @@ var (
 	NewAttachedManaBonusAbility                = mage.NewAttachedManaBonusAbility
 	BoostAttached                              = mage.BoostAttached
 	BoostAllCreaturesIncludingSelf             = mage.BoostAllCreaturesIncludingSelf
-	BoostAllCreatures                          = mage.BoostAllCreatures
 	BoostOtherControlledCreatures              = mage.BoostOtherControlledCreatures
 	GrantKeywordToAll                          = mage.GrantKeywordToAll
 	GrantKeywordToAllIncludingSource           = mage.GrantKeywordToAllIncludingSource
@@ -274,7 +270,6 @@ var (
 	SetBasePT                                  = mage.SetBasePT
 	ForAll                                     = mage.ForAll
 	ColorOverride                              = mage.ColorOverride
-	NullifyLandwalkEffect                      = mage.NullifyLandwalkEffect
 	WrapGrantedAbility                         = mage.WrapGrantedAbility
 	AttachedEffect                             = mage.AttachedEffect
 	PreventAttachedFromUntapping               = mage.PreventAttachedFromUntapping
@@ -340,38 +335,27 @@ var CopySpellAndMayChooseNewTargetsWithEffects = mage.CopySpellAndMayChooseNewTa
 
 var (
 	// Reusable classic card effects
-	AladdinsRingEffect                           = mage.AladdinsRingEffect
-	AncestralRecallEffect                        = mage.AncestralRecallEffect
 	BerserkEffect                                = mage.BerserkEffect
 	BloodLustEffect                              = mage.BloodLustEffect
-	BoomerangEffect                              = mage.BoomerangEffect
 	BottleOfSuleimanEffect                       = mage.BottleOfSuleimanEffect
 	CrumbleEffect                                = mage.CrumbleEffect
-	DisenchantEffect                             = mage.DisenchantEffect
 	DisruptingScepterEffect                      = mage.DisruptingScepterEffect
 	FissureEffect                                = mage.FissureEffect
-	FlyingCarpetEffect                           = mage.FlyingCarpetEffect
 	FogEffect                                    = mage.FogEffect
-	GiantGrowthEffect                            = mage.GiantGrowthEffect
 	HealingSalveGainEffect                       = mage.HealingSalveGainEffect
 	HealingSalvePreventionEffect                 = mage.HealingSalvePreventionEffect
-	HelmOfChatzukEffect                          = mage.HelmOfChatzukEffect
 	HurrJackalEffect                             = mage.HurrJackalEffect
 	LaceEffect                                   = mage.LaceEffect
 	LesserWerewolfCounterEffect                  = mage.LesserWerewolfCounterEffect
-	LightningBoltEffect                          = mage.LightningBoltEffect
 	MillstoneEffect                              = mage.MillstoneEffect
 	NevinyrralsDiskEffect                        = mage.NevinyrralsDiskEffect
 	PandorasBoxEffect                            = mage.PandorasBoxEffect
-	ProdigalSorcererEffect                       = mage.ProdigalSorcererEffect
 	SindbadEffect                                = mage.SindbadEffect
 	SorceressQueenEffect                         = mage.SorceressQueenEffect
-	StaffOfZegonEffect                           = mage.StaffOfZegonEffect
 	SwordsToPlowsharesEffect                     = mage.SwordsToPlowsharesEffect
 	TawnosWandEffect                             = mage.TawnosWandEffect
 	TheHiveEffect                                = mage.TheHiveEffect
 	TwiddleEffect                                = mage.TwiddleEffect
-	UnsummonEffect                               = mage.UnsummonEffect
 	ApplyToRandomPermanent                       = mage.ApplyToRandomPermanent
 	ApplyToRandomSpellOrPermanent                = mage.ApplyToRandomSpellOrPermanent
 	ApplyToRandomPlayer                          = mage.ApplyToRandomPlayer
@@ -384,7 +368,6 @@ var (
 	DestroyTarget                             = mage.DestroyTarget
 	DestroyTargetPermanent                    = mage.DestroyTargetPermanent
 	DestroyTargetNoRegen                      = mage.DestroyTargetNoRegen
-	DestroyTargetArtifact                     = mage.DestroyTargetArtifact
 	DestroyTargetNoRegenStep                  = mage.DestroyTargetNoRegenStep
 	RegenerateTarget                          = mage.RegenerateTarget
 	RegenerateGathered                        = mage.RegenerateGathered
@@ -419,7 +402,6 @@ var (
 	DealDamageToPlayersFromVar                = mage.DealDamageToPlayersFromVar
 	ShuffleGraveyardIntoLibrary               = mage.ShuffleGraveyardIntoLibrary
 	SetVarFromHandSize                        = mage.SetVarFromHandSize
-	AddColorPreventionStep                    = mage.AddColorPreventionStep
 	ExileGathered                             = mage.ExileGathered
 	ChangeOwnerGathered                       = mage.ChangeOwnerGathered // for ante cards
 	MoveExiledGatheredToGraveyard             = mage.MoveExiledGatheredToGraveyard
@@ -465,12 +447,8 @@ var (
 	PutFromHandOntoBattlefield                = mage.PutFromHandOntoBattlefield
 	ChangeColorEffect                         = mage.ChangeColorEffect
 	DestroyAllCreatures                       = mage.DestroyAllCreatures
-	DestroyAllCreaturesNoRegen                = mage.DestroyAllCreaturesNoRegen
-	DestroyAllEnchantments                    = mage.DestroyAllEnchantments
 	ChaosOrbEffect                            = mage.ChaosOrbEffect
-	DestroyAllLands                           = mage.DestroyAllLands
 	DestroyAllMatching                        = mage.DestroyAllMatching
-	DestroyAllMatchingNoRegen                 = mage.DestroyAllMatchingNoRegen
 	DestroyGatheredNoRegen                    = mage.DestroyGatheredNoRegen
 	DestroyGathered                           = mage.DestroyGathered
 	DestroyTargetStep                         = mage.DestroyTargetStep
@@ -674,7 +652,6 @@ var (
 	TargetSpellOnStack                      = mage.TargetSpellOnStack
 	TargetLand                              = mage.TargetLand
 	TargetController                        = mage.TargetController
-	TargetArtifactOrEnchantment             = mage.TargetArtifactOrEnchantment
 	TargetCreatureInYourGraveyard           = mage.TargetCreatureInYourGraveyard
 	TargetCreatureCardInAnyGraveyard        = mage.TargetCreatureCardInAnyGraveyard
 	TargetCardInAnyGraveyard                = mage.TargetCardInAnyGraveyard

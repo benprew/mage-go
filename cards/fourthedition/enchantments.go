@@ -178,19 +178,6 @@ func registerEnchantments() {
 		)
 	})
 
-	// Sunken City {U}{U}
-	// Enchantment
-	// At the beginning of your upkeep, sacrifice Sunken City unless you pay {U}{U}.
-	// Blue creatures get +1/+1.
-	Register("Sunken City", func() *Card {
-		return NewEnchantment("Sunken City", "{U}{U}",
-			WithAbility(SacrificeAtUpkeepUnlessPay("{U}{U}")),
-			WithStaticAbility(
-				BoostAllCreaturesIncludingSelf(1, 1, HasColorFilter(Blue)),
-			),
-		)
-	})
-
 	// Venom {1}{G}{G}
 	// Enchantment — Aura
 	// Enchant creature

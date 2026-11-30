@@ -90,7 +90,7 @@ func ch03RegisterCards() {
 		}},
 		{"Stone Rain", func() *mage.Card {
 			return mage.NewSorcery("Stone Rain", "{2}{R}",
-				mage.NewTargetedSpell(mage.TargetLand(), mage.DestroyTargetLand()),
+				mage.NewTargetedSpell(mage.TargetLand(), mage.DestroyTarget()),
 			)
 		}},
 		{"Control Magic", func() *mage.Card {

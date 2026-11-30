@@ -937,31 +937,6 @@ func (p *Permanent) CanTapForEffect(g *Game) bool {
 	return true // lands, non-creature artifacts tap freely
 }
 
-// ---------------------------------------------------------------------------
-// Card template helpers: pre-assembled cards for common patterns.
-// These reduce boilerplate for cards that follow well-known formulas.
-// ---------------------------------------------------------------------------
-
-// NewLuckyCharm creates a {1} artifact that optionally gains 1 life whenever a
-// spell of the given color is cast (e.g. Crystal Rod, Iron Star, Ivory Cup).
-// Oracle: "Whenever a player casts a [color] spell, you may pay {1}. If you do,
-// you gain 1 life." — the inner MayPayMana models the optional mana payment.
-func NewLuckyCharm(name, cost string, color Color) *Card {
-	return NewArtifact(name, cost,
-		WithAbility(WheneverSpellCastTrigger(
-			MayPayMana("{1}", "gain 1 life", GainLife(1)),
-			false,
-			ObjectHasColor(color),
-		)),
-	)
-}
-
-// NewLandDestruction creates a sorcery that destroys target land
-// (e.g. Stone Rain, Sinkhole, Ice Storm).
-func NewLandDestruction(name, cost string) *Card {
-	return NewSorcery(name, cost, NewTargetedSpell(TargetLand(), DestroyTargetLand()))
-}
-
 // NewBoostAura creates an aura enchantment that gives the enchanted creature
 // +power/+toughness (e.g. Holy Strength, Unholy Strength, Giant Growth-style auras).
 func NewBoostAura(name, cost string, power, toughness int) *Card {

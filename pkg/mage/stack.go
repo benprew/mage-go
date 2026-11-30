@@ -31,9 +31,8 @@ type StackObject struct {
 	// TargetSpecs is aligned with Targets and preserves each target's
 	// restrictions for the resolution-time legality check (CR 608.2b).
 	TargetSpecs []Target
-	// TargetSource is the card whose spell or ability chose the targets. For
-	// spells this is Card; for activated abilities Card remains nil because no
-	// card object is resolving on the stack.
+	// TargetSource supplies the source card for target checks and damage-source
+	// checks. For spells, it is Card. For abilities, Card is nil.
 	TargetSource *Card
 	IsAbility    bool
 	XValue       int // value of X for X-cost spells

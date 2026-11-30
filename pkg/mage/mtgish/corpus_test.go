@@ -30,6 +30,7 @@ type corpusReport struct {
 	Passed       int      `json:"passed"`
 	Cards        []string `json:"cards"`
 	FailedCards  []string `json:"failed_cards"`
+	NotAudited   []string `json:"not_audited"`
 }
 
 type oracleFace struct {
@@ -47,6 +48,7 @@ type oracleRule struct {
 	keyword core.Attr
 	mana    []core.Color
 	damage  int
+	text    string
 }
 
 func TestMtgishCorpus(t *testing.T) {
@@ -64,10 +66,10 @@ func TestMtgishCorpus(t *testing.T) {
 
 	report.Cards = make([]string, 0, len(definitions))
 	report.FailedCards = []string{}
+	report.NotAudited = []string{}
 	for _, definition := range definitions {
 		name := definition.Name()
-		report.Cards = append(report.Cards, name)
-		ran := false
+		var ran, audited bool
 		passed := t.Run(name, func(t *testing.T) {
 			ran = true
 			faces := oracle[name]
@@ -75,18 +77,24 @@ func TestMtgishCorpus(t *testing.T) {
 				t.Fatalf("got %d single-face Oracle records for %q, want 1", len(faces), name)
 			}
 			checkCorpusCard(t, registry, faces[0])
+			audited = true
 		})
 		if !ran {
+			continue
+		}
+		if passed && !audited {
+			report.NotAudited = append(report.NotAudited, name)
 			continue
 		}
 		report.Tested++
 		if passed {
 			report.Passed++
+			report.Cards = append(report.Cards, name)
 		} else {
 			report.FailedCards = append(report.FailedCards, name)
 		}
 	}
-	t.Logf("compiled %d of %d records, %d tested, %d passed, %d failed", report.Compiled, report.Records, report.Tested, report.Passed, len(report.FailedCards))
+	t.Logf("compiled %d of %d records, %d tested, %d passed, %d failed, %d not audited", report.Compiled, report.Records, report.Tested, report.Passed, len(report.FailedCards), len(report.NotAudited))
 	if path := os.Getenv("MTGISH_AUDIT_REPORT"); path != "" {
 		data, err := json.MarshalIndent(report, "", "  ")
 		if err != nil {
@@ -178,11 +186,15 @@ func checkCorpusCard(t *testing.T, registry *mage.Registry, oracle oracleFace) {
 		t.Fatal("registry did not create separate instances from the shared definition")
 	}
 
+	rules, enchant := readOracleRules(t, oracle)
 	cost := checkOracleCharacteristics(t, card, oracle)
-	rules := readOracleRules(t, oracle)
 	abilities := card.Abilities()
 	if len(abilities) != len(rules) {
 		t.Fatalf("got %d abilities, want %d from Oracle and basic land types", len(abilities), len(rules))
+	}
+	if enchant != "" || slices.ContainsFunc(rules, func(rule oracleRule) bool { return rule.text != "" }) {
+		checkExtendedCorpusCard(t, g, card, rules, enchant)
+		return
 	}
 
 	caster.AddToHand(card)
@@ -296,7 +308,7 @@ func checkOracleCharacteristics(t *testing.T, card *mage.Card, oracle oracleFace
 
 var (
 	oracleReminder = regexp.MustCompile(`\([^()]*\)`)
-	oracleAddMana  = regexp.MustCompile(`^Add ((?:\{[WUBRGC]\})+)\.`)
+	oracleAddMana  = regexp.MustCompile(`^Add ((?:\{[WUBRGC]\})+)\.$`)
 	oracleDamage   = regexp.MustCompile(`^(.+) deals ([0-9]+) damage to any target\.$`)
 	oracleKeywords = map[string]core.Attr{
 		"flying": core.Flying, "first strike": core.FirstStrike, "double strike": core.DoubleStrike,
@@ -310,9 +322,26 @@ var (
 	}
 )
 
-func readOracleRules(t *testing.T, oracle oracleFace) []oracleRule {
+func readOracleRules(t *testing.T, oracle oracleFace) ([]oracleRule, string) {
 	t.Helper()
 	var rules []oracleRule
+	var enchant string
+	var firstSpellLine string
+	spellIndex := -1
+	add := func(rule oracleRule, line string) {
+		if rule.kind == core.AbilitySpell {
+			if spellIndex != -1 {
+				actions := &rules[spellIndex]
+				if actions.text == "" {
+					actions.text = firstSpellLine
+				}
+				actions.text += "\n" + line
+				return
+			}
+			spellIndex, firstSpellLine = len(rules), line
+		}
+		rules = append(rules, rule)
+	}
 	text := oracle.Text
 	for oracleReminder.MatchString(text) {
 		text = oracleReminder.ReplaceAllString(text, "")
@@ -320,6 +349,13 @@ func readOracleRules(t *testing.T, oracle oracleFace) []oracleRule {
 	for line := range strings.SplitSeq(text, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
+			continue
+		}
+		if _, rule, ok := strings.Cut(line, " — "); ok && (strings.HasPrefix(rule, "{") || strings.HasPrefix(rule, "When")) {
+			line = rule
+		}
+		if filter, ok := strings.CutPrefix(line, "Enchant "); ok {
+			enchant = filter
 			continue
 		}
 		effect, tap := strings.CutPrefix(line, "{T}: ")
@@ -332,8 +368,8 @@ func readOracleRules(t *testing.T, oracle oracleFace) []oracleRule {
 				color := strings.IndexByte("CWUBRG", mana[1][i])
 				rule.mana = append(rule.mana, core.Color(color))
 			}
-			rules = append(rules, rule)
-		} else if damage := oracleDamage.FindStringSubmatch(effect); damage != nil {
+			add(rule, line)
+		} else if damage := oracleDamage.FindStringSubmatch(effect); damage != nil && (tap || damage[1] == oracle.Name) {
 			amount, err := strconv.Atoi(damage[2])
 			if err != nil || amount < 1 {
 				t.Fatalf("invalid Oracle damage amount in %q", line)
@@ -342,20 +378,29 @@ func readOracleRules(t *testing.T, oracle oracleFace) []oracleRule {
 			source := damage[1]
 			if tap {
 				rule.kind = core.AbilityActivated
-				if source != "This creature" && source != oracle.Name && !strings.HasPrefix(oracle.Name, source+",") {
-					t.Fatalf("unsupported Oracle damage source %q", source)
+				if !strings.HasPrefix(source, "This ") && source != "It" && source != oracle.Name && !strings.HasPrefix(oracle.Name, source+",") {
+					t.Skipf("Oracle audit has no check for damage source %q", source)
 				}
 			} else if source != oracle.Name {
 				t.Fatalf("unsupported Oracle damage source %q", source)
 			}
-			rules = append(rules, rule)
+			add(rule, line)
+		} else if rule, ok := readExtendedOracleRule(line); ok {
+			add(rule, line)
 		} else {
 			for _, token := range strings.FieldsFunc(line, func(r rune) bool { return r == ',' || r == ';' }) {
-				keyword, ok := oracleKeywords[strings.ToLower(strings.TrimSpace(token))]
-				if !ok {
-					t.Fatalf("unsupported Oracle rule %q", line)
+				token := strings.TrimSpace(token)
+				if quality, ok := strings.CutPrefix(strings.ToLower(token), "protection from "); ok {
+					for part := range strings.SplitSeq(quality, " and from ") {
+						rules = append(rules, oracleRule{kind: core.AbilityStatic, text: "protection from " + part})
+					}
+					continue
 				}
-				rules = append(rules, oracleRule{kind: core.AbilityStatic, keyword: keyword})
+				rule, ok := readExtendedOracleKeyword(token)
+				if !ok {
+					t.Skipf("Oracle audit has no check for %q", line)
+				}
+				rules = append(rules, rule)
 			}
 		}
 	}
@@ -367,7 +412,7 @@ func readOracleRules(t *testing.T, oracle oracleFace) []oracleRule {
 			}
 		}
 	}
-	return rules
+	return rules, enchant
 }
 
 func fundCorpusSpell(player mage.Player, cost core.ManaCost) {

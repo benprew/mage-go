@@ -108,18 +108,6 @@ func registerArtifacts() {
 		)
 	})
 
-	// Oracle: "{8}, {T}: Aladdin's Ring deals 4 damage to any target."
-	Register("Aladdin's Ring", func() *Card {
-		return NewArtifact("Aladdin's Ring", "{8}",
-			WithActivatedAbility(
-				AladdinsRingEffect(),
-				Tap(),
-				WithCost(ManaCostOf("{8}")),
-				WithTarget(TargetDamageAnyTarget()),
-			),
-		)
-	})
-
 	// Oracle: "{1}, Sacrifice Bottle of Suleiman: Flip a coin. If you win the flip,
 	// create a 5/5 colorless Djinn artifact creature token with flying. If you lose
 	// the flip, Bottle of Suleiman deals 5 damage to you."
@@ -218,18 +206,6 @@ func registerArtifacts() {
 				Tap(),
 				WithCost(ManaCostOf("{2}")),
 				WithTarget(TargetCreatureYouControl(IsAttacking)),
-			),
-		)
-	})
-
-	// Oracle: "{2}, {T}: Target creature gains flying until end of turn."
-	Register("Flying Carpet", func() *Card {
-		return NewArtifact("Flying Carpet", "{4}",
-			WithActivatedAbility(
-				FlyingCarpetEffect(),
-				Tap(),
-				WithCost(ManaCostOf("{2}")),
-				WithTarget(TargetCreature()),
 			),
 		)
 	})

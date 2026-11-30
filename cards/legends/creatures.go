@@ -271,17 +271,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Righteous Avengers {4}{W}
-	// Creature — Human Soldier
-	// 3/1
-	// Plainswalk (This creature can't be blocked as long as defending player controls a Plains.)
-	Register("Righteous Avengers", func() *Card {
-		return NewCreature("Righteous Avengers", "{4}{W}", 3, 1,
-			WithSubTypes("Human", "Soldier"),
-			WithKeyword(Plainswalk),
-		)
-	})
-
 	// Wall of Caltrops {1}{W}
 	// Creature — Wall
 	// 2/1
@@ -335,19 +324,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Wall of Light {2}{W}
-	// Creature — Wall
-	// 1/5
-	// Defender (This creature can't attack.)
-	// Protection from black
-	Register("Wall of Light", func() *Card {
-		return NewCreature("Wall of Light", "{2}{W}", 1, 5,
-			WithSubTypes("Wall"),
-			WithKeyword(Defender),
-			WithAbility(ProtectionFromColor(Black)),
-		)
-	})
-
 	// ===== BLUE CREATURES =====
 
 	// Brine Hag {2}{U}{U}
@@ -385,17 +361,6 @@ func registerCreatures() {
 						return nil
 					}), false),
 			),
-		)
-	})
-
-	// Devouring Deep {2}{U}
-	// Creature — Fish
-	// 1/2
-	// Islandwalk (This creature can't be blocked as long as defending player controls an Island.)
-	Register("Devouring Deep", func() *Card {
-		return NewCreature("Devouring Deep", "{2}{U}", 1, 2,
-			WithSubTypes("Fish"),
-			WithKeyword(Islandwalk),
 		)
 	})
 
@@ -468,17 +433,6 @@ func registerCreatures() {
 				Tap(),
 				WithTarget(TargetDamageAnyTarget()),
 			),
-		)
-	})
-
-	// Segovian Leviathan {4}{U}
-	// Creature — Leviathan
-	// 3/3
-	// Islandwalk (This creature can't be blocked as long as defending player controls an Island.)
-	Register("Segovian Leviathan", func() *Card {
-		return NewCreature("Segovian Leviathan", "{4}{U}", 3, 3,
-			WithSubTypes("Leviathan"),
-			WithKeyword(Islandwalk),
 		)
 	})
 
@@ -632,20 +586,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Carrion Ants {2}{B}{B}
-	// Creature — Insect
-	// 0/1
-	// {1}: This creature gets +1/+1 until end of turn.
-	Register("Carrion Ants", func() *Card {
-		return NewCreature("Carrion Ants", "{2}{B}{B}", 0, 1,
-			WithSubTypes("Insect"),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(1)).Targeting(ToSource()),
-				GenericCost(1),
-			),
-		)
-	})
-
 	// Cosmic Horror {3}{B}{B}{B}
 	// Creature — Horror
 	// 7/7
@@ -719,21 +659,6 @@ func registerCreatures() {
 			WithActivatedAbility(
 				Boost(Fixed(2), Fixed(1)).Targeting(ToSource()),
 				SacrificeCreatureCost(),
-			),
-		)
-	})
-
-	// Ghosts of the Damned {1}{B}{B}
-	// Creature — Spirit
-	// 0/2
-	// {T}: Target creature gets -1/-0 until end of turn.
-	Register("Ghosts of the Damned", func() *Card {
-		return NewCreature("Ghosts of the Damned", "{1}{B}{B}", 0, 2,
-			WithSubTypes("Spirit"),
-			WithActivatedAbility(
-				Boost(Fixed(-1), Fixed(0)),
-				Tap(),
-				WithTarget(TargetCreature()),
 			),
 		)
 	})
@@ -862,17 +787,6 @@ func registerCreatures() {
 				ManaCostOf("{B}"),
 				WithTarget(TargetCreatureBlockingOrBlockedBySource()),
 			),
-		)
-	})
-
-	// Lost Soul {1}{B}{B}
-	// Creature — Spirit Minion
-	// 2/1
-	// Swampwalk (This creature can't be blocked as long as defending player controls a Swamp.)
-	Register("Lost Soul", func() *Card {
-		return NewCreature("Lost Soul", "{1}{B}{B}", 2, 1,
-			WithSubTypes("Spirit", "Minion"),
-			WithKeyword(Swampwalk),
 		)
 	})
 
@@ -1015,20 +929,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Walking Dead {1}{B}
-	// Creature — Zombie
-	// 1/1
-	// {B}: Regenerate this creature.
-	Register("Walking Dead", func() *Card {
-		return NewCreature("Walking Dead", "{1}{B}", 1, 1,
-			WithSubTypes("Zombie"),
-			WithActivatedAbility(
-				RegenerateSource(),
-				ManaCostOf("{B}"),
-			),
-		)
-	})
-
 	// Wall of Putrid Flesh {2}{B}
 	// Creature — Wall
 	// 2/4
@@ -1132,17 +1032,6 @@ func registerCreatures() {
 
 	// ===== RED CREATURES =====
 
-	// Aerathi Berserker {2}{R}{R}{R}
-	// Creature — Human Berserker
-	// 2/4
-	// Rampage 3 (Whenever this creature becomes blocked, it gets +3/+3 until end of turn for each creature blocking it beyond the first.)
-	Register("Aerathi Berserker", func() *Card {
-		return NewCreature("Aerathi Berserker", "{2}{R}{R}{R}", 2, 4,
-			WithSubTypes("Human", "Berserker"),
-			WithAbility(RampageTrigger(3)),
-		)
-	})
-
 	// Beasts of Bogardan {4}{R}
 	// Creature — Beast
 	// 3/3
@@ -1242,17 +1131,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Frost Giant {3}{R}{R}{R}
-	// Creature — Giant
-	// 4/4
-	// Rampage 2 (Whenever this creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it beyond the first.)
-	Register("Frost Giant", func() *Card {
-		return NewCreature("Frost Giant", "{3}{R}{R}{R}", 4, 4,
-			WithSubTypes("Giant"),
-			WithAbility(RampageTrigger(2)),
-		)
-	})
-
 	// Hyperion Blacksmith {1}{R}{R}
 	// Creature — Human Artificer
 	// 2/2
@@ -1264,20 +1142,6 @@ func registerCreatures() {
 				TapOrUntapTarget(),
 				Tap(),
 				WithTarget(TargetPermanentOpponentControls(IsArtifact)),
-			),
-		)
-	})
-
-	// Kobold Drill Sergeant {1}{R}
-	// Creature — Kobold Soldier
-	// 1/2
-	// Other Kobold creatures you control get +0/+1 and have trample.
-	Register("Kobold Drill Sergeant", func() *Card {
-		return NewCreature("Kobold Drill Sergeant", "{1}{R}", 1, 2,
-			WithSubTypes("Kobold", "Soldier"),
-			WithStaticAbility(
-				BoostOtherControlledCreatures(0, 1, HasSubType("Kobold")),
-				GrantKeywordToOtherControlled(Trample, HasSubType("Kobold")),
 			),
 		)
 	})
@@ -1294,32 +1158,6 @@ func registerCreatures() {
 			WithStaticAbility(
 				GrantKeywordToOtherControlled(FirstStrike, HasSubType("Kobold")),
 			),
-		)
-	})
-
-	// Kobold Taskmaster {1}{R}
-	// Creature — Kobold
-	// 1/2
-	// Other Kobold creatures you control get +1/+0.
-	Register("Kobold Taskmaster", func() *Card {
-		return NewCreature("Kobold Taskmaster", "{1}{R}", 1, 2,
-			WithSubTypes("Kobold"),
-			WithStaticAbility(
-				BoostOtherControlledCreatures(1, 0, HasSubType("Kobold")),
-			),
-		)
-	})
-
-	// Mountain Yeti {2}{R}{R}
-	// Creature — Yeti
-	// 3/3
-	// Mountainwalk (This creature can't be blocked as long as defending player controls a Mountain.)
-	// Protection from white
-	Register("Mountain Yeti", func() *Card {
-		return NewCreature("Mountain Yeti", "{2}{R}{R}", 3, 3,
-			WithSubTypes("Yeti"),
-			WithKeyword(Mountainwalk),
-			WithAbility(ProtectionFromColor(White)),
 		)
 	})
 
@@ -1471,22 +1309,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Wall of Opposition {3}{R}{R}
-	// Creature — Wall
-	// 0/6
-	// Defender (This creature can't attack.)
-	// {1}: This creature gets +1/+0 until end of turn.
-	Register("Wall of Opposition", func() *Card {
-		return NewCreature("Wall of Opposition", "{3}{R}{R}", 0, 6,
-			WithSubTypes("Wall"),
-			WithKeyword(Defender),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()),
-				GenericCost(1),
-			),
-		)
-	})
-
 	// ===== GREEN CREATURES =====
 
 	// Aisling Leprechaun {G}
@@ -1525,30 +1347,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Cat Warriors {1}{G}{G}
-	// Creature — Cat Warrior
-	// 2/2
-	// Forestwalk (This creature can't be blocked as long as defending player controls a Forest.)
-	Register("Cat Warriors", func() *Card {
-		return NewCreature("Cat Warriors", "{1}{G}{G}", 2, 2,
-			WithSubTypes("Cat", "Warrior"),
-			WithKeyword(Forestwalk),
-		)
-	})
-
-	// Craw Giant {3}{G}{G}{G}{G}
-	// Creature — Giant
-	// 6/4
-	// Trample
-	// Rampage 2 (Whenever this creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it beyond the first.)
-	Register("Craw Giant", func() *Card {
-		return NewCreature("Craw Giant", "{3}{G}{G}{G}{G}", 6, 4,
-			WithSubTypes("Giant"),
-			WithKeyword(Trample),
-			WithAbility(RampageTrigger(2)),
-		)
-	})
-
 	// Elven Riders {3}{G}{G}
 	// Creature — Elf
 	// 3/3
@@ -1564,22 +1362,6 @@ func registerCreatures() {
 				}
 				return nil
 			})),
-		)
-	})
-
-	// Emerald Dragonfly {1}{G}
-	// Creature — Insect
-	// 1/1
-	// Flying
-	// {G}{G}: This creature gains first strike until end of turn.
-	Register("Emerald Dragonfly", func() *Card {
-		return NewCreature("Emerald Dragonfly", "{1}{G}", 1, 1,
-			WithSubTypes("Insect"),
-			WithKeyword(Flying),
-			WithActivatedAbility(
-				GrantKeyword(FirstStrike).Targeting(ToSource()),
-				ManaCostOf("{G}{G}"),
-			),
 		)
 	})
 
@@ -1713,22 +1495,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Killer Bees {1}{G}{G}
-	// Creature — Insect
-	// 0/1
-	// Flying
-	// {G}: This creature gets +1/+1 until end of turn.
-	Register("Killer Bees", func() *Card {
-		return NewCreature("Killer Bees", "{1}{G}{G}", 0, 1,
-			WithSubTypes("Insect"),
-			WithKeyword(Flying),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(1)).Targeting(ToSource()),
-				ManaCostOf("{G}"),
-			),
-		)
-	})
-
 	// Master of the Hunt {2}{G}{G}
 	// Creature — Human
 	// 2/2
@@ -1740,40 +1506,6 @@ func registerCreatures() {
 				// XXX: "bands with other creatures named Wolves of the Hunt" approximated as Banding
 				CreateColoredToken("Wolves of the Hunt", 1, 1, []Color{Green}, []CardType{TypeCreature}, []string{"Wolf"}, Banding),
 				ManaCostOf("{2}{G}{G}"),
-			),
-		)
-	})
-
-	// Pixie Queen {2}{G}{G}
-	// Creature — Faerie
-	// 1/1
-	// Flying
-	// {G}{G}{G}, {T}: Target creature gains flying until end of turn.
-	Register("Pixie Queen", func() *Card {
-		return NewCreature("Pixie Queen", "{2}{G}{G}", 1, 1,
-			WithSubTypes("Faerie"),
-			WithKeyword(Flying),
-			WithActivatedAbility(
-				GrantKeyword(Flying),
-				ManaCostOf("{G}{G}{G}"),
-				WithCost(Tap()),
-				WithTarget(TargetCreature()),
-			),
-		)
-	})
-
-	// Pradesh Gypsies {2}{G}
-	// Creature — Human Nomad
-	// 1/1
-	// {1}{G}, {T}: Target creature gets -2/-0 until end of turn.
-	Register("Pradesh Gypsies", func() *Card {
-		return NewCreature("Pradesh Gypsies", "{2}{G}", 1, 1,
-			WithSubTypes("Human", "Nomad"),
-			WithActivatedAbility(
-				Boost(Fixed(-2), Fixed(0)),
-				ManaCostOf("{1}{G}"),
-				WithCost(Tap()),
-				WithTarget(TargetCreature()),
 			),
 		)
 	})
@@ -1881,17 +1613,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Wolverine Pack {2}{G}{G}
-	// Creature — Wolverine
-	// 2/4
-	// Rampage 2 (Whenever this creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it beyond the first.)
-	Register("Wolverine Pack", func() *Card {
-		return NewCreature("Wolverine Pack", "{2}{G}{G}", 2, 4,
-			WithSubTypes("Wolverine"),
-			WithAbility(RampageTrigger(2)),
-		)
-	})
-
 	// Wood Elemental {3}{G}
 	// Creature — Elemental
 	// */*
@@ -1905,23 +1626,6 @@ func registerCreatures() {
 	})
 
 	// ===== MULTICOLOR CREATURES =====
-
-	// Adun Oakenshield {B}{R}{G}
-	// Legendary Creature — Human Knight
-	// 1/2
-	// {B}{R}{G}, {T}: Return target creature card from your graveyard to your hand.
-	Register("Adun Oakenshield", func() *Card {
-		return NewCreature("Adun Oakenshield", "{B}{R}{G}", 1, 2,
-			WithSubTypes("Human", "Knight"),
-			WithSuperTypes(SuperLegendary),
-			WithActivatedAbility(
-				ReturnFromGraveyardToHandTarget(),
-				ManaCostOf("{B}{R}{G}"),
-				WithCost(Tap()),
-				WithTarget(TargetCreatureInYourGraveyard()),
-			),
-		)
-	})
 
 	// Angus Mackenzie {G}{W}{U}
 	// Legendary Creature — Human Cleric
@@ -2044,22 +1748,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Chromium {2}{W}{W}{U}{U}{B}{B}
-	// Legendary Creature — Elder Dragon
-	// 7/7
-	// Flying
-	// Rampage 2 (Whenever this creature becomes blocked, it gets +2/+2 until end of turn for each creature blocking it beyond the first.)
-	// At the beginning of your upkeep, sacrifice Chromium unless you pay {W}{U}{B}.
-	Register("Chromium", func() *Card {
-		return NewCreature("Chromium", "{2}{W}{W}{U}{U}{B}{B}", 7, 7,
-			WithSubTypes("Elder", "Dragon"),
-			WithSuperTypes(SuperLegendary),
-			WithKeyword(Flying),
-			WithAbility(RampageTrigger(2)),
-			WithAbility(SacrificeAtUpkeepUnlessPay("{W}{U}{B}")),
-		)
-	})
-
 	// Dakkon Blackblade {2}{W}{U}{U}{B}
 	// Legendary Creature — Human Warrior
 	// */*
@@ -2111,22 +1799,6 @@ func registerCreatures() {
 					}
 					return ApplyEffect(g, effect, sourceID, controller, nil)
 				}), false)),
-		)
-	})
-
-	// Gosta Dirk {3}{W}{W}{U}{U}
-	// Legendary Creature — Human Warrior
-	// 4/4
-	// First strike
-	// Creatures with islandwalk can be blocked as though they didn't have islandwalk.
-	Register("Gosta Dirk", func() *Card {
-		return NewCreature("Gosta Dirk", "{3}{W}{W}{U}{U}", 4, 4,
-			WithSubTypes("Human", "Warrior"),
-			WithSuperTypes(SuperLegendary),
-			WithKeyword(FirstStrike),
-			WithStaticAbility(
-				NullifyLandwalkEffect(Islandwalk),
-			),
 		)
 	})
 
@@ -2242,18 +1914,6 @@ func registerCreatures() {
 				),
 				false,
 			)),
-		)
-	})
-
-	// Hunding Gjornersen {3}{W}{U}{U}
-	// Legendary Creature — Human Warrior
-	// 5/4
-	// Rampage 1 (Whenever this creature becomes blocked, it gets +1/+1 until end of turn for each creature blocking it beyond the first.)
-	Register("Hunding Gjornersen", func() *Card {
-		return NewCreature("Hunding Gjornersen", "{3}{W}{U}{U}", 5, 4,
-			WithSubTypes("Human", "Warrior"),
-			WithSuperTypes(SuperLegendary),
-			WithAbility(RampageTrigger(1)),
 		)
 	})
 
@@ -2378,47 +2038,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Livonya Silone {2}{R}{R}{G}{G}
-	// Legendary Creature — Human Warrior
-	// 4/4
-	// First strike; legendary landwalk (This creature can't be blocked as long as defending player controls a legendary land.)
-	Register("Livonya Silone", func() *Card {
-		return NewCreature("Livonya Silone", "{2}{R}{R}{G}{G}", 4, 4,
-			WithSubTypes("Human", "Warrior"),
-			WithSuperTypes(SuperLegendary),
-			WithKeyword(FirstStrike),
-			WithKeyword(LegendaryLandwalk),
-		)
-	})
-
-	// Lord Magnus {3}{G}{W}{W}
-	// Legendary Creature — Human Druid
-	// 4/3
-	// First strike
-	// Creatures with plainswalk can be blocked as though they didn't have plainswalk.
-	// Creatures with forestwalk can be blocked as though they didn't have forestwalk.
-	Register("Lord Magnus", func() *Card {
-		return NewCreature("Lord Magnus", "{3}{G}{W}{W}", 4, 3,
-			WithSubTypes("Human", "Druid"),
-			WithSuperTypes(SuperLegendary),
-			WithKeyword(FirstStrike),
-			WithStaticAbility(NullifyLandwalkEffect(Plainswalk)),
-			WithStaticAbility(NullifyLandwalkEffect(Forestwalk)),
-		)
-	})
-
-	// Marhault Elsdragon {3}{R}{R}{G}
-	// Legendary Creature — Elf Warrior
-	// 4/6
-	// Rampage 1 (Whenever this creature becomes blocked, it gets +1/+1 until end of turn for each creature blocking it beyond the first.)
-	Register("Marhault Elsdragon", func() *Card {
-		return NewCreature("Marhault Elsdragon", "{3}{R}{R}{G}", 4, 6,
-			WithSubTypes("Elf", "Warrior"),
-			WithSuperTypes(SuperLegendary),
-			WithAbility(RampageTrigger(1)),
-		)
-	})
-
 	// Nebuchadnezzar {3}{U}{B}
 	// Legendary Creature — Human Wizard
 	// 3/3
@@ -2499,36 +2118,6 @@ func registerCreatures() {
 				},
 			)).
 				SetConditionData(EventSourceIsSelfDamageToOpponent{})),
-		)
-	})
-
-	// Palladia-Mors {2}{R}{R}{G}{G}{W}{W}
-	// Legendary Creature — Elder Dragon
-	// 7/7
-	// Flying, trample
-	// At the beginning of your upkeep, sacrifice Palladia-Mors unless you pay {R}{G}{W}.
-	Register("Palladia-Mors", func() *Card {
-		return NewCreature("Palladia-Mors", "{2}{R}{R}{G}{G}{W}{W}", 7, 7,
-			WithSubTypes("Elder", "Dragon"),
-			WithSuperTypes(SuperLegendary),
-			WithKeyword(Flying),
-			WithKeyword(Trample),
-			WithAbility(SacrificeAtUpkeepUnlessPay("{R}{G}{W}")),
-		)
-	})
-
-	// Pavel Maliki {4}{B}{R}
-	// Legendary Creature — Human
-	// 5/3
-	// {B}{R}: Pavel Maliki gets +1/+0 until end of turn.
-	Register("Pavel Maliki", func() *Card {
-		return NewCreature("Pavel Maliki", "{4}{B}{R}", 5, 3,
-			WithSubTypes("Human"),
-			WithSuperTypes(SuperLegendary),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()),
-				ManaCostOf("{B}{R}"),
-			),
 		)
 	})
 
@@ -2790,68 +2379,6 @@ func registerCreatures() {
 				DealDamage(Fixed(2)),
 				Tap(),
 				WithTarget(TargetCreature(Or(IsAttacking, IsBlocking))),
-			),
-		)
-	})
-
-	// Tuknir Deathlock {R}{R}{G}{G}
-	// Legendary Creature — Human Wizard
-	// 2/2
-	// Flying
-	// {R}{G}, {T}: Target creature gets +2/+2 until end of turn.
-	Register("Tuknir Deathlock", func() *Card {
-		return NewCreature("Tuknir Deathlock", "{R}{R}{G}{G}", 2, 2,
-			WithSubTypes("Human", "Wizard"),
-			WithSuperTypes(SuperLegendary),
-			WithKeyword(Flying),
-			WithActivatedAbility(
-				Boost(Fixed(2), Fixed(2)),
-				ManaCostOf("{R}{G}"),
-				WithCost(Tap()),
-				WithTarget(TargetCreature()),
-			),
-		)
-	})
-
-	// Ur-Drago {3}{U}{U}{B}{B}
-	// Legendary Creature — Elemental
-	// 4/4
-	// First strike
-	// Creatures with swampwalk can be blocked as though they didn't have swampwalk.
-	Register("Ur-Drago", func() *Card {
-		return NewCreature("Ur-Drago", "{3}{U}{U}{B}{B}", 4, 4,
-			WithSubTypes("Elemental"),
-			WithSuperTypes(SuperLegendary),
-			WithKeyword(FirstStrike),
-			WithStaticAbility(NullifyLandwalkEffect(Swampwalk)),
-		)
-	})
-
-	// Vaevictis Asmadi {2}{B}{B}{R}{R}{G}{G}
-	// Legendary Creature — Elder Dragon
-	// 7/7
-	// Flying
-	// At the beginning of your upkeep, sacrifice Vaevictis Asmadi unless you pay {B}{R}{G}.
-	// {B}: Vaevictis Asmadi gets +1/+0 until end of turn.
-	// {R}: Vaevictis Asmadi gets +1/+0 until end of turn.
-	// {G}: Vaevictis Asmadi gets +1/+0 until end of turn.
-	Register("Vaevictis Asmadi", func() *Card {
-		return NewCreature("Vaevictis Asmadi", "{2}{B}{B}{R}{R}{G}{G}", 7, 7,
-			WithSubTypes("Elder", "Dragon"),
-			WithSuperTypes(SuperLegendary),
-			WithKeyword(Flying),
-			WithAbility(SacrificeAtUpkeepUnlessPay("{B}{R}{G}")),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()),
-				ManaCostOf("{B}"),
-			),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()),
-				ManaCostOf("{R}"),
-			),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()),
-				ManaCostOf("{G}"),
 			),
 		)
 	})

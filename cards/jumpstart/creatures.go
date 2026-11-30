@@ -36,20 +36,6 @@ func registerCreatures() {
 
 	// ===== WHITE CREATURES =====
 
-	// Affa Guard Hound {2}{W}
-	// Creature — Dog
-	// 2/2
-	// Flash (You may cast this spell any time you could cast an instant.)
-	// When this creature enters, target creature gets +0/+3 until end of turn.
-	Register("Affa Guard Hound", func() *Card {
-		return NewCreature("Affa Guard Hound", "{2}{W}", 2, 2,
-			WithSubTypes("Dog"),
-			WithKeyword(Flash),
-			WithCastTarget(TargetCreature()),
-			WithETBEffect(Boost(Fixed(0), Fixed(3)).Targeting(ToTarget()).Until(EndOfTurn)),
-		)
-	})
-
 	// Ajani's Chosen {2}{W}{W}
 	// Creature — Cat Soldier
 	// 3/3
@@ -104,19 +90,6 @@ func registerCreatures() {
 				ManaCostOf("{1}{W}"),
 				WithTarget(TargetControlledCreature()),
 			),
-		)
-	})
-
-	// Angel of Mercy {4}{W}
-	// Creature — Angel
-	// 3/3
-	// Flying
-	// When this creature enters, you gain 3 life.
-	Register("Angel of Mercy", func() *Card {
-		return NewCreature("Angel of Mercy", "{4}{W}", 3, 3,
-			WithSubTypes("Angel"),
-			WithKeyword(Flying),
-			WithAbility(EntersBattlefieldTrigger(GainLife(3), false)),
 		)
 	})
 
@@ -301,17 +274,6 @@ func registerCreatures() {
 					return nil
 				}),
 			),
-		)
-	})
-
-	// Bulwark Giant {5}{W}
-	// Creature — Giant Soldier
-	// 3/6
-	// When this creature enters, you gain 5 life.
-	Register("Bulwark Giant", func() *Card {
-		return NewCreature("Bulwark Giant", "{5}{W}", 3, 6,
-			WithSubTypes("Giant", "Soldier"),
-			WithAbility(EntersBattlefieldTrigger(GainLife(5), false)),
 		)
 	})
 
@@ -851,35 +813,6 @@ func registerCreatures() {
 			WithSubTypes("Human", "Wizard"),
 			WithCastTarget(TargetCardInYourGraveyard(IsArtifactCard)),
 			WithETBEffect(ReturnFromGraveyardToHandTarget()),
-		)
-	})
-
-	// Battleground Geist {4}{U}
-	// Creature — Spirit
-	// 3/3
-	// Flying
-	// Other Spirit creatures you control get +1/+0.
-	Register("Battleground Geist", func() *Card {
-		return NewCreature("Battleground Geist", "{4}{U}", 3, 3,
-			WithSubTypes("Spirit"),
-			WithKeyword(Flying),
-			WithStaticAbility(FuncContinuousEffect(LayerPT, WhileOnBattlefield,
-				func(g *Game, sourceID uuid.UUID) error {
-					src := g.FindPermanent(sourceID)
-					if src == nil {
-						return nil
-					}
-					for _, p := range g.FilterBattlefield(And(
-						ControlledBy(src.ControllerID()), IsCreature, HasSubType("Spirit"), NotID(sourceID),
-					)) {
-						p = g.MutablePermanent(p.ID())
-						if p == nil {
-							continue
-						}
-						p.BoostPT(1, 0)
-					}
-					return nil
-				})),
 		)
 	})
 
@@ -1860,48 +1793,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Blighted Bat {2}{B}
-	// Creature — Zombie Bat
-	// 2/1
-	// Flying
-	// {1}: This creature gains haste until end of turn.
-	Register("Blighted Bat", func() *Card {
-		return NewCreature("Blighted Bat", "{2}{B}", 2, 1,
-			WithSubTypes("Zombie", "Bat"),
-			WithKeyword(Flying),
-			WithActivatedAbility(
-				GrantKeyword(Haste).Targeting(ToSource()),
-				GenericCost(1),
-			),
-		)
-	})
-
-	// Blood Artist {1}{B}
-	// Creature — Vampire
-	// 0/1
-	// Whenever this creature or another creature dies, target player loses 1 life and you gain 1 life.
-	Register("Blood Artist", func() *Card {
-		return NewCreature("Blood Artist", "{1}{B}", 0, 1,
-			WithSubTypes("Vampire"),
-			WithAbility(AnyCreatureDiesTrigger(
-				FuncEffect("target player loses 1 life and you gain 1 life",
-					EffectProperties{Outcome: OutcomeBenefit},
-					func(g *Game, sourceID, controller uuid.UUID, targets []uuid.UUID) error {
-						if len(targets) > 0 {
-							if tp := g.GetPlayer(targets[0]); tp != nil {
-								tp.LoseLife(1)
-							}
-						}
-						if cp := g.GetPlayer(controller); cp != nil {
-							g.PlayerGainLife(cp, 1)
-						}
-						return nil
-					}),
-				false,
-			).AddTarget(TargetPlayer())),
-		)
-	})
-
 	// Blood Host {3}{B}{B}
 	// Creature — Vampire
 	// 3/3
@@ -2310,34 +2201,6 @@ func registerCreatures() {
 					ReturnFromGraveyardToHandTarget()),
 				false,
 			).AddTarget(TargetCreatureInYourGraveyard())),
-		)
-	})
-
-	// Falkenrath Noble {3}{B}
-	// Creature — Vampire Noble
-	// 2/2
-	// Flying
-	// Whenever this creature or another creature dies, target player loses 1 life and you gain 1 life.
-	Register("Falkenrath Noble", func() *Card {
-		return NewCreature("Falkenrath Noble", "{3}{B}", 2, 2,
-			WithSubTypes("Vampire", "Noble"),
-			WithKeyword(Flying),
-			WithAbility(AnyCreatureDiesTrigger(
-				FuncEffect("target player loses 1 life and you gain 1 life",
-					EffectProperties{Outcome: OutcomeBenefit},
-					func(g *Game, sourceID, controller uuid.UUID, targets []uuid.UUID) error {
-						if len(targets) > 0 {
-							if tp := g.GetPlayer(targets[0]); tp != nil {
-								tp.LoseLife(1)
-							}
-						}
-						if cp := g.GetPlayer(controller); cp != nil {
-							g.PlayerGainLife(cp, 1)
-						}
-						return nil
-					}),
-				false,
-			).AddTarget(TargetPlayer())),
 		)
 	})
 
@@ -3007,23 +2870,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Phyrexian Rager {2}{B}
-	// Creature — Phyrexian Horror
-	// 2/2
-	// When this creature enters, you draw a card and you lose 1 life.
-	Register("Phyrexian Rager", func() *Card {
-		return NewCreature("Phyrexian Rager", "{2}{B}", 2, 2,
-			WithSubTypes("Phyrexian", "Horror"),
-			WithAbility(EntersBattlefieldTrigger(
-				CompositeEffects("draw a card and lose 1 life",
-					DrawCards(Fixed(1)),
-					LoseLife(1),
-				),
-				false,
-			)),
-		)
-	})
-
 	// Plagued Rusalka {B}
 	// Creature — Spirit
 	// 1/1
@@ -3315,23 +3161,6 @@ func registerCreatures() {
 					}),
 				ManaCostOf("{4}{B}{B}"),
 			),
-		)
-	})
-
-	// Tithebearer Giant {5}{B}
-	// Creature — Giant Warrior
-	// 4/5
-	// When this creature enters, you draw a card and you lose 1 life.
-	Register("Tithebearer Giant", func() *Card {
-		return NewCreature("Tithebearer Giant", "{5}{B}", 4, 5,
-			WithSubTypes("Giant", "Warrior"),
-			WithAbility(EntersBattlefieldTrigger(
-				CompositeEffects("draw a card and lose 1 life",
-					DrawCards(Fixed(1)),
-					LoseLife(1),
-				),
-				false,
-			)),
 		)
 	})
 
@@ -3676,22 +3505,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Dragon Hatchling {1}{R}
-	// Creature — Dragon
-	// 0/1
-	// Flying
-	// {R}: This creature gets +1/+0 until end of turn.
-	Register("Dragon Hatchling", func() *Card {
-		return NewCreature("Dragon Hatchling", "{1}{R}", 0, 1,
-			WithSubTypes("Dragon"),
-			WithKeyword(Flying),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()),
-				ManaCostOf("{R}"),
-			),
-		)
-	})
-
 	// Dragonlord's Servant {1}{R}
 	// Creature — Goblin Shaman
 	// 1/3
@@ -3802,18 +3615,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Flametongue Kavu {3}{R}
-	// Creature — Kavu
-	// 4/2
-	// When this creature enters, it deals 4 damage to target creature.
-	Register("Flametongue Kavu", func() *Card {
-		return NewCreature("Flametongue Kavu", "{3}{R}", 4, 2,
-			WithSubTypes("Kavu"),
-			WithAbility(EntersBattlefieldTrigger(DealDamage(Fixed(4)), false).
-				AddTarget(TargetCreature())),
-		)
-	})
-
 	// Forge Devil {R}
 	// Creature — Devil
 	// 1/1
@@ -3826,50 +3627,6 @@ func registerCreatures() {
 					DealDamage(Fixed(1)),
 					DealDamageToPlayers(Fixed(1), SelectController()),
 				), false).AddTarget(TargetCreature())),
-		)
-	})
-
-	// Furnace Whelp {2}{R}{R}
-	// Creature — Dragon
-	// 2/2
-	// Flying
-	// {R}: This creature gets +1/+0 until end of turn.
-	Register("Furnace Whelp", func() *Card {
-		return NewCreature("Furnace Whelp", "{2}{R}{R}", 2, 2,
-			WithSubTypes("Dragon"),
-			WithKeyword(Flying),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()),
-				ManaCostOf("{R}"),
-			),
-		)
-	})
-
-	// Goblin Chieftain {1}{R}{R}
-	// Creature — Goblin
-	// 2/2
-	// Haste (This creature can attack and {T} as soon as it comes under your control.)
-	// Other Goblin creatures you control get +1/+1 and have haste.
-	Register("Goblin Chieftain", func() *Card {
-		return NewCreature("Goblin Chieftain", "{1}{R}{R}", 2, 2,
-			WithSubTypes("Goblin"),
-			WithKeyword(Haste),
-			WithStaticAbility(
-				BoostControlledCreatures(1, 1, HasSubType("Goblin")),
-				GrantKeywordToAll(Haste, HasSubType("Goblin")),
-			),
-		)
-	})
-
-	// Goblin Commando {4}{R}
-	// Creature — Goblin
-	// 2/2
-	// When this creature enters, it deals 2 damage to target creature.
-	Register("Goblin Commando", func() *Card {
-		return NewCreature("Goblin Commando", "{4}{R}", 2, 2,
-			WithSubTypes("Goblin"),
-			WithAbility(EntersBattlefieldTrigger(DealDamage(Fixed(2)), false).
-				AddTarget(TargetCreature())),
 		)
 	})
 
@@ -4215,36 +3972,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Minotaur Sureshot {2}{R}
-	// Creature — Minotaur Archer
-	// 2/3
-	// Reach (This creature can block creatures with flying.)
-	// {1}{R}: This creature gets +1/+0 until end of turn.
-	Register("Minotaur Sureshot", func() *Card {
-		return NewCreature("Minotaur Sureshot", "{2}{R}", 2, 3,
-			WithSubTypes("Minotaur", "Archer"),
-			WithKeyword(Reach),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()),
-				ManaCostOf("{1}{R}"),
-			),
-		)
-	})
-
-	// Molten Ravager {2}{R}
-	// Creature — Elemental
-	// 0/4
-	// {R}: This creature gets +1/+0 until end of turn.
-	Register("Molten Ravager", func() *Card {
-		return NewCreature("Molten Ravager", "{2}{R}", 0, 4,
-			WithSubTypes("Elemental"),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()),
-				ManaCostOf("{R}"),
-			),
-		)
-	})
-
 	// Muxus, Goblin Grandee {4}{R}{R}
 	// Legendary Creature — Goblin Noble
 	// 4/4
@@ -4347,22 +4074,6 @@ func registerCreatures() {
 				DealDamage(Fixed(1)),
 				ManaCostOf("{1}{R}{R}"),
 				WithTarget(TargetPlayer()),
-			),
-		)
-	})
-
-	// Rageblood Shaman {1}{R}{R}
-	// Creature — Minotaur Shaman
-	// 2/3
-	// Trample
-	// Other Minotaur creatures you control get +1/+1 and have trample.
-	Register("Rageblood Shaman", func() *Card {
-		return NewCreature("Rageblood Shaman", "{1}{R}{R}", 2, 3,
-			WithSubTypes("Minotaur", "Shaman"),
-			WithKeyword(Trample),
-			WithStaticAbility(
-				BoostControlledCreatures(1, 1, HasSubType("Minotaur")),
-				GrantKeywordToAll(Trample, HasSubType("Minotaur")),
 			),
 		)
 	})
@@ -4928,31 +4639,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Carven Caryatid {1}{G}{G}
-	// Creature — Spirit
-	// 2/5
-	// Defender (This creature can't attack.)
-	// When this creature enters, draw a card.
-	Register("Carven Caryatid", func() *Card {
-		return NewCreature("Carven Caryatid", "{1}{G}{G}", 2, 5,
-			WithSubTypes("Spirit"),
-			WithKeyword(Defender),
-			WithAbility(EntersBattlefieldTrigger(
-				FuncEffect("draw a card",
-					EffectProperties{Outcome: OutcomeBenefit, DrawCount: 1},
-					func(g *Game, _, controller uuid.UUID, _ []uuid.UUID) error {
-						if p := g.GetPlayer(controller); p != nil {
-							if card, ok := p.DrawCard(); ok {
-								p.AddToHand(card)
-							}
-						}
-						return nil
-					}),
-				false,
-			)),
-		)
-	})
-
 	// Champion of Lambholt {1}{G}{G}
 	// Creature — Human Warrior
 	// 1/1
@@ -5217,18 +4903,6 @@ func registerCreatures() {
 				ManaCostOf("{2}{G}"),
 				WithTarget(TargetControlledCreature()),
 			),
-		)
-	})
-
-	// Grave Bramble {1}{G}{G}
-	// Creature — Plant
-	// 3/4
-	// Defender, protection from Zombies
-	Register("Grave Bramble", func() *Card {
-		return NewCreature("Grave Bramble", "{1}{G}{G}", 3, 4,
-			WithSubTypes("Plant"),
-			WithKeyword(Defender),
-			WithAbility(ProtectionFromSubType("Zombie")),
 		)
 	})
 
@@ -5752,17 +5426,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Sylvan Brushstrider {2}{G}
-	// Creature — Beast
-	// 3/2
-	// When this creature enters, you gain 2 life.
-	Register("Sylvan Brushstrider", func() *Card {
-		return NewCreature("Sylvan Brushstrider", "{2}{G}", 3, 2,
-			WithSubTypes("Beast"),
-			WithAbility(EntersBattlefieldTrigger(GainLife(2), false)),
-		)
-	})
-
 	// Sylvan Ranger {1}{G}
 	// Creature — Elf Scout Ranger
 	// 1/1
@@ -5872,19 +5535,6 @@ func registerCreatures() {
 					return nil
 				},
 			), true)),
-		)
-	})
-
-	// Wall of Blossoms {1}{G}
-	// Creature — Plant Wall
-	// 0/4
-	// Defender
-	// When this creature enters, draw a card.
-	Register("Wall of Blossoms", func() *Card {
-		return NewCreature("Wall of Blossoms", "{1}{G}", 0, 4,
-			WithSubTypes("Plant", "Wall"),
-			WithKeyword(Defender),
-			WithAbility(EntersBattlefieldTrigger(DrawCards(Fixed(1)), false)),
 		)
 	})
 
@@ -6075,18 +5725,6 @@ func registerCreatures() {
 
 	// ===== COLORLESS CREATURES =====
 
-	// Alloy Myr {3}
-	// Artifact Creature — Myr
-	// 2/2
-	// {T}: Add one mana of any color.
-	Register("Alloy Myr", func() *Card {
-		return NewCreature("Alloy Myr", "{3}", 2, 2,
-			WithSubTypes("Myr"),
-			WithCardType(TypeArtifact),
-			WithAnyColorMana(),
-		)
-	})
-
 	// Ancestral Statue {4}
 	// Artifact Creature — Golem
 	// 3/4
@@ -6236,39 +5874,6 @@ func registerCreatures() {
 					},
 				),
 				ManaCostOf("{1}"),
-			),
-		)
-	})
-
-	// Jousting Dummy {2}
-	// Artifact Creature — Scarecrow Knight
-	// 2/1
-	// {3}: This creature gets +1/+0 until end of turn.
-	Register("Jousting Dummy", func() *Card {
-		return NewCreature("Jousting Dummy", "{2}", 2, 1,
-			WithSubTypes("Scarecrow", "Knight"),
-			WithCardType(TypeArtifact),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()).Until(EndOfTurn),
-				ManaCostOf("{3}"),
-			),
-		)
-	})
-
-	// Lightning-Core Excavator {1}
-	// Artifact Creature — Golem
-	// 0/3
-	// {5}, {T}, Sacrifice this creature: It deals 3 damage to any target.
-	Register("Lightning-Core Excavator", func() *Card {
-		return NewCreature("Lightning-Core Excavator", "{1}", 0, 3,
-			WithSubTypes("Golem"),
-			WithCardType(TypeArtifact),
-			WithActivatedAbility(
-				DealDamage(Fixed(3)),
-				ManaCostOf("{5}"),
-				WithCost(Tap()),
-				WithCost(SacrificeSourceCost()),
-				WithTarget(TargetDamageAnyTarget()),
 			),
 		)
 	})

@@ -430,8 +430,7 @@ func (e *replaceKeywordEffect) Apply(ctx *EffectContext) error {
 }
 
 func (*regenerateSourceEffect) Apply(ctx *EffectContext) error {
-	perm := ctx.Game.FindPermanent(ctx.SourceID)
-	if perm == nil {
+	if ctx.Game.ResolvingSourcePermanent(ctx.SourceID) == nil {
 		return nil
 	}
 	ctx.Game.AddRegenerationShield(ctx.SourceID)

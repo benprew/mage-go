@@ -511,7 +511,8 @@ func TestCarvenCaryatid_DrawsOnETB(t *testing.T) {
 	g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Carven Caryatid")
 	g.StopAt(1, core.EndStep)
 	g.Execute()
-	g.AssertHandCount(gametest.PlayerA, "Plains", 1)
+	g.AssertPermanentCount(gametest.PlayerA, "Carven Caryatid", 1)
+	g.AssertLibraryCount(gametest.PlayerA, "Plains", 2)
 }
 func TestCathersCompanion(t *testing.T) {
 	g := gametest.NewTestGame(t)

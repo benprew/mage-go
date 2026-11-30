@@ -81,11 +81,18 @@ func (legacyPlayerReference) Select(ctx *EffectContext) []uuid.UUID {
 	return []uuid.UUID{ctx.Controller}
 }
 
-type battlefieldObjects struct{ filter PermanentFilter }
+type battlefieldObjects struct {
+	filter       PermanentFilter
+	objectFilter ObjectFilter
+}
 
 func (battlefieldObjects) Text() string { return "matching permanents" }
 func (s battlefieldObjects) Select(ctx *EffectContext) []uuid.UUID {
-	permanents := ctx.Game.FilterBattlefield(s.filter)
+	filter := s.filter
+	if !s.objectFilter.IsZero() {
+		filter = s.objectFilter.Permanents(AbilityContext{SourceID: ctx.SourceID, Controller: ctx.Controller})
+	}
+	permanents := ctx.Game.FilterBattlefield(filter)
 	ids := make([]uuid.UUID, len(permanents))
 	for i, p := range permanents {
 		ids[i] = p.ID()
@@ -96,6 +103,11 @@ func (s battlefieldObjects) Select(ctx *EffectContext) []uuid.UUID {
 // BattlefieldObjects selects matching permanents without targeting them.
 func BattlefieldObjects(filter PermanentFilter) ObjectSelector {
 	return battlefieldObjects{filter: filter}
+}
+
+// BattlefieldObjectsMatching selects permanents that match the filter in the ability context.
+func BattlefieldObjectsMatching(filter ObjectFilter) ObjectSelector {
+	return battlefieldObjects{objectFilter: filter}
 }
 
 type destroyOptions struct{ noRegeneration bool }
@@ -128,22 +140,12 @@ func (e *selectedDestroyEffect) Properties() EffectProperties {
 }
 func (e *selectedDestroyEffect) Apply(ctx *EffectContext) error {
 	var permanents []*Permanent
-	seen := make(map[uuid.UUID]bool)
 	for _, id := range currentObjectIDs(ctx, e.target) {
-		if seen[id] {
-			continue
+		if permanent := ctx.Game.FindPermanent(id); permanent != nil && !permanent.HasKeyword(core.Indestructible) {
+			permanents = append(permanents, permanent)
 		}
-		seen[id] = true
-		permanent := ctx.Game.MutablePermanent(id)
-		if permanent == nil || permanent.HasKeyword(core.Indestructible) {
-			continue
-		}
-		if e.options.noRegeneration {
-			permanent.GrantBaseAttr(core.CantRegenerate)
-		}
-		permanents = append(permanents, permanent)
 	}
-	ctx.Game.DestroyPermanents(permanents)
+	ctx.Game.destroyPermanents(permanents, e.options.noRegeneration)
 	return nil
 }
 

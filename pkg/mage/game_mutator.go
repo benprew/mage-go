@@ -360,21 +360,30 @@ func (g *Game) PreventDamageToPlayerByCreaturesWithFlying(playerID uuid.UUID) {
 
 // AddRegenerationShield adds a regeneration shield to the specified permanent.
 func (g *Game) AddRegenerationShield(id uuid.UUID) {
-	// Find existing regeneration replacement for this permanent and increment
+	permanent := g.FindPermanent(id)
+	if permanent == nil {
+		return
+	}
 	for _, r := range g.effects.replacements {
-		if regen, ok := r.(*regenerationReplacement); ok && regen.permanentID == id {
+		if regen, ok := r.(*regenerationReplacement); ok && regen.incarnation == permanent.incarnationID {
 			regen.shields++
 			return
 		}
 	}
-	g.effects.AddReplacement(&regenerationReplacement{duration: EndOfTurn, permanentID: id, shields: 1})
+	g.effects.AddReplacement(&regenerationReplacement{
+		duration: EndOfTurn, permanentID: id, incarnation: permanent.incarnationID, shields: 1,
+	})
 }
 
 // HasRegenerationShield reports whether the specified permanent currently has at
 // least one active regeneration shield.
 func (g *Game) HasRegenerationShield(id uuid.UUID) bool {
+	permanent := g.FindPermanent(id)
+	if permanent == nil {
+		return false
+	}
 	for _, r := range g.effects.replacements {
-		if regen, ok := r.(*regenerationReplacement); ok && regen.permanentID == id && regen.shields > 0 {
+		if regen, ok := r.(*regenerationReplacement); ok && regen.incarnation == permanent.incarnationID && regen.shields > 0 {
 			return true
 		}
 	}
@@ -428,42 +437,9 @@ func (g *Game) ClearLich(playerID uuid.UUID) {
 	g.effects.Rules.ClearLich(playerID)
 }
 
-// AddColorPrevention adds a color-based damage prevention rule for the player.
-func (g *Game) AddColorPrevention(playerID uuid.UUID, color Color) {
-	g.effects.AddReplacement(&colorPreventionReplacement{duration: EndOfTurn, playerID: playerID, color: color})
-}
-
-// ChooseDamageSource asks playerID to choose a permanent or spell on the stack
-// as a damage source without targeting it.
+// ChooseDamageSource asks the player to choose a damage source without targeting it.
 func (g *Game) ChooseDamageSource(playerID uuid.UUID) uuid.UUID {
-	player := g.GetPlayer(playerID)
-	if player == nil {
-		return uuid.Nil()
-	}
-	seen := make(map[uuid.UUID]bool)
-	var possible []uuid.UUID
-	add := func(id uuid.UUID) {
-		if id == uuid.Nil() || seen[id] || g.FindCardAnywhere(id) == nil {
-			return
-		}
-		seen[id] = true
-		possible = append(possible, id)
-	}
-	for _, permanent := range g.AllBattlefield() {
-		if !permanent.PhasedOut {
-			add(permanent.ID())
-		}
-	}
-	for _, object := range g.stack.Objects() {
-		if !object.IsAbility {
-			add(object.SourceID)
-		}
-	}
-	chosen := player.ChooseTargets(possible, 1, 1, g)
-	if len(chosen) == 0 || !seen[chosen[0]] {
-		return uuid.Nil()
-	}
-	return chosen[0]
+	return g.chooseDamageSource(playerID, AnyColor).id
 }
 
 // AddReverseDamageShield adds a source-bound reverse-damage shield for the player.
@@ -561,7 +537,9 @@ func (g *Game) SetMinimumLife(playerID uuid.UUID) {
 // AddSourcePrevention adds a one-shot damage prevention for the next damage
 // from a specific source to the specified player (Circle of Protection: Artifacts).
 func (g *Game) AddSourcePrevention(playerID, sourceID uuid.UUID) {
-	g.effects.AddReplacement(&sourcePreventionReplacement{duration: EndOfTurn, playerID: playerID, dmgSource: sourceID})
+	g.effects.AddReplacement(&sourcePreventionReplacement{
+		duration: EndOfTurn, playerID: playerID, source: damageSourceReference{id: sourceID}, color: AnyColor,
+	})
 }
 
 // AddSourcePreventionShield prevents up to amount damage from sourceID to the

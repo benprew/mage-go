@@ -36,6 +36,10 @@ func isBattlefieldLeaveEvent(evt *GameEvent) bool {
 // DestroyPermanents destroys the permanents as one simultaneous action.
 // Replacement effects can prevent the destruction of individual permanents.
 func (g *Game) DestroyPermanents(permanents []*Permanent) {
+	g.destroyPermanents(permanents, false)
+}
+
+func (g *Game) destroyPermanents(permanents []*Permanent, noRegeneration bool) {
 	if len(permanents) == 0 {
 		return
 	}
@@ -48,7 +52,9 @@ func (g *Game) DestroyPermanents(permanents []*Permanent) {
 				continue
 			}
 			seen[p.ID()] = true
-			if !current.HasKeyword(Indestructible) && g.effects.ApplyReplacements(NewDestroyPermanentAction(uuid.Nil(), p.ID()), g) != nil {
+			action := NewDestroyPermanentAction(uuid.Nil(), p.ID())
+			action.noRegeneration = noRegeneration
+			if !current.HasKeyword(Indestructible) && g.effects.ApplyReplacements(action, g) != nil {
 				destroy = append(destroy, current)
 			}
 		}

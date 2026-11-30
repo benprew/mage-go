@@ -14,12 +14,13 @@ import (
 type regenerationReplacement struct {
 	replacementBase
 	permanentID uuid.UUID
+	incarnation uuid.UUID
 	shields     int
 }
 
 func (r *regenerationReplacement) Matches(a Action, g GameReader) bool {
 	da, ok := a.(*DestroyPermanentAction)
-	if !ok {
+	if !ok || da.noRegeneration {
 		return false
 	}
 	if da.PermanentID() != r.permanentID {
@@ -29,7 +30,7 @@ func (r *regenerationReplacement) Matches(a Action, g GameReader) bool {
 	if perm == nil {
 		return false
 	}
-	return !perm.HasKeyword(CantRegenerate)
+	return perm.incarnationID == r.incarnation && !perm.HasKeyword(CantRegenerate)
 }
 
 func (r *regenerationReplacement) Replace(a Action, g *Game) Action {
@@ -301,70 +302,31 @@ func (r *forcefieldReplacement) Clone() ReplacementEffect {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Color prevention: prevent all damage from one source of a matching color
-// ---------------------------------------------------------------------------
-
-type colorPreventionReplacement struct {
-	replacementBase
-	playerID uuid.UUID
-	color    Color
-	consumed bool
-}
-
-func (r *colorPreventionReplacement) Matches(a Action, g GameReader) bool {
-	act, ok := a.(*DamageToPlayerAction)
-	if !ok {
-		return false
-	}
-	if act.PlayerID() != r.playerID {
-		return false
-	}
-	sourceCard := g.FindCardAnywhere(act.ActionSource())
-	if sourceCard == nil {
-		return false
-	}
-
-	if slices.Contains(sourceCard.Colors(), r.color) {
-		return true
-	}
-	return false
-}
-
-func (r *colorPreventionReplacement) Replace(a Action, g *Game) Action {
-	r.consumed = true
-	return nil
-}
-
-func (r *colorPreventionReplacement) IsActive(_ GameReader) bool {
-	return !r.consumed
-}
-
-func (r *colorPreventionReplacement) Clone() ReplacementEffect {
-	c := *r
-	return &c
-}
-
-// ---------------------------------------------------------------------------
-// ---------------------------------------------------------------------------
-// 5b. Source prevention: prevent next damage from a specific source to a player
+// 5. Prevent the next damage from a specified source to a player.
 // ---------------------------------------------------------------------------
 
 type sourcePreventionReplacement struct {
 	replacementBase
-	playerID  uuid.UUID
-	dmgSource uuid.UUID
-	consumed  bool
+	playerID uuid.UUID
+	source   damageSourceReference
+	color    Color
+	consumed bool
 }
 
-func (r *sourcePreventionReplacement) Matches(a Action, _ GameReader) bool {
+func (r *sourcePreventionReplacement) Matches(a Action, g GameReader) bool {
 	act, ok := a.(*DamageToPlayerAction)
-	if !ok {
+	if !ok || act.PlayerID() != r.playerID || act.ActionSource() != r.source.id {
 		return false
 	}
-	if act.PlayerID() != r.playerID {
+	if r.color == AnyColor {
+		return true
+	}
+	game, ok := g.(*Game)
+	if !ok || act.Amount() <= 0 {
 		return false
 	}
-	return act.ActionSource() == r.dmgSource
+	source, colors := game.currentDamageSource(act.ActionSource())
+	return source == r.source && slices.Contains(colors, r.color)
 }
 
 func (r *sourcePreventionReplacement) Replace(a Action, g *Game) Action {
@@ -1063,7 +1025,6 @@ type PreventionEffect interface {
 func (*preventionShieldReplacement) IsPreventionEffect() bool           { return true }
 func (*fogReplacement) IsPreventionEffect() bool                        { return true }
 func (*forcefieldReplacement) IsPreventionEffect() bool                 { return true }
-func (*colorPreventionReplacement) IsPreventionEffect() bool            { return true }
 func (*sourcePreventionReplacement) IsPreventionEffect() bool           { return true }
 func (*sourcePreventionShieldReplacement) IsPreventionEffect() bool     { return true }
 func (*halfDamagePreventionShieldReplacement) IsPreventionEffect() bool { return true }

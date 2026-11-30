@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"strings"
 
+	_ "github.com/benprew/mage-go/cards/internal/lastgasp" // Register Last Gasp.
 	"github.com/benprew/mage-go/pkg/catalog"
 	"github.com/benprew/mage-go/pkg/mage"
 	"github.com/benprew/mage-go/pkg/mage/mtgish"

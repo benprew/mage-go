@@ -17,7 +17,8 @@ type ifPlayerPaysEffect struct {
 }
 
 // IfPlayerPays asks exactly one selected player to pay cost, then resolves the
-// corresponding branch in the existing EffectContext.
+// corresponding branch in the same EffectContext. An empty prompt uses the
+// effect of the unpaid branch to describe the choice.
 func IfPlayerPays(payer PlayerSelector, cost Cost, prompt string, ifPaid, ifNotPaid Effect) Effect {
 	return newIfPlayerPays(payer, cost, prompt, prompt, ifPaid, ifNotPaid)
 }
@@ -53,6 +54,30 @@ func (e *ifPlayerPaysEffect) Properties() EffectProperties {
 	return props
 }
 
+func (e *ifPlayerPaysEffect) paymentPrompt(ctx *EffectContext) string {
+	if e.prompt != "" || e.ifNotPaid == nil {
+		return e.prompt
+	}
+	payment := e.cost.Text()
+	if _, ok := e.cost.(*ManaCostPayment); ok {
+		payment = "pay " + payment
+	}
+	if e.ifNotPaid.Properties().SacrificesSource {
+		if source := ctx.Game.ResolvingSourcePermanent(ctx.SourceID); source != nil && source.ControllerID() == ctx.Controller {
+			return payment + " to keep " + source.Name()
+		}
+	}
+	return payment + " or " + e.ifNotPaid.Text()
+}
+
+func (e *ifPlayerPaysEffect) tryPay(ctx *EffectContext, player Player) bool {
+	g, pid := ctx.Game, player.PlayerID()
+	if mana, ok := e.cost.(*ManaCostPayment); ok {
+		return g.CanAfford(pid, mana.MC, nil) && player.ChooseMayAbility(e.paymentPrompt(ctx)) && g.tryPayManaCost(pid, mana.MC)
+	}
+	return e.cost.CanPay(ctx.SourceID, pid, g) && player.ChooseMayAbility(e.paymentPrompt(ctx)) && e.cost.Pay(ctx.SourceID, pid, g) == nil
+}
+
 func (e *ifPlayerPaysEffect) Apply(ctx *EffectContext) error {
 	g := ctx.Game
 	payerIDs := e.payer.Select(ctx)
@@ -64,11 +89,7 @@ func (e *ifPlayerPaysEffect) Apply(ctx *EffectContext) error {
 	if p == nil {
 		return ErrPlayerNotFound
 	}
-	paid := e.cost.CanPay(ctx.SourceID, pid, g) && p.ChooseMayAbility(e.prompt)
-	if paid {
-		paid = e.cost.Pay(ctx.SourceID, pid, g) == nil
-	}
-	if paid {
+	if e.tryPay(ctx, p) {
 		if e.ifPaid == nil {
 			return nil
 		}

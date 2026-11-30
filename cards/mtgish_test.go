@@ -13,6 +13,8 @@ func TestRegisteredMtgishDefinitions(t *testing.T) {
 		"Forest", "Volcanic Island", "Mox Emerald", "Shock",
 		"Flying Men", "Ornithopter", "Crimson Kobolds", "Squire", "Icatian Phalanx",
 		"Sisters of the Flame", "Windseeker Centaur", "Flame Lash", "Noxious Newt",
+		"White Knight", "Frozen Shade", "Giant Growth", "Disenchant", "Black Lotus",
+		"Affa Guard Hound", "Holy Strength", "Circle of Protection: Red", "Last Gasp",
 	} {
 		t.Run(name, func(t *testing.T) {
 			owner := uuid.New()

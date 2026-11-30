@@ -314,29 +314,6 @@ func (*PreventAllDamageFromSourceData) Apply(ctx *EffectContext) error {
 }
 
 // ---------------------------------------------------------------------------
-// ColorPrevention step (Circle of Protection pattern)
-// ---------------------------------------------------------------------------
-
-// AddColorPreventionData prevents all damage from one source of the given color.
-type AddColorPreventionData struct {
-	Color Color
-}
-
-func AddColorPreventionStep(color Color) Effect {
-	return &AddColorPreventionData{Color: color}
-}
-
-func (e *AddColorPreventionData) Text() string { return "prevent damage from color" }
-func (e *AddColorPreventionData) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeBenefit}
-}
-
-func (e *AddColorPreventionData) Apply(ctx *EffectContext) error {
-	ctx.Game.AddColorPrevention(ctx.Controller, e.Color)
-	return nil
-}
-
-// ---------------------------------------------------------------------------
 // AddPreventionShieldToControllerData adds a damage prevention shield to the controller.
 type AddPreventionShieldToControllerData struct {
 	Amount int

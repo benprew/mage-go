@@ -104,15 +104,6 @@ func registerSpells() {
 		)
 	})
 
-	// Aegis of the Heavens {1}{W}
-	// Instant
-	// Target creature gets +1/+7 until end of turn.
-	Register("Aegis of the Heavens", func() *Card {
-		return NewInstant("Aegis of the Heavens", "{1}{W}",
-			NewTargetedSpell(TargetCreature(), Boost(Fixed(1), Fixed(7))),
-		)
-	})
-
 	// Aerial Assault {2}{W}
 	// Sorcery
 	// Destroy target tapped creature. You gain 1 life for each creature you control with flying.
@@ -204,15 +195,6 @@ func registerSpells() {
 					return nil
 				},
 			)),
-		)
-	})
-
-	// Auger Spree {1}{B}{R}
-	// Instant
-	// Target creature gets +4/-4 until end of turn.
-	Register("Auger Spree", func() *Card {
-		return NewInstant("Auger Spree", "{1}{B}{R}",
-			NewTargetedSpell(TargetCreature(), Boost(Fixed(4), Fixed(-4))),
 		)
 	})
 
@@ -1099,15 +1081,6 @@ func registerSpells() {
 	Register("Languish", func() *Card {
 		return NewSorcery("Languish", "{2}{B}{B}",
 			NewSpellAbility(Boost(Fixed(-4), Fixed(-4)).Targeting(ToAllMatching(AnyPermanent)).Until(EndOfTurn)),
-		)
-	})
-
-	// Last Gasp {1}{B}
-	// Instant
-	// Target creature gets -3/-3 until end of turn.
-	Register("Last Gasp", func() *Card {
-		return NewInstant("Last Gasp", "{1}{B}",
-			NewTargetedSpell(TargetCreature(), Boost(Fixed(-3), Fixed(-3))),
 		)
 	})
 

@@ -12,21 +12,6 @@ func init() {
 }
 
 func registerArtifacts() {
-	// Aeolipile {2}
-	// Artifact
-	// {1}, {T}, Sacrifice this artifact: It deals 2 damage to any target.
-	Register("Aeolipile", withExpansion(func() *Card {
-		return NewArtifact("Aeolipile", "{2}",
-			WithActivatedAbility(
-				DealDamage(Fixed(2)),
-				GenericCost(1),
-				WithCost(Tap()),
-				WithCost(SacrificeSourceCost()),
-				WithTarget(TargetDamageAnyTarget()),
-			),
-		)
-	}))
-
 	// Balm of Restoration {2}
 	// Artifact
 	// {1}, {T}, Sacrifice this artifact: Choose one —

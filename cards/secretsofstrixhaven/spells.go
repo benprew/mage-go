@@ -1015,15 +1015,6 @@ func registerSpells() {
 		)
 	})
 
-	// Essence Scatter {1}{U}
-	// Instant
-	// Counter target creature spell.
-	Register("Essence Scatter", func() *Card {
-		return NewInstant("Essence Scatter", "{1}{U}",
-			NewTargetedSpell(TargetSpellOnStack(IsCreatureCard), CounterSpell()),
-		)
-	})
-
 	// Fix What's Broken {2}{W}{B}
 	// Sorcery
 	// As an additional cost to cast this spell, pay X life.
@@ -1722,17 +1713,6 @@ func registerSpells() {
 			false,
 		).InZone(ZoneGraveyard))
 		return c
-	})
-
-	// Last Gasp {1}{B}
-	// Instant
-	// Target creature gets -3/-3 until end of turn.
-	Register("Last Gasp", func() *Card {
-		return NewInstant("Last Gasp", "{1}{B}",
-			NewTargetedSpell(TargetCreature(),
-				Boost(Fixed(-3), Fixed(-3)),
-			),
-		)
 	})
 
 	// Lorehold Charm {R}{W}

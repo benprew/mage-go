@@ -87,6 +87,55 @@ func TestIfPlayerPaysRequiresExactlyOnePayer(t *testing.T) {
 	}
 }
 
+type countingPaymentPlayer struct {
+	*BasePlayer
+	offers int
+}
+
+func (p *countingPaymentPlayer) ChooseMayAbility(string) bool {
+	p.offers++
+	return true
+}
+
+func TestIfPlayerPaysUsesFullManaCostAtResolution(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		mana int
+		paid bool
+	}{
+		{"insufficient mana", 1, false},
+		{"full cost", 3, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			a := &countingPaymentPlayer{BasePlayer: NewBasePlayer("A")}
+			g := NewGame(a, NewBasePlayer("B"))
+			source := g.PutOnBattlefield(NewArtifact("Test Artifact", "{1}"), a.PlayerID())
+			g.AddActivationCostReduction(source.ID(), 2)
+			a.ManaPool().Add(Colorless, tt.mana)
+			paid, unpaid := false, false
+			effect := IfPlayerPays(SelectController(), ManaCostOf("{3}"), "pay {3}", branchMarkerEffect{&paid}, branchMarkerEffect{&unpaid})
+			if err := ApplyEffect(g, effect, source.ID(), a.PlayerID(), nil); err != nil {
+				t.Fatal(err)
+			}
+			if paid != tt.paid || unpaid == tt.paid {
+				t.Errorf("paid = %t, unpaid = %t, want paid = %t", paid, unpaid, tt.paid)
+			}
+			want := tt.mana
+			wantOffers := 0
+			if tt.paid {
+				want -= 3
+				wantOffers = 1
+			}
+			if a.offers != wantOffers {
+				t.Errorf("payment offers = %d, want %d", a.offers, wantOffers)
+			}
+			if got := a.ManaPool().TotalMana(); got != want {
+				t.Errorf("remaining mana = %d, want %d", got, want)
+			}
+		})
+	}
+}
+
 func TestPipelineOwnershipEffects(t *testing.T) {
 	a, b := NewBasePlayer("A"), NewBasePlayer("B")
 	g, err := NewGameWithAnte(a, b, nil, nil)

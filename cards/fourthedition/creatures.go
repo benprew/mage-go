@@ -106,22 +106,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Ghost Ship {2}{U}{U}
-	// Creature — Spirit
-	// 2/4
-	// Flying
-	// {U}{U}{U}: Regenerate Ghost Ship.
-	Register("Ghost Ship", func() *Card {
-		return NewCreature("Ghost Ship", "{2}{U}{U}", 2, 4,
-			WithSubTypes("Spirit"),
-			WithKeyword(Flying),
-			WithActivatedAbility(
-				RegenerateSource(),
-				ManaCostOf("{U}{U}{U}"),
-			),
-		)
-	})
-
 	// Leviathan {5}{U}{U}{U}{U}
 	// Creature — Leviathan
 	// 10/10
@@ -394,20 +378,4 @@ func registerCreatures() {
 		)
 	})
 
-	// ===== COLORLESS CREATURES =====
-
-	// Diabolic Machine {7}
-	// Artifact Creature — Construct
-	// 4/4
-	// {3}: Regenerate Diabolic Machine.
-	Register("Diabolic Machine", func() *Card {
-		return NewCreature("Diabolic Machine", "{7}", 4, 4,
-			WithSubTypes("Construct"),
-			WithCardType(TypeArtifact),
-			WithActivatedAbility(
-				RegenerateSource(),
-				GenericCost(3),
-			),
-		)
-	})
 }

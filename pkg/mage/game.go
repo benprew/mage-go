@@ -282,8 +282,11 @@ func (g *Game) FindCardAnywhere(id uuid.UUID) *Card {
 	}
 	// Search the stack (spells that have been cast but not yet resolved)
 	for _, obj := range g.stack.Objects() {
-		if obj.Card != nil && obj.Card.ID() == id {
+		if obj.Card != nil && (obj.Card.ID() == id || obj.ID == id) {
 			return obj.Card
+		}
+		if obj.IsAbility && obj.ID == id {
+			return obj.TargetSource
 		}
 	}
 	// Check the currently resolving card (popped from stack, not yet in graveyard)
@@ -343,7 +346,10 @@ func (g *Game) FlipCoin(playerID uuid.UUID) bool {
 // mana sources the player may activate. It is suitable for resolving effects
 // that ask a player to pay mana outside the spell-casting pipeline.
 func (g *Game) TryPayMana(playerID uuid.UUID, manaCostStr string) bool {
-	cost := ParseManaCost(manaCostStr)
+	return g.tryPayManaCost(playerID, ParseManaCost(manaCostStr))
+}
+
+func (g *Game) tryPayManaCost(playerID uuid.UUID, cost ManaCost) bool {
 	tx, err := g.prepareActionPaymentTransaction(actionPaymentSpec{
 		Controller: playerID,
 		Costs:      []Cost{&ManaCostPayment{MC: cost}},
@@ -1769,13 +1775,13 @@ func (g *Game) PutTriggersOnStack() {
 	}
 	var targetedObjects []*StackObject
 	for _, pt := range pending {
-		targetSource := g.FindCardAnywhere(pt.sourceID)
 		obj := &StackObject{
 			stateKey:          pt.stateKey,
 			ID:                uuid.New(),
 			Controller:        pt.controller,
 			SourceID:          pt.sourceID,
 			SourceIncarnation: pt.sourceIncarnation,
+			TargetSource:      g.FindCardAnywhere(pt.sourceID),
 			IsAbility:         true,
 			TriggerEvent:      newGameCloneContext().event(pt.event),
 		}
@@ -1819,7 +1825,6 @@ func (g *Game) PutTriggersOnStack() {
 				obj.Targets = flattenTargetGroups(obj.TargetGroups)
 				obj.TargetSpecs = expandedTargetGroups(chosen.Targets, obj.TargetGroups)
 				obj.declaredTargets = true
-				obj.TargetSource = targetSource
 			}
 			obj.ModalTargets = make([][]uuid.UUID, len(modes))
 			obj.ModalTargets[idx] = slices.Clone(obj.Targets)
@@ -1850,7 +1855,6 @@ func (g *Game) PutTriggersOnStack() {
 			}
 			obj.TargetSpecs = expandedTargetGroups(declared, obj.TargetGroups)
 			obj.declaredTargets = true
-			obj.TargetSource = targetSource
 			if slices.Contains(obj.Targets, uuid.Nil()) {
 				continue
 			}
@@ -2155,6 +2159,9 @@ func (g *Game) ResolveStackObject(obj *StackObject) {
 		// Permanents go to the battlefield instead
 		if obj.Card.HasType(TypeCreature) || obj.Card.HasType(TypeArtifact) || obj.Card.HasType(TypeEnchantment) || obj.Card.HasType(TypePlaneswalker) {
 			perm := g.putOnBattlefield(obj.Card, obj.Controller, obj.ColorOverride, obj.SourceID, false)
+			if perm != nil {
+				g.bindDamageSourceSpell(obj.ID, perm.incarnationID)
+			}
 
 			// Handle aura attachment (only for Aura subtype, not all enchantments)
 			if perm != nil && obj.Card.HasType(TypeEnchantment) && len(obj.Targets) > 0 {
@@ -3789,6 +3796,7 @@ func (g *Game) activateAbilityByIndex(playerID, permanentID uuid.UUID, abilityIn
 	obj.TargetGroups = actionGroups
 	obj.TargetSpecs = expandedTargetGroups(actionTargets, actionGroups)
 	obj.declaredTargets = len(actionTargets) > 0
+	obj.SourceIncarnation = perm.incarnationID
 	obj.TargetSource = perm.Card
 	obj.ModeChoice = modeChoice
 	obj.ModalTargets = modalTargets

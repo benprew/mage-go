@@ -30,10 +30,17 @@ Pass the parsed card to `mtgish.Compile` from `pkg/mage/mtgish` to compile its
 rules into an immutable `mage.CardDefinition`. The compiler currently supports
 Flying, FirstStrike, DoubleStrike, Deathtouch, Defender, Flash, Haste, Hexproof,
 Indestructible, Lifelink, Menace, Reach, Shroud, Trample, Vigilance, Banding, and
-Fear. It also compiles one `SpellActions` section per card and `Activated` rules
-with a self-tap cost. Their action lists can add fixed mana or deal fixed damage
-from the spell or activated ability's source. A `Targeted` wrapper declares
-one `AnyTarget` group for a creature, planeswalker, or player.
+Fear. It also supports landwalk, protection from colors and creature subtypes,
+rampage, and static effects that waive a landwalk blocking restriction.
+
+The compiler lowers one `SpellActions` section per card and activated abilities
+with fixed mana, self-tap, and self-sacrifice costs. Each action list can declare
+one target group. Supported actions include fixed damage, life changes, draw,
+destruction, countering, returning cards to hand, temporary P/T and keyword
+changes, regeneration, mana production, and choosing a source for prevention.
+The compiler supports self-entry, death, spell-cast, and upkeep triggers,
+including optional fixed mana payments. It also lowers entry tapped,
+enchant restrictions, and static P/T and keyword effects.
 
 Instances expose keywords through `card.Abilities()` and the normal engine
 keyword attributes. Basic land subtypes supply their intrinsic mana abilities.
@@ -69,6 +76,7 @@ The fixtures come from top-level `Card` records in
 `f2513283c1ffd32ab954bdc10a4bd78a495f297f532c68b8c69d6f05f1e95d06`.
 The set-owned `cards/<set>/mtgish.jsonl` files contain original records from
 the same snapshot. Tests use the checked fixtures.
+[Migration gameplay fixtures](migration.jsonl)
 
 | Fixture | Oracle text |
 | --- | --- |
@@ -109,10 +117,10 @@ MTGISH_AUDIT_REPORT="$PWD/mtgish-compiled-cards.json" \
   go test ./pkg/mage/mtgish -run '^TestMtgishCorpus$' -count=1
 ```
 
-The audit checks printed characteristics and abilities against the Oracle
-snapshot. It plays permanents, casts spells, and activates mana and damage
-abilities through the game API. Each damage action is tested against a player,
-a creature, and a planeswalker. The report lists every compiled card in
-alphabetical order and records how many cards the test ran.
+The audit checks printed characteristics, costs, and abilities against the
+Oracle snapshot. It exercises mana production, fixed damage to any target,
+and upkeep payments through the game API. The report lists successful audits
+in `cards`, failed audits in `failed_cards`, and compiled cards whose Oracle
+text needs more audit support in `not_audited`.
 
 Validated against mtgish revision `153451e44d88baabfeb9902092032c328f4d5416`.

@@ -1616,23 +1616,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Burrog Banemaker {B}
-	// Creature — Frog Warlock
-	// 1/1
-	// Deathtouch
-	// {1}{B}: This creature gets +1/+1 until end of turn.
-	Register("Burrog Banemaker", func() *Card {
-		return NewCreature("Burrog Banemaker", "{B}", 1, 1,
-			WithSubTypes("Frog", "Warlock"),
-			WithKeyword(Deathtouch),
-			// {1}{B}: This creature gets +1/+1 until end of turn.
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(1)).Targeting(ToSource()),
-				ManaCostOf("{1}{B}"),
-			),
-		)
-	})
-
 	// Cheerful Osteomancer // Raise Dead {3}{B} // {B}
 	// Creature — Orc Warlock // Sorcery
 	// 4/2

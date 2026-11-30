@@ -13,22 +13,6 @@ func init() {
 func registerEnchantments() {
 	// ===== GLOBAL ENCHANTMENTS =====
 
-	Register("Crusade", func() *Card {
-		return NewEnchantment("Crusade", "{W}{W}",
-			WithStaticAbility(
-				BoostAllCreaturesIncludingSelf(1, 1, HasColorFilter(White)),
-			),
-		)
-	})
-
-	Register("Bad Moon", func() *Card {
-		return NewEnchantment("Bad Moon", "{1}{B}",
-			WithStaticAbility(
-				BoostAllCreaturesIncludingSelf(1, 1, HasColorFilter(Black)),
-			),
-		)
-	})
-
 	Register("Orcish Oriflamme", func() *Card {
 		return NewEnchantment("Orcish Oriflamme", "{3}{R}",
 			WithStaticAbility(
@@ -37,27 +21,7 @@ func registerEnchantments() {
 		)
 	})
 
-	Register("Castle", func() *Card {
-		return NewEnchantment("Castle", "{3}{W}",
-			WithStaticAbility(
-				BoostControlledCreatures(0, 2, IsUntapped),
-			),
-		)
-	})
-
 	// ===== AURAS (CREATURE ENCHANTMENTS) =====
-
-	Register("Holy Strength", func() *Card {
-		return NewBoostAura("Holy Strength", "{W}", 1, 2)
-	})
-
-	Register("Unholy Strength", func() *Card {
-		return NewBoostAura("Unholy Strength", "{B}", 2, 1)
-	})
-
-	Register("Weakness", func() *Card {
-		return NewBoostAura("Weakness", "{B}", -2, -1)
-	})
 
 	Register("Holy Armor", func() *Card {
 		return NewAura("Holy Armor", "{W}",
@@ -84,14 +48,6 @@ func registerEnchantments() {
 		)
 	})
 
-	Register("Lance", func() *Card {
-		return NewAura("Lance", "{W}",
-			WithStaticAbility(
-				GrantAbilityToAttached(FirstStrike, AttachAura),
-			),
-		)
-	})
-
 	Register("Web", func() *Card {
 		return NewAura("Web", "{G}",
 			WithStaticAbility(
@@ -109,22 +65,6 @@ func registerEnchantments() {
 					ManaCostOf("{R}"),
 					AttachAura,
 				),
-			),
-		)
-	})
-
-	Register("Flight", func() *Card {
-		return NewAura("Flight", "{U}",
-			WithStaticAbility(
-				GrantAbilityToAttached(Flying, AttachAura),
-			),
-		)
-	})
-
-	Register("Fear", func() *Card {
-		return NewAura("Fear", "{B}{B}",
-			WithStaticAbility(
-				GrantAbilityToAttached(Fear, AttachAura),
 			),
 		)
 	})
@@ -287,30 +227,6 @@ func registerEnchantments() {
 	})
 
 	// ===== WARD/PROTECTION ENCHANTMENTS =====
-
-	copColors := []struct {
-		name  string
-		color Color
-	}{
-		{"Circle of Protection: Black", Black},
-		{"Circle of Protection: Blue", Blue},
-		{"Circle of Protection: Green", Green},
-		{"Circle of Protection: Red", Red},
-		{"Circle of Protection: White", White},
-	}
-	for _, cop := range copColors {
-		name := cop.name
-		color := cop.color
-		Register(name, func() *Card {
-			return NewEnchantment(name, "{1}{W}",
-				// {1}: Prevent all damage from one source of this color this turn.
-				WithActivatedAbility(
-					AddColorPreventionStep(color),
-					GenericCost(1),
-				),
-			)
-		})
-	}
 
 	// Black Ward {W}
 	// Enchantment — Aura

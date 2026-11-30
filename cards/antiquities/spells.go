@@ -13,15 +13,6 @@ func init() {
 func registerSpells() {
 	// ===== INSTANTS =====
 
-	// Artifact Blast {R}
-	// Instant
-	// Counter target artifact spell.
-	Register("Artifact Blast", func() *Card {
-		return NewInstant("Artifact Blast", "{R}",
-			NewTargetedSpell(TargetSpellOnStack(IsArtifactCard), CounterSpell()),
-		)
-	})
-
 	// Crumble {G}
 	// Instant
 	// Destroy target artifact. It can't be regenerated. That artifact's controller gains life
@@ -173,24 +164,6 @@ func registerSpells() {
 					targetPlayer.SetLibrary(lib)
 					return nil
 				})),
-		)
-	})
-
-	// Reconstruction {U}
-	// Sorcery
-	// Return target artifact card from your graveyard to your hand.
-	Register("Reconstruction", func() *Card {
-		return NewSorcery("Reconstruction", "{U}",
-			NewTargetedSpell(TargetCardInYourGraveyard(IsArtifactCard), ReturnFromGraveyardToHandTarget()),
-		)
-	})
-
-	// Shatterstorm {2}{R}{R}
-	// Sorcery
-	// Destroy all artifacts. They can't be regenerated.
-	Register("Shatterstorm", func() *Card {
-		return NewSorcery("Shatterstorm", "{2}{R}{R}",
-			NewSpellAbility(DestroyAllMatchingNoRegen(IsArtifact, "destroy all artifacts; they can't be regenerated")),
 		)
 	})
 
