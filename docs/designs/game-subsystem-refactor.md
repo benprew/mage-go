@@ -307,8 +307,8 @@ Replace GameReader incrementally with small capabilities:
 
     type BattlefieldReader interface {
         FindPermanent(uuid.UUID) *Permanent
-        FilterBattlefield(PermanentFilter) []*Permanent
-        CountBattlefield(PermanentFilter) int
+        FilterBattlefield(ObjectFilter, ...AbilityContext) []*Permanent
+        CountBattlefield(ObjectFilter, ...AbilityContext) int
     }
 
     type ResolutionReader interface {

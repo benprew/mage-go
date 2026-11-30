@@ -236,8 +236,8 @@ type EffectManager struct {
 	activeGrantID              uuid.UUID
 	attrDeltas                 map[uuid.UUID]map[Attr]int       // deltas accumulated during Apply(); written to perm.grantedAttrs
 	blockPairRestrictions      map[uuid.UUID]map[uuid.UUID]bool // attacker -> set of blockers that can't block it; reset each Apply
-	cantBeBlockedExceptByRules map[uuid.UUID][]PermanentFilter  // attacker -> conjunction of filters blockers must match
-	canBlockOnlyRules          map[uuid.UUID][]PermanentFilter  // blocker -> conjunction of filters attackers must match
+	cantBeBlockedExceptByRules map[uuid.UUID][]ObjectFilter     // attacker -> conjunction of filters blockers must match
+	canBlockOnlyRules          map[uuid.UUID][]ObjectFilter     // blocker -> conjunction of filters attackers must match
 	minBlockers                map[uuid.UUID]int                // attacker -> minimum number of blockers required
 	attackCosts                map[uuid.UUID][]Cost             // creature -> costs its controller must pay to declare it as an attacker (CR 508.1e)
 	replacements               []ReplacementEffect              // persistent: one-shot, turn-scoped, while-on-battlefield

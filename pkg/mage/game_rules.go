@@ -14,25 +14,25 @@ import (
 // Channel, Sanctuary, and minimum life. It is owned by EffectManager and
 // exposed as a public field.
 type GameRules struct {
-	ManaConversion           map[Color]Color             // from color -> to color (Sunglasses of Urza)
-	SpellCostIncreases       map[Color]int               // color -> additional generic cost for spells of that color
-	SpellCostReductions      map[Color]int               // color -> generic cost reduction for spells of that color
-	SpellTypeCostReductions  map[CardType]int            // type -> generic cost reduction for spells of that type
-	LandUntapMax             int                         // -1 = no limit; >= 0 = max lands that may untap per turn
-	ArtifactUntapMax         int                         // -1 = no limit; >= 0 = max artifacts that may untap per turn
-	CreatureUntapMax         int                         // -1 = no limit; >= 0 = max creatures that may untap per turn
-	UnlimitedLandPlays       bool                        // true if a player can play unlimited lands (Fastbond)
-	sanctuaryActive          map[uuid.UUID]bool          // player -> if true, only flying/islandwalk can attack them
-	lichActive               map[uuid.UUID]uuid.UUID     // player -> source permanent ID of active Lich
-	skipNextDraw             map[uuid.UUID]bool          // player -> if true, skip normal draw in draw step
-	channelActive            map[uuid.UUID]bool          // players with Channel active this turn
-	minimumLife              map[uuid.UUID]bool          // players whose life can't go below 1 (Ali from Cairo)
-	maxHandSize              map[uuid.UUID]int           // player -> max hand size override (Cursed Rack)
-	expansionCastBlock       []string                    // set codes blocked from casting/playing
-	NullifiedLandwalks       map[Attr]bool               // landwalk attrs that are nullified (Great Wall, etc.)
-	ActivationCostReductions map[uuid.UUID]int           // permanent ID → generic mana reduction for activated abilities
-	entersTappedRules        []func(*Permanent) bool     // filters registered by continuous effects (Kismet, etc.)
-	untapRestrictions        []PermanentFilter           // restrictions during the untap step
+	ManaConversion           map[Color]Color         // from color -> to color (Sunglasses of Urza)
+	SpellCostIncreases       map[Color]int           // color -> additional generic cost for spells of that color
+	SpellCostReductions      map[Color]int           // color -> generic cost reduction for spells of that color
+	SpellTypeCostReductions  map[CardType]int        // type -> generic cost reduction for spells of that type
+	LandUntapMax             int                     // -1 = no limit; >= 0 = max lands that may untap per turn
+	ArtifactUntapMax         int                     // -1 = no limit; >= 0 = max artifacts that may untap per turn
+	CreatureUntapMax         int                     // -1 = no limit; >= 0 = max creatures that may untap per turn
+	UnlimitedLandPlays       bool                    // true if a player can play unlimited lands (Fastbond)
+	sanctuaryActive          map[uuid.UUID]bool      // player -> if true, only flying/islandwalk can attack them
+	lichActive               map[uuid.UUID]uuid.UUID // player -> source permanent ID of active Lich
+	skipNextDraw             map[uuid.UUID]bool      // player -> if true, skip normal draw in draw step
+	channelActive            map[uuid.UUID]bool      // players with Channel active this turn
+	minimumLife              map[uuid.UUID]bool      // players whose life can't go below 1 (Ali from Cairo)
+	maxHandSize              map[uuid.UUID]int       // player -> max hand size override (Cursed Rack)
+	expansionCastBlock       []string                // set codes blocked from casting/playing
+	NullifiedLandwalks       map[Attr]bool           // landwalk attrs that are nullified (Great Wall, etc.)
+	ActivationCostReductions map[uuid.UUID]int       // permanent ID → generic mana reduction for activated abilities
+	entersTappedRules        []func(*Permanent) bool // filters registered by continuous effects (Kismet, etc.)
+	untapRestrictions        []untapRestriction
 	SpellCostReducers        []SpellCostReducer          // conditional generic-cost reducers registered each Apply() cycle
 	UncounterableFilters     []uncounterableEntry        // static "can't be countered" filters (Allosaurus Shepherd, Vexing Shusher)
 	FlashGrants              []flashGrantEntry           // continuous "you may cast X spells as though they had flash" grants (Rattlechains, Vedalken Orrery, Leyline of Anticipation)
@@ -43,6 +43,11 @@ type GameRules struct {
 	cantPlayLands            bool                        // true if players can't play lands (Worms of the Earth)
 	landsCantEnter           bool                        // true if lands can't enter the battlefield (Worms of the Earth)
 	deepWaterActive          map[uuid.UUID]bool          // player -> if true, lands they control produce {U} instead of other types (Deep Water)
+}
+
+type untapRestriction struct {
+	filter  ObjectFilter
+	ability AbilityContext
 }
 
 // flashGrantEntry stores a flash permission. A zero Player applies the

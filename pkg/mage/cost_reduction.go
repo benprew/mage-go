@@ -185,13 +185,14 @@ func CondCardLeftYourGraveyardThisTurn() SpellCondition {
 // CondControlsMatching matches when the casting player controls at least one
 // permanent satisfying f (e.g. "if you control a Wizard", "if you control a
 // creature with flying").
-func CondControlsMatching(f PermanentFilter) SpellCondition {
-	return func(g *Game, controller uuid.UUID, _ *Card, _ uuid.UUID) bool {
+func CondControlsMatching(f ObjectFilter) SpellCondition {
+	return func(g *Game, controller uuid.UUID, _ *Card, sourceID uuid.UUID) bool {
+		ability := AbilityContext{SourceID: sourceID, Controller: controller}
 		for _, p := range g.zones.battlefield {
 			if p.ControllerID() != controller {
 				continue
 			}
-			if f.Match(p, g) {
+			if f.Match(p, g, ability) {
 				return true
 			}
 		}
@@ -241,14 +242,15 @@ func AmountByGraveyardCount(f ObjectFilter) SpellAmount {
 // controls matching f (Ghalta, Primal Hunger: total power of creatures).
 // Power is counted from the permanent's current value (post-effects) and
 // negative values are clamped to zero (CR 208.3).
-func AmountByTotalPower(f PermanentFilter) SpellAmount {
-	return func(g *Game, controller uuid.UUID, _ *Card, _ uuid.UUID) int {
+func AmountByTotalPower(f ObjectFilter) SpellAmount {
+	return func(g *Game, controller uuid.UUID, _ *Card, sourceID uuid.UUID) int {
+		ability := AbilityContext{SourceID: sourceID, Controller: controller}
 		total := 0
 		for _, p := range g.zones.battlefield {
 			if p.ControllerID() != controller {
 				continue
 			}
-			if !f.Match(p, g) {
+			if !f.Match(p, g, ability) {
 				continue
 			}
 			pw := max(p.Card.Power(), 0)
@@ -260,14 +262,15 @@ func AmountByTotalPower(f PermanentFilter) SpellAmount {
 
 // AmountByPermanentCount returns the count of permanents the casting player
 // controls matching f.
-func AmountByPermanentCount(f PermanentFilter) SpellAmount {
-	return func(g *Game, controller uuid.UUID, _ *Card, _ uuid.UUID) int {
+func AmountByPermanentCount(f ObjectFilter) SpellAmount {
+	return func(g *Game, controller uuid.UUID, _ *Card, sourceID uuid.UUID) int {
+		ability := AbilityContext{SourceID: sourceID, Controller: controller}
 		n := 0
 		for _, p := range g.zones.battlefield {
 			if p.ControllerID() != controller {
 				continue
 			}
-			if f.Match(p, g) {
+			if f.Match(p, g, ability) {
 				n++
 			}
 		}

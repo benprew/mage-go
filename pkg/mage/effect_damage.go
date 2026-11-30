@@ -223,7 +223,7 @@ func (e *dealDamageDividedEvenlyEffect) Apply(ctx *EffectContext) error {
 }
 
 // DealDamageToAllCreatures creates an effect that deals damage to all matching creatures.
-func DealDamageToAllCreatures(amount ValueSource, filter PermanentFilter) Effect {
+func DealDamageToAllCreatures(amount ValueSource, filter ObjectFilter) Effect {
 	return DealDamageFrom(legacyDamageSourceReference{}, BattlefieldObjects(And(IsCreature, filter)), amount)
 }
 

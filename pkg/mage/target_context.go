@@ -102,14 +102,6 @@ func (f ObjectFilter) evaluate(o ObjectView, ability AbilityContext, g GameReade
 	}
 }
 
-func (f ObjectFilter) matchTarget(object ObjectView, g *Game, ability AbilityContext, ctx TargetingContext) bool {
-	if p, ok := object.(*Permanent); ok {
-		object = livePermanentView{p: p, g: g}
-	}
-	matched, known := f.evaluate(object, ability, g, ctx)
-	return !known || matched
-}
-
 // PossibleTargets evaluates a target without changing game state.
 func PossibleTargets(target Target, controller uuid.UUID, source *Card, g *Game, ctx TargetingContext) []uuid.UUID {
 	switch t := target.(type) {

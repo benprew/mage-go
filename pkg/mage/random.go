@@ -37,10 +37,10 @@ func (g *Game) RandomPlayer() Player {
 // RandomPermanent returns one battlefield permanent chosen uniformly at random
 // from those matching filter. A zero-value filter matches every permanent. It
 // returns nil without consuming randomness when no permanent matches.
-func (g *Game) RandomPermanent(filter PermanentFilter) *Permanent {
+func (g *Game) RandomPermanent(filter ObjectFilter, contexts ...AbilityContext) *Permanent {
 	var candidates []*Permanent
 	for _, permanent := range g.AllBattlefield() {
-		if filter.Match(permanent, g) {
+		if filter.Match(permanent, g, contexts...) {
 			candidates = append(candidates, permanent)
 		}
 	}

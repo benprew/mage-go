@@ -203,7 +203,7 @@ func registerCreatures() {
 			WithStaticAbility(
 				PreventDamageFromTo(
 					IsCreature,
-					func(sourceID uuid.UUID) PermanentFilter { return IsID(sourceID) },
+					func(sourceID uuid.UUID) ObjectFilter { return IsID(sourceID) },
 				),
 			),
 		)
@@ -336,7 +336,7 @@ func registerCreatures() {
 					if src == nil {
 						return nil
 					}
-					var who PermanentFilter
+					var who ObjectFilter
 					if g.IsAttackingInCombat(sourceID) {
 						who = NotControlledBy(src.ControllerID())
 					} else {

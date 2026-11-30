@@ -285,9 +285,8 @@ Their existence does not enable the corresponding source tag automatically.
 `ObjectFilter.Match(object, game, abilityContext)` supports relative source
 and controller filters. Compose `IsCardType`, `ObjectHasSubtype`,
 `ObjectHasSuperType`, `OtherThan(SourceObject())`, `ObjectControlledBy`,
-`ObjectOwnedBy`, `ObjectAnd`, `ObjectOr`, and `ObjectNot`. Existing `ControlledBy`,
-`OwnedBy`, and `HasSubType` helpers return `PermanentFilter`; keep these API
-distinctions explicit.
+`ObjectOwnedBy`, `ObjectAnd`, `ObjectOr`, and `ObjectNot`. The `ControlledBy`,
+`OwnedBy`, and `HasSubType` helpers also return `ObjectFilter`.
 
 `ObjectView` provides shared `View*` accessors and `LKIView` embeds it.
 `LookupObject` currently supplies live battlefield state or battlefield LKI;
@@ -318,7 +317,6 @@ match; distinct events can still create distinct trigger instances.
 - Lower permanent predicates through `TargetPermanent(ObjectFilter, ...)`.
   Keep the `CreatureTarget` compatibility wrapper because AI code still
   inspects it. Use `TargetsOnlyCreatures` for conservative static inspection.
-  A `[]PermanentFilter` cannot expand into `TargetPermanent`'s `...any`.
 - Retain normal targeting legality at announcement and resolution, including
   controller restrictions, protection, shroud, hexproof, and incarnation.
   Do not use a filter to replace the target system's legality checks.

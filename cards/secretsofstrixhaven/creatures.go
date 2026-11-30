@@ -722,7 +722,7 @@ func registerCreatures() {
 				),
 			).SetConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
 				EventZoneChangeMatches{From: ZoneAny, To: ZoneBattlefield},
-				EventSourceMatchesPermanentFilter{Filter: IsToken},
+				EventSourceMatchesObjectFilter{Filter: IsToken},
 				EventSourceControlledByController{},
 			}})),
 			// Sorcery-speed activated ability: cast a copy of Scrollboost (gated on IsPrepared).
@@ -1151,7 +1151,7 @@ func registerCreatures() {
 	// Create X 0/0 green and blue Fractal creature tokens, then put X +1/+1 counters on each Fractal you control.
 	//
 	Register("Jadzi, Steward of Fate // Oracle's Gift", func() *Card {
-		fractalFilter := NewPermanentFilter("Fractal", func(p *Permanent, _ *Game) bool {
+		fractalFilter := LivePermanentFilter("Fractal", func(p *Permanent, _ GameReader) bool {
 			return slices.Contains(p.Card.SubTypes(), "Fractal")
 		})
 		spellFactory := func() *Card {
@@ -2445,7 +2445,7 @@ func registerCreatures() {
 	// Sorcery
 	// Destroy target nonbasic land.
 	Register("Maelstrom Artisan // Rocket Volley", func() *Card {
-		nonbasicLand := NewPermanentFilter("nonbasic land", func(p *Permanent, _ *Game) bool {
+		nonbasicLand := LivePermanentFilter("nonbasic land", func(p *Permanent, _ GameReader) bool {
 			return p.HasType(TypeLand) && !p.Card.HasSuperType(SuperBasic)
 		})
 		spellFactory := func() *Card {
@@ -4948,7 +4948,7 @@ func registerCreatures() {
 				),
 			).SetConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
 				EventZoneChangeMatches{From: ZoneAny, To: ZoneBattlefield},
-				EventSourceMatchesPermanentFilter{Filter: IsLand},
+				EventSourceMatchesObjectFilter{Filter: IsLand},
 				EventSourceControlledByController{},
 			}})),
 			// Sorcery-speed activated ability to cast a copy of the prepared spell.
@@ -5093,7 +5093,7 @@ func registerCreatures() {
 	// • Target creature becomes unprepared.
 	Register("Biblioplex Tomekeeper", func() *Card {
 		// hasPreparedSpellFilter matches creatures that have a prepared spell.
-		hasPreparedSpellFilter := NewPermanentFilter("creature with a prepared spell", func(perm *Permanent, _ *Game) bool {
+		hasPreparedSpellFilter := LivePermanentFilter("creature with a prepared spell", func(perm *Permanent, _ GameReader) bool {
 			return HasPreparedSpell(perm.Card)
 		})
 		return NewCreature("Biblioplex Tomekeeper", "{4}", 3, 4,

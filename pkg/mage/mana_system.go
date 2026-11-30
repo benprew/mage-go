@@ -48,7 +48,7 @@ func (ms *ManaSystem) ManaBonuses(g *Game, permanentID uuid.UUID) []ManaBonusCol
 					if perm.AttachedTo == tappedPerm.ID() {
 						bonuses = append(bonuses, ManaBonusColor(mb.BonusMana))
 					}
-				} else if mb.Filter.Match(tappedPerm, g) {
+				} else if mb.Filter.Match(tappedPerm, g, AbilityContext{SourceID: perm.ID(), Controller: perm.ControllerID()}) {
 					if mb.MatchProduced {
 						bonuses = append(bonuses, MatchProduced)
 					} else {

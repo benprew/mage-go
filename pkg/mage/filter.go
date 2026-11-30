@@ -2,196 +2,106 @@ package mage
 
 import (
 	"fmt"
-	"slices"
-	"strings"
 	"uuid"
 
 	"github.com/benprew/mage-go/pkg/catalog"
 	. "github.com/benprew/mage-go/pkg/mage/core"
 )
 
-// PermanentFilter is a labeled predicate on permanents.
-// The zero value matches all permanents.
-type PermanentFilter struct {
-	label string
-	fn    func(*Permanent, *Game) bool
+// LivePermanentFilter applies a predicate that needs live battlefield state.
+func LivePermanentFilter(label string, predicate func(*Permanent, GameReader) bool) ObjectFilter {
+	return CharacteristicFilter(label, func(o ObjectView, g GameReader) bool {
+		view, ok := o.(livePermanentView)
+		return ok && predicate(view.p, g)
+	})
 }
 
-// Match reports whether p satisfies this filter.
-// A zero-value filter (nil fn) matches all permanents.
-func (f PermanentFilter) Match(p *Permanent, g *Game) bool {
-	if f.fn == nil {
-		return true
-	}
-	return f.fn(p, g)
-}
-
-// Text returns a human-readable description of what this filter matches.
-func (f PermanentFilter) Text() string { return f.label }
-
-// IsZero reports whether this is the zero-value filter (matches all permanents).
-func (f PermanentFilter) IsZero() bool { return f.fn == nil }
-
-// NewPermanentFilter creates a PermanentFilter with the given label and predicate.
-func NewPermanentFilter(label string, fn func(*Permanent, *Game) bool) PermanentFilter {
-	return PermanentFilter{label: label, fn: fn}
-}
-
-// AnyPermanent matches all permanents without restriction.
-var AnyPermanent = NewPermanentFilter("permanent", func(_ *Permanent, _ *Game) bool { return true })
-
-// IsCreature matches creature permanents.
-var IsCreature = NewPermanentFilter("creature", func(p *Permanent, _ *Game) bool {
-	return p.HasType(TypeCreature)
+// AnyPermanent matches live permanents and last-known permanent views.
+var AnyPermanent = CharacteristicFilter("permanent", func(o ObjectView, _ GameReader) bool {
+	_, ok := o.(LKIView)
+	return ok
 })
 
-// IsArtifact matches artifact permanents.
-var IsArtifact = NewPermanentFilter("artifact", func(p *Permanent, _ *Game) bool {
-	return p.HasType(TypeArtifact)
-})
+// Common type filters.
+var (
+	IsCreature     = ObjectHasType(TypeCreature)
+	IsArtifact     = ObjectHasType(TypeArtifact)
+	IsEnchantment  = ObjectHasType(TypeEnchantment)
+	IsLand         = ObjectHasType(TypeLand)
+	IsPlaneswalker = ObjectHasType(TypePlaneswalker)
+)
 
-// IsEnchantment matches enchantment permanents.
-var IsEnchantment = NewPermanentFilter("enchantment", func(p *Permanent, _ *Game) bool {
-	return p.HasType(TypeEnchantment)
-})
-
-// IsLand matches land permanents.
-var IsLand = NewPermanentFilter("land", func(p *Permanent, _ *Game) bool {
-	return p.HasType(TypeLand)
-})
-
-// IsPlaneswalker matches planeswalker permanents.
-var IsPlaneswalker = NewPermanentFilter("planeswalker", func(p *Permanent, _ *Game) bool {
-	return p.HasType(TypePlaneswalker)
-})
-
-// IsLegendary matches legendary permanents.
-var IsLegendary = NewPermanentFilter("legendary", func(p *Permanent, _ *Game) bool {
+// IsLegendary tests the printed supertype of the card that represents a permanent.
+var IsLegendary = LivePermanentFilter("legendary", func(p *Permanent, _ GameReader) bool {
 	return p.Card.HasSuperType(SuperLegendary)
 })
 
-// ControlledBy returns a filter matching permanents controlled by the given player.
-func ControlledBy(playerID uuid.UUID) PermanentFilter {
-	return NewPermanentFilter("you control", func(p *Permanent, _ *Game) bool {
-		return p.ControllerID() == playerID
+// ControlledBy tests the controller against the given player.
+func ControlledBy(playerID uuid.UUID) ObjectFilter {
+	return CharacteristicFilter("you control", func(o ObjectView, _ GameReader) bool {
+		return o.ViewController() == playerID
 	})
 }
 
-// NotControlledBy returns a filter matching permanents not controlled by the given player.
-func NotControlledBy(playerID uuid.UUID) PermanentFilter {
-	return NewPermanentFilter("opponent controls", func(p *Permanent, _ *Game) bool {
-		return p.ControllerID() != playerID
+// NotControlledBy tests for a different controller.
+func NotControlledBy(playerID uuid.UUID) ObjectFilter {
+	return CharacteristicFilter("opponent controls", func(o ObjectView, _ GameReader) bool {
+		return o.ViewController() != playerID
 	})
 }
 
-// OwnedBy returns a filter matching permanents currently owned by playerID.
-// Ownership and control are independent (CR 108.3, 110.2).
-func OwnedBy(playerID uuid.UUID) PermanentFilter {
-	return NewPermanentFilter("you own", func(p *Permanent, _ *Game) bool {
-		return p.Card.Owner() == playerID
+// OwnedBy tests the owner against the given player.
+func OwnedBy(playerID uuid.UUID) ObjectFilter {
+	return CharacteristicFilter("you own", func(o ObjectView, _ GameReader) bool {
+		return o.ViewOwner() == playerID
 	})
 }
 
-// NotOwnedBy returns a filter matching permanents currently owned by another
-// player, regardless of who controls them.
-func NotOwnedBy(playerID uuid.UUID) PermanentFilter {
-	return NewPermanentFilter("an opponent owns", func(p *Permanent, _ *Game) bool {
-		return p.Card.Owner() != playerID
+// NotOwnedBy tests for a different owner.
+func NotOwnedBy(playerID uuid.UUID) ObjectFilter {
+	return CharacteristicFilter("an opponent owns", func(o ObjectView, _ GameReader) bool {
+		return o.ViewOwner() != playerID
 	})
 }
 
-// HasColorFilter returns a filter matching permanents whose current effective
-// color set (honoring ColorOverride from continuous effects, CR 613 layer 5)
-// includes the given color. Reading effective colors (not the raw mana cost)
-// is what lets a later-layer effect like Crusade (+1/+1 to white creatures)
-// pick up a creature that became white earlier in the same Apply() pass via
-// a color-changing effect.
-func HasColorFilter(c Color) PermanentFilter {
-	return NewPermanentFilter(c.String(), func(p *Permanent, _ *Game) bool {
-		return slices.Contains(p.Colors(), c)
+// HasColorFilter tests the current color, including changes from layer 5.
+func HasColorFilter(color Color) ObjectFilter { return ObjectHasColor(color) }
+
+// NotID excludes the object with the given ID.
+func NotID(id uuid.UUID) ObjectFilter { return Not(IsID(id)) }
+
+// HasSubType tests for the given subtype.
+func HasSubType(subType string) ObjectFilter { return ObjectHasSubtype(subType) }
+
+// Named tests for the given name.
+func Named(name string) ObjectFilter { return ObjectNamed(name) }
+
+// IsTapped and IsUntapped test the tap status of a permanent.
+var (
+	IsTapped   = tapStatusFilter("tapped", true)
+	IsUntapped = tapStatusFilter("untapped", false)
+)
+
+func tapStatusFilter(label string, tapped bool) ObjectFilter {
+	return CharacteristicFilter(label, func(o ObjectView, _ GameReader) bool {
+		permanent := permanentState(o)
+		return permanent != nil && permanent.Tapped == tapped
 	})
 }
 
-// NotID returns a filter that excludes a specific permanent.
-func NotID(id uuid.UUID) PermanentFilter {
-	return NewPermanentFilter("", func(p *Permanent, _ *Game) bool {
-		return p.ID() != id
-	})
-}
-
-// Not negates a filter.
-func Not(f PermanentFilter) PermanentFilter {
-	label := "non-" + f.label
-	if f.label == "" {
-		label = ""
+func permanentState(o ObjectView) *Permanent {
+	switch view := o.(type) {
+	case livePermanentView:
+		return view.p
+	case *PermanentLKI:
+		return view.Snapshot
+	default:
+		return nil
 	}
-	return NewPermanentFilter(label, func(p *Permanent, g *Game) bool {
-		return !f.Match(p, g)
-	})
 }
 
-// And combines filters with logical AND.
-func And(fs ...PermanentFilter) PermanentFilter {
-	parts := make([]string, 0, len(fs))
-	for _, f := range fs {
-		if f.label != "" {
-			parts = append(parts, f.label)
-		}
-	}
-	return NewPermanentFilter(strings.Join(parts, " "), func(p *Permanent, g *Game) bool {
-		for _, f := range fs {
-			if !f.Match(p, g) {
-				return false
-			}
-		}
-		return true
-	})
-}
-
-// Or combines filters with logical OR.
-func Or(fs ...PermanentFilter) PermanentFilter {
-	parts := make([]string, 0, len(fs))
-	for _, f := range fs {
-		if f.label != "" {
-			parts = append(parts, f.label)
-		}
-	}
-	return NewPermanentFilter(strings.Join(parts, " or "), func(p *Permanent, g *Game) bool {
-		for _, f := range fs {
-			if f.Match(p, g) {
-				return true
-			}
-		}
-		return false
-	})
-}
-
-// HasSubType returns a filter matching permanents with the given subtype.
-func HasSubType(subType string) PermanentFilter {
-	return NewPermanentFilter(subType, func(p *Permanent, _ *Game) bool {
-		return p.HasSubType(subType)
-	})
-}
-
-// Named returns a filter matching permanents with the given name.
-func Named(name string) PermanentFilter {
-	return NewPermanentFilter(name, func(p *Permanent, _ *Game) bool {
-		return p.Name() == name
-	})
-}
-
-// IsTapped matches tapped permanents.
-var IsTapped = NewPermanentFilter("tapped", func(p *Permanent, _ *Game) bool {
-	return p.Tapped
-})
-
-// IsUntapped matches untapped permanents.
-var IsUntapped = NewPermanentFilter("untapped", func(p *Permanent, _ *Game) bool {
-	return !p.Tapped
-})
-
-// IsEnchanted matches permanents with an Aura attached to them.
-var IsEnchanted = NewPermanentFilter("enchanted", func(p *Permanent, g *Game) bool {
+// IsEnchanted tests for an attached Aura on the battlefield.
+var IsEnchanted = LivePermanentFilter("enchanted", func(p *Permanent, g GameReader) bool {
 	for _, attachmentID := range p.Attachments {
 		attachment := g.FindPermanent(attachmentID)
 		if attachment != nil && attachment.HasType(TypeEnchantment) && attachment.HasSubType("Aura") {
@@ -201,72 +111,68 @@ var IsEnchanted = NewPermanentFilter("enchanted", func(p *Permanent, g *Game) bo
 	return false
 })
 
-// IsAttacking matches creatures currently declared as attackers.
-var IsAttacking = NewPermanentFilter("attacking", func(p *Permanent, g *Game) bool {
-	return g.combat.IsAttacking(p.ID())
+// IsAttacking tests whether combat has the permanent as an attacker.
+var IsAttacking = LivePermanentFilter("attacking", func(p *Permanent, g GameReader) bool {
+	return g.IsAttackingInCombat(p.ID())
 })
 
-// IsBlocking matches creatures currently declared as blockers.
-var IsBlocking = NewPermanentFilter("blocking", func(p *Permanent, g *Game) bool {
-	return g.combat != nil && g.combat.IsBlocking(p.ID())
+// IsBlocking tests whether combat has the permanent as a blocker.
+var IsBlocking = LivePermanentFilter("blocking", func(p *Permanent, g GameReader) bool {
+	return g.IsBlockingInCombat(p.ID())
 })
 
-// HasKeywordFilter returns a filter matching permanents with the given keyword.
-func HasKeywordFilter(kw Keyword) PermanentFilter {
-	return NewPermanentFilter("with "+kw.String(), func(p *Permanent, _ *Game) bool {
-		return p.HasKeyword(kw)
+// HasKeywordFilter tests for the given keyword.
+func HasKeywordFilter(kw Keyword) ObjectFilter {
+	filter := ObjectHasKeyword(kw)
+	filter.label = "with " + filter.label
+	return filter
+}
+
+// NotHasKeywordFilter tests for the absence of the given keyword.
+func NotHasKeywordFilter(kw Keyword) ObjectFilter {
+	filter := ObjectNot(ObjectHasKeyword(kw))
+	filter.label = "without " + kw.String()
+	return filter
+}
+
+// IsID tests for the given object ID.
+func IsID(id uuid.UUID) ObjectFilter {
+	return CharacteristicFilter("", func(o ObjectView, _ GameReader) bool {
+		return o.ViewID() == id
 	})
 }
 
-// NotHasKeywordFilter returns a filter matching permanents without the given keyword.
-func NotHasKeywordFilter(kw Keyword) PermanentFilter {
-	return NewPermanentFilter("without "+kw.String(), func(p *Permanent, _ *Game) bool {
-		return !p.HasKeyword(kw)
+// IsBandedWith tests whether two permanents are in the same band in combat.
+func IsBandedWith(id uuid.UUID) ObjectFilter {
+	return LivePermanentFilter("", func(p *Permanent, g GameReader) bool {
+		game, ok := g.(*Game)
+		return ok && game.IsBandedWith(p.ID(), id)
 	})
 }
 
-// IsID returns a filter matching a specific permanent by ID.
-func IsID(id uuid.UUID) PermanentFilter {
-	return NewPermanentFilter("", func(p *Permanent, _ *Game) bool {
-		return p.ID() == id
+// PrintedInSet tests whether the object's name occurs in the set.
+func PrintedInSet(setCode string) ObjectFilter {
+	return CharacteristicFilter(fmt.Sprintf("printed in %s", setCode), func(o ObjectView, _ GameReader) bool {
+		return catalog.Global().CardInSet(setCode, o.ViewName())
 	})
 }
 
-// IsBandedWith returns a filter matching permanents that are banded with the
-// given permanent in the current combat.
-func IsBandedWith(id uuid.UUID) PermanentFilter {
-	return NewPermanentFilter("", func(p *Permanent, g *Game) bool {
-		if g.combat == nil {
-			return false
-		}
-		return g.combat.IsBandedWith(p.ID(), id)
+// HasPowerLTE tests for power less than or equal to n.
+func HasPowerLTE(n int) ObjectFilter {
+	return CharacteristicFilter(fmt.Sprintf("with power %d or less", n), func(o ObjectView, _ GameReader) bool {
+		return o.ViewPower() <= n
 	})
 }
 
-// PrintedInSet returns a filter matching permanents whose card name was
-// originally printed in the given set (by set code, e.g. "ARN").
-func PrintedInSet(setCode string) PermanentFilter {
-	return NewPermanentFilter(fmt.Sprintf("printed in %s", setCode), func(p *Permanent, g *Game) bool {
-		return catalog.Global().CardInSet(setCode, p.Name())
+// HasPowerGTE tests for power greater than or equal to n.
+func HasPowerGTE(n int) ObjectFilter {
+	return CharacteristicFilter(fmt.Sprintf("with power %d or greater", n), func(o ObjectView, _ GameReader) bool {
+		return o.ViewPower() >= n
 	})
 }
 
-// HasPowerLTE returns a filter matching creatures with power <= n.
-func HasPowerLTE(n int) PermanentFilter {
-	return NewPermanentFilter(fmt.Sprintf("with power %d or less", n), func(p *Permanent, g *Game) bool {
-		return p.CurrentPower(g) <= n
-	})
-}
-
-// HasPowerGTE returns a filter matching creatures with power >= n.
-func HasPowerGTE(n int) PermanentFilter {
-	return NewPermanentFilter(fmt.Sprintf("with power %d or greater", n), func(p *Permanent, g *Game) bool {
-		return p.CurrentPower(g) >= n
-	})
-}
-
-// IsAuraOnLand matches enchantments (auras) attached to land permanents.
-var IsAuraOnLand = NewPermanentFilter("Aura attached to a land", func(p *Permanent, g *Game) bool {
+// IsAuraOnLand tests for an enchantment attached to a land on the battlefield.
+var IsAuraOnLand = LivePermanentFilter("Aura attached to a land", func(p *Permanent, g GameReader) bool {
 	if !p.HasType(TypeEnchantment) || !p.IsAttached() {
 		return false
 	}
@@ -274,14 +180,16 @@ var IsAuraOnLand = NewPermanentFilter("Aura attached to a land", func(p *Permane
 	return host != nil && host.HasType(TypeLand)
 })
 
-// IsToken matches token permanents.
-var IsToken = NewPermanentFilter("token", func(p *Permanent, g *Game) bool {
-	return p.IsToken
+// IsToken tests whether a permanent is a token.
+var IsToken = CharacteristicFilter("token", func(o ObjectView, _ GameReader) bool {
+	view, ok := o.(LKIView)
+	return ok && view.ViewIsToken()
 })
 
-// CreatedByFilter matches tokens created by a specific permanent.
-func CreatedByFilter(id uuid.UUID) PermanentFilter {
-	return NewPermanentFilter("created by source", func(p *Permanent, g *Game) bool {
-		return p.CreatedBy == id
+// CreatedByFilter tests the permanent ID that created the token.
+func CreatedByFilter(id uuid.UUID) ObjectFilter {
+	return CharacteristicFilter("created by source", func(o ObjectView, _ GameReader) bool {
+		permanent := permanentState(o)
+		return permanent != nil && permanent.CreatedBy == id
 	})
 }

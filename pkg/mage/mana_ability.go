@@ -169,7 +169,7 @@ func (ma *ManaAbility) currentProductions(g GameReader, sourceID uuid.UUID) []Ma
 // produced (e.g. Mana Flare: "adds one mana of any type that land produced").
 type ManaBonusAbility struct {
 	BaseAbility
-	Filter        PermanentFilter
+	Filter        ObjectFilter
 	BonusMana     Color
 	AttachedOnly  bool
 	MatchProduced bool
@@ -177,7 +177,7 @@ type ManaBonusAbility struct {
 
 // NewManaBonusAbility creates a static ability that grants bonus mana when a permanent
 // matching the filter is tapped for mana (e.g. Gauntlet of Might for Mountains).
-func NewManaBonusAbility(filter PermanentFilter, bonusMana Color) *ManaBonusAbility {
+func NewManaBonusAbility(filter ObjectFilter, bonusMana Color) *ManaBonusAbility {
 	return &ManaBonusAbility{
 		id:          uuid.New(),
 		abilityType: AbilityStatic,
@@ -199,7 +199,7 @@ func NewAttachedManaBonusAbility(bonusMana Color) *ManaBonusAbility {
 
 // NewManaFlareAbility creates a mana bonus that adds one mana of the same type
 // produced when a matching land is tapped (e.g. Mana Flare).
-func NewManaFlareAbility(filter PermanentFilter) *ManaBonusAbility {
+func NewManaFlareAbility(filter ObjectFilter) *ManaBonusAbility {
 	return &ManaBonusAbility{
 		id:            uuid.New(),
 		abilityType:   AbilityStatic,

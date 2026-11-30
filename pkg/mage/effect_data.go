@@ -37,6 +37,10 @@ type EffectContext struct {
 	CounterDistribution map[uuid.UUID]int
 }
 
+func (ctx *EffectContext) abilityContext() AbilityContext {
+	return AbilityContext{SourceID: ctx.SourceID, Controller: ctx.Controller}
+}
+
 // SetInt stores an integer variable in the context.
 func (ctx *EffectContext) SetInt(name string, val int) {
 	if ctx.Vars == nil {

@@ -20,7 +20,7 @@ func registerEnchantments() {
 		return NewEnchantment("Blood Moon", "{2}{R}",
 			WithStaticAbility(
 				BecomesBasicLandsEffect(
-					NewPermanentFilter("nonbasic lands", func(permanent *Permanent, _ *Game) bool {
+					LivePermanentFilter("nonbasic lands", func(permanent *Permanent, _ GameReader) bool {
 						return permanent.HasType(TypeLand) && !permanent.Card.HasSuperType(SuperBasic)
 					}),
 					"Mountain",

@@ -362,7 +362,7 @@ func registerCreatures() {
 			).SetConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
 				EventZoneChangeMatches{From: ZoneAny, To: ZoneBattlefield},
 				EventSourceNotSelf{},
-				EventSourceMatchesPermanentFilter{Filter: IsCreature},
+				EventSourceMatchesObjectFilter{Filter: IsCreature},
 				EventSourceControlledByController{},
 			}})),
 		)
@@ -444,7 +444,7 @@ func registerCreatures() {
 						return nil
 					}
 					n := 0
-					for _, p := range g.FilterBattlefield(NewPermanentFilter("aura attached to source", func(p *Permanent, _ *Game) bool {
+					for _, p := range g.FilterBattlefield(LivePermanentFilter("aura attached to source", func(p *Permanent, _ GameReader) bool {
 						return p.AttachedTo == sourceID && p.HasSubType("Aura")
 					})) {
 						_ = p
@@ -1675,7 +1675,7 @@ func registerCreatures() {
 			WithKeyword(Flying),
 			WithAbility(NewTriggered(EvtDeclaredAttacker, true,
 				DrawCards(Fixed(1)),
-			).SetConditionData(EventSourceMatchesPermanentFilter{Filter: HasKeywordFilter(Flying)})),
+			).SetConditionData(EventSourceMatchesObjectFilter{Filter: HasKeywordFilter(Flying)})),
 		)
 	})
 
@@ -2770,9 +2770,7 @@ func registerCreatures() {
 	// Each other Rogue creature you control enters with an additional +1/+1 counter on it.
 	// Whenever a creature you control with a +1/+1 counter on it deals combat damage to a player, that player discards a card.
 	Register("Oona's Blackguard", func() *Card {
-		rogueYouControl := NewPermanentFilter("Rogue creature", func(p *Permanent, _ *Game) bool {
-			return p.HasType(TypeCreature) && p.HasSubType("Rogue")
-		})
+		rogueYouControl := And(IsCreature, HasSubType("Rogue"))
 		return NewCreature("Oona's Blackguard", "{1}{B}", 1, 1,
 			WithSubTypes("Faerie", "Rogue"),
 			WithKeyword(Flying),
@@ -3445,9 +3443,7 @@ func registerCreatures() {
 			WithActivatedAbility(
 				UntapSource(),
 				ManaCostOf("{1}"),
-				WithCost(SacrificeMatchingCost(NewPermanentFilter("another creature", func(p *Permanent, _ *Game) bool {
-					return p.HasType(TypeCreature)
-				}), "Sacrifice another creature")),
+				WithCost(SacrificeMatchingCost(IsCreature, "Sacrifice another creature")),
 				WithYourTurnOnly(),
 			),
 		)
@@ -3849,9 +3845,7 @@ func registerCreatures() {
 			WithAbility(WheneverPermanentEntersBattlefieldTrigger(
 				CreateToken("Dragon", 5, 5, []CardType{TypeCreature}, []string{"Dragon"}, Flying),
 				false,
-				NewPermanentFilter("another nontoken Dragon you control", func(p *Permanent, _ *Game) bool {
-					return p.HasSubType("Dragon") && !p.IsToken
-				}),
+				And(Not(IsToken), HasSubType("Dragon")),
 			).AndConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
 				EventSourceNotSelf{},
 				EventSourceControlledByController{},
@@ -4123,9 +4117,7 @@ func registerCreatures() {
 			WithAbility(WheneverPermanentEntersBattlefieldTrigger(
 				CreateToken("Minotaur", 2, 3, []CardType{TypeCreature}, []string{"Minotaur"}),
 				false,
-				NewPermanentFilter("Sethron or another nontoken Minotaur you control", func(p *Permanent, _ *Game) bool {
-					return p.HasSubType("Minotaur") && !p.IsToken
-				}),
+				And(Not(IsToken), HasSubType("Minotaur")),
 			).AndConditionData(EventSourceControlledByController{})),
 			WithActivatedAbility(
 				FuncEffect(
@@ -4523,7 +4515,7 @@ func registerCreatures() {
 					return false
 				}
 				shepherds := g.FilterBattlefield(And(ControlledBy(obj.Controller),
-					NewPermanentFilter("Allosaurus Shepherd", func(p *Permanent, _ *Game) bool {
+					LivePermanentFilter("Allosaurus Shepherd", func(p *Permanent, _ GameReader) bool {
 						return p.Card.Name() == "Allosaurus Shepherd"
 					})))
 				return len(shepherds) > 0
@@ -5394,9 +5386,7 @@ func registerCreatures() {
 	// Trample
 	// Whenever another nontoken creature you control enters, you may draw a card.
 	Register("Soul of the Harvest", func() *Card {
-		nontokenCreature := NewPermanentFilter("nontoken creature", func(p *Permanent, _ *Game) bool {
-			return p.HasType(TypeCreature) && !p.IsToken
-		})
+		nontokenCreature := And(Not(IsToken), IsCreature)
 		return NewCreature("Soul of the Harvest", "{4}{G}{G}", 6, 6,
 			WithSubTypes("Elemental"),
 			WithKeyword(Trample),
@@ -5420,7 +5410,7 @@ func registerCreatures() {
 				CreateColoredToken("Saproling", 1, 1, []Color{Green}, []CardType{TypeCreature}, []string{"Saproling"}),
 			).SetConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
 				EventZoneChangeMatches{From: ZoneAny, To: ZoneBattlefield},
-				EventSourceMatchesPermanentFilter{Filter: IsLand},
+				EventSourceMatchesObjectFilter{Filter: IsLand},
 				EventSourceControlledByController{},
 			}})),
 		)

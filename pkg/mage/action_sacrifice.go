@@ -122,7 +122,7 @@ func (*sacrificeSourceCost) Pay(sourceID, _ uuid.UUID, g *Game) error {
 func (*sacrificeSourceCost) Text() string { return "Sacrifice ~" }
 
 type sacrificeMatchingCost struct {
-	filter        PermanentFilter
+	filter        ObjectFilter
 	text          string
 	count         int
 	includeSource bool
@@ -130,20 +130,20 @@ type sacrificeMatchingCost struct {
 
 // SacrificeMatchingCost creates a cost that sacrifices another permanent the
 // controller controls which matches the filter.
-func SacrificeMatchingCost(filter PermanentFilter, text string) Cost {
+func SacrificeMatchingCost(filter ObjectFilter, text string) Cost {
 	return &sacrificeMatchingCost{filter: filter, text: text, count: 1}
 }
 
 // SacrificeMatchingIncludingSourceCost creates a cost that sacrifices a
 // matching permanent the controller controls, including the ability's source
 // when it matches.
-func SacrificeMatchingIncludingSourceCost(filter PermanentFilter, text string) Cost {
+func SacrificeMatchingIncludingSourceCost(filter ObjectFilter, text string) Cost {
 	return &sacrificeMatchingCost{filter: filter, text: text, count: 1, includeSource: true}
 }
 
 // SacrificeNMatchingCost creates a cost that sacrifices n other matching
 // permanents the controller controls.
-func SacrificeNMatchingCost(n int, filter PermanentFilter, text string) Cost {
+func SacrificeNMatchingCost(n int, filter ObjectFilter, text string) Cost {
 	return &sacrificeMatchingCost{filter: filter, text: text, count: n}
 }
 
@@ -158,9 +158,10 @@ func SacrificeCreatureCost() Cost {
 }
 
 func (c *sacrificeMatchingCost) CanPay(sourceID, controller uuid.UUID, g *Game) bool {
+	ability := AbilityContext{SourceID: sourceID, Controller: controller}
 	found := 0
 	for _, p := range g.zones.battlefield {
-		if p.ControllerID() == controller && (c.includeSource || p.ID() != sourceID) && c.filter.Match(p, g) {
+		if p.ControllerID() == controller && (c.includeSource || p.ID() != sourceID) && c.filter.Match(p, g, ability) {
 			found++
 			if found >= c.count {
 				return true
@@ -175,10 +176,11 @@ func (c *sacrificeMatchingCost) Pay(sourceID, controller uuid.UUID, g *Game) err
 		return fmt.Errorf("not enough permanents to sacrifice")
 	}
 	player := g.GetPlayer(controller)
+	ability := AbilityContext{SourceID: sourceID, Controller: controller}
 	for i := 0; i < c.count; i++ {
 		var candidates []*Permanent
 		for _, p := range g.zones.battlefield {
-			if p.ControllerID() == controller && (c.includeSource || p.ID() != sourceID) && c.filter.Match(p, g) {
+			if p.ControllerID() == controller && (c.includeSource || p.ID() != sourceID) && c.filter.Match(p, g, ability) {
 				candidates = append(candidates, p)
 			}
 		}

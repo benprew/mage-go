@@ -81,18 +81,11 @@ func (legacyPlayerReference) Select(ctx *EffectContext) []uuid.UUID {
 	return []uuid.UUID{ctx.Controller}
 }
 
-type battlefieldObjects struct {
-	filter       PermanentFilter
-	objectFilter ObjectFilter
-}
+type battlefieldObjects struct{ filter ObjectFilter }
 
 func (battlefieldObjects) Text() string { return "matching permanents" }
 func (s battlefieldObjects) Select(ctx *EffectContext) []uuid.UUID {
-	filter := s.filter
-	if !s.objectFilter.IsZero() {
-		filter = s.objectFilter.Permanents(AbilityContext{SourceID: ctx.SourceID, Controller: ctx.Controller})
-	}
-	permanents := ctx.Game.FilterBattlefield(filter)
+	permanents := ctx.Game.FilterBattlefield(s.filter, ctx.abilityContext())
 	ids := make([]uuid.UUID, len(permanents))
 	for i, p := range permanents {
 		ids[i] = p.ID()
@@ -100,14 +93,9 @@ func (s battlefieldObjects) Select(ctx *EffectContext) []uuid.UUID {
 	return ids
 }
 
-// BattlefieldObjects selects matching permanents without targeting them.
-func BattlefieldObjects(filter PermanentFilter) ObjectSelector {
+// BattlefieldObjects selects matching permanents in the ability context.
+func BattlefieldObjects(filter ObjectFilter) ObjectSelector {
 	return battlefieldObjects{filter: filter}
-}
-
-// BattlefieldObjectsMatching selects permanents that match the filter in the ability context.
-func BattlefieldObjectsMatching(filter ObjectFilter) ObjectSelector {
-	return battlefieldObjects{objectFilter: filter}
 }
 
 type destroyOptions struct{ noRegeneration bool }

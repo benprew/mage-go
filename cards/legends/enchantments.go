@@ -194,9 +194,7 @@ func registerEnchantments() {
 			WithStaticAbility(
 				PreventAttachedFromAttacking(AttachAura),
 				AttachedEffect(LayerAbility, func(g *Game, source, target *Permanent) error {
-					g.AddDamagePreventionRule(WithCombatOnly(), WithFrom(NewPermanentFilter("enchanted creature", func(p *Permanent, _ *Game) bool {
-						return p.ID() == target.ID()
-					})))
+					g.AddDamagePreventionRule(WithCombatOnly(), WithFrom(IsID(target.ID())))
 					return nil
 				}),
 			),

@@ -355,9 +355,10 @@ func TestNewCardSupportsCardOptions(t *testing.T) {
 	if cloned.ID() != card.ID() || cloned.Definition() != def {
 		t.Fatal("base card clone lost its identity or definition")
 	}
+	originalTarget := card.CastTargets()[0]
 	cloned.mutableDefinition().alternateCosts[0].Mana.Green = 2
 	cloned.mutableDefinition().castTargets[0] = TargetCreature(IsCreature)
-	if card.AlternateCosts()[0].Mana.Green != 1 || len(card.CastTargets()[0].(*CreatureTarget).Filters) != 0 {
+	if card.AlternateCosts()[0].Mana.Green != 1 || card.CastTargets()[0] != originalTarget {
 		t.Fatal("base card clone shares private casting data")
 	}
 }

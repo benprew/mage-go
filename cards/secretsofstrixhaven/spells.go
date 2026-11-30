@@ -3685,7 +3685,7 @@ func registerSpells() {
 				Targets: []Target{
 					TargetPermanent(And(
 						Not(IsLand),
-						NewPermanentFilter("mana value 2 or less", func(perm *Permanent, gr *Game) bool {
+						LivePermanentFilter("mana value 2 or less", func(perm *Permanent, gr GameReader) bool {
 							return perm.Card.ManaCost().CMC() <= 2
 						}),
 					)),

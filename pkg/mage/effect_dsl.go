@@ -28,20 +28,20 @@ const (
 // ToAllMatching(), ToOtherMatching(), and ToGathered() to create selectors.
 type TargetSelector struct {
 	Kind    TargetKind
-	Filter  PermanentFilter
+	Filter  ObjectFilter
 	VarName string
 }
 
 func ToTarget() TargetSelector   { return TargetSelector{Kind: KindTarget} }
 func ToSource() TargetSelector   { return TargetSelector{Kind: KindSource} }
 func ToAttached() TargetSelector { return TargetSelector{Kind: KindAttached} }
-func ToMatching(f PermanentFilter) TargetSelector {
+func ToMatching(f ObjectFilter) TargetSelector {
 	return TargetSelector{Kind: KindMatching, Filter: f}
 }
-func ToAllMatching(f PermanentFilter) TargetSelector {
+func ToAllMatching(f ObjectFilter) TargetSelector {
 	return TargetSelector{Kind: KindAllMatching, Filter: f}
 }
-func ToOtherMatching(f PermanentFilter) TargetSelector {
+func ToOtherMatching(f ObjectFilter) TargetSelector {
 	return TargetSelector{Kind: KindOtherMatching, Filter: f}
 }
 func ToGathered(varName string) TargetSelector {
@@ -68,7 +68,7 @@ func BoostUntilEndOfTurn(power, toughness ValueSource, target PermanentSelector)
 }
 
 // BoostMatchingUntilEndOfTurn is a compatibility helper for the older boost API.
-func BoostMatchingUntilEndOfTurn(power, toughness ValueSource, filter PermanentFilter) Effect {
+func BoostMatchingUntilEndOfTurn(power, toughness ValueSource, filter ObjectFilter) Effect {
 	return Boost(power, toughness).Targeting(ToMatching(filter)).Until(EndOfTurn)
 }
 
@@ -127,14 +127,14 @@ func (sel TargetSelector) Select(ctx *EffectContext) []uuid.UUID {
 			return []uuid.UUID{src.AttachedTo}
 		}
 	case KindMatching:
-		perms := ctx.Game.FilterBattlefield(And(ControlledBy(ctx.Controller), IsCreature, sel.Filter))
+		perms := ctx.Game.FilterBattlefield(And(ControlledBy(ctx.Controller), IsCreature, sel.Filter), ctx.abilityContext())
 		ids := make([]uuid.UUID, len(perms))
 		for i, p := range perms {
 			ids[i] = p.ID()
 		}
 		return ids
 	case KindAllMatching:
-		perms := ctx.Game.FilterBattlefield(And(IsCreature, sel.Filter))
+		perms := ctx.Game.FilterBattlefield(And(IsCreature, sel.Filter), ctx.abilityContext())
 		ids := make([]uuid.UUID, len(perms))
 		for i, p := range perms {
 			ids[i] = p.ID()
@@ -142,8 +142,9 @@ func (sel TargetSelector) Select(ctx *EffectContext) []uuid.UUID {
 		return ids
 	case KindOtherMatching:
 		var ids []uuid.UUID
+		ability := ctx.abilityContext()
 		for _, p := range ctx.Game.zones.battlefield {
-			if p.ID() != ctx.SourceID && p.HasType(TypeCreature) && sel.Filter.Match(p, ctx.Game) {
+			if p.ID() != ctx.SourceID && p.HasType(TypeCreature) && sel.Filter.Match(p, ctx.Game, ability) {
 				ids = append(ids, p.ID())
 			}
 		}

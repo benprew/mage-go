@@ -36,7 +36,7 @@ func DestroyAllEnchantments() Effect {
 // destroyAllMatchingEffect destroys all permanents matching a filter.
 
 // DestroyAllMatching creates an effect that destroys all permanents matching the filter.
-func DestroyAllMatching(filter PermanentFilter, text string) Effect {
+func DestroyAllMatching(filter ObjectFilter, text string) Effect {
 	return Destroy(BattlefieldObjects(filter))
 }
 

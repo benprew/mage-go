@@ -124,7 +124,7 @@ func TestCounterDoublerCounterTypeScope(t *testing.T) {
 	g.Execute()
 
 	bear := findPermanentByName(g, "Counter Bear")
-	g.AddCounterDoubler(bear.ID(), core.P1P1, mage.PermanentFilter{})
+	g.AddCounterDoubler(bear.ID(), core.P1P1, mage.ObjectFilter{})
 
 	g.AddCountersWithReplacement(bear, core.M1M1, 2, uuid.Nil(), false)
 	g.AssertCounterCount(PlayerA, "Counter Bear", core.M1M1, 2)
@@ -198,7 +198,7 @@ func TestETBAdditionalCountersExcludeSelf(t *testing.T) {
 
 	bear := findPermanentByName(g, "Counter Bear")
 	// Source is the bear itself.
-	g.AddETBAdditionalCounters(bear.ID(), core.P1P1, 1, mage.PermanentFilter{}, true)
+	g.AddETBAdditionalCounters(bear.ID(), core.P1P1, 1, mage.ObjectFilter{}, true)
 
 	// Self ETB placement with extra=1 and excludeSelf=true: NO bonus.
 	g.AddCountersWithReplacement(bear, core.P1P1, 1, uuid.Nil(), true)
@@ -216,7 +216,7 @@ func TestETBAdditionalCountersOnlyOnEntry(t *testing.T) {
 	g.Execute()
 
 	bear := findPermanentByName(g, "Counter Bear")
-	g.AddETBAdditionalCounters(bear.ID(), core.P1P1, 2, mage.PermanentFilter{}, false)
+	g.AddETBAdditionalCounters(bear.ID(), core.P1P1, 2, mage.ObjectFilter{}, false)
 
 	// Non-entry placement: NO extra counters.
 	g.AddCountersWithReplacement(bear, core.P1P1, 1, uuid.Nil(), false)
@@ -237,8 +237,8 @@ func TestDoublerStacksWithETBAdditional(t *testing.T) {
 	g.Execute()
 
 	bear := findPermanentByName(g, "Counter Bear")
-	g.AddETBAdditionalCounters(bear.ID(), core.P1P1, 1, mage.PermanentFilter{}, false)
-	g.AddCounterDoubler(bear.ID(), core.P1P1, mage.PermanentFilter{})
+	g.AddETBAdditionalCounters(bear.ID(), core.P1P1, 1, mage.ObjectFilter{}, false)
+	g.AddCounterDoubler(bear.ID(), core.P1P1, mage.ObjectFilter{})
 
 	g.AddCountersWithReplacement(bear, core.P1P1, 1, uuid.Nil(), true)
 	g.AssertCounterCount(PlayerA, "Counter Bear", core.P1P1, 4)

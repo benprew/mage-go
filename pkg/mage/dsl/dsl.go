@@ -77,7 +77,6 @@ type (
 	AITargetPurpose                           = mage.AITargetPurpose
 	AITargetPreference                        = mage.AITargetPreference
 	PipelineData                              = mage.PipelineData
-	PermanentFilter                           = mage.PermanentFilter
 	SubtypeFamily                             = mage.SubtypeFamily
 	TriggeredAbility                          = mage.TriggeredAbility
 	Cost                                      = mage.Cost
@@ -571,7 +570,7 @@ var (
 	IsLand                 = mage.IsLand
 	IsLegendary            = mage.IsLegendary
 	IsToken                = mage.IsToken
-	NewPermanentFilter     = mage.NewPermanentFilter
+	LivePermanentFilter    = mage.LivePermanentFilter
 	CharacteristicFilter   = mage.CharacteristicFilter
 	ObjectHasType          = mage.ObjectHasType
 	ObjectHasSuperType     = mage.ObjectHasSuperType

@@ -76,7 +76,7 @@ func TestOrcishCatapult_ZeroXHasNoTargetsOrCounters(t *testing.T) {
 func TestOrcishCatapult_CounterPlacementUsesReplacementPipeline(t *testing.T) {
 	g := gametest.NewTestGame(t)
 	target := addCatapultCreature(g, gametest.PlayerB, "Catapult Doubled")
-	g.AddCounterDoubler(target.ID(), core.M0M1, mage.PermanentFilter{})
+	g.AddCounterDoubler(target.ID(), core.M0M1, mage.ObjectFilter{})
 	g.SetRandomResults([]int{0, 0})
 
 	castOrcishCatapult(t, g, 1)

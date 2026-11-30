@@ -63,9 +63,7 @@ func registerLands() {
 			WithActivatedAbility(
 				ReturnToHandTarget(),
 				Tap(),
-				WithTarget(TargetCreature(NewPermanentFilter("legendary", func(p *Permanent, _ *Game) bool {
-					return p.Card.HasSuperType(SuperLegendary)
-				}))),
+				WithTarget(TargetCreature(IsLegendary)),
 			),
 		)
 	})
@@ -93,8 +91,8 @@ func registerLands() {
 			WithActivatedAbility(
 				Boost(Fixed(1), Fixed(2)),
 				Tap(),
-				WithTarget(TargetCreature(NewPermanentFilter("1/1", func(p *Permanent, g *Game) bool {
-					return p.CurrentPower(g) == 1 && p.CurrentToughness(g) == 1
+				WithTarget(TargetCreature(CharacteristicFilter("1/1", func(o ObjectView, _ GameReader) bool {
+					return o.ViewPower() == 1 && o.ViewToughness() == 1
 				}))),
 			),
 		)

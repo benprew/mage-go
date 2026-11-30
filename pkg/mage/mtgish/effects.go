@@ -38,7 +38,7 @@ func compileEffect(node taggedNode, scope compileScope) (mage.Effect, error) {
 		if err != nil {
 			return nil, err
 		}
-		objects := mage.BattlefieldObjectsMatching(filter)
+		objects := mage.BattlefieldObjects(filter)
 		if node.Tag == "DestroyEachPermanentNoRegen" {
 			return mage.Destroy(objects, mage.WithoutRegeneration()), nil
 		}

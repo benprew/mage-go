@@ -74,16 +74,13 @@ func (g *Game) LKIAbilities(id uuid.UUID) []Ability {
 // to read state about an object across the live/dead boundary. Use it
 // instead of branching on FindPermanent + LKI manually.
 func (g *Game) LookupObject(id uuid.UUID) LKIView {
-	return g.zones.LookupObject(id, g)
+	return g.zones.LookupObject(id)
 }
 
 // livePermanentView adapts a live *Permanent to the LKIView interface so
 // the same predicates work whether the object is live or snapshotted. The
 // wrapper is value-typed and cheap to construct on each LookupObject call.
-type livePermanentView struct {
-	p *Permanent
-	g GameReader
-}
+type livePermanentView struct{ p *Permanent }
 
 func (v livePermanentView) ViewID() uuid.UUID         { return v.p.ID() }
 func (v livePermanentView) ViewName() string          { return v.p.Name() }

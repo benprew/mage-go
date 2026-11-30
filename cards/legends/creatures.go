@@ -142,7 +142,7 @@ func registerCreatures() {
 				// Prevent combat damage from enchanted creatures (creatures with auras attached)
 				g.AddDamagePreventionRule(
 					WithCombatOnly(),
-					WithFrom(NewPermanentFilter("enchanted creature", func(p *Permanent, g *Game) bool {
+					WithFrom(LivePermanentFilter("enchanted creature", func(p *Permanent, g GameReader) bool {
 						if !p.HasType(TypeCreature) {
 							return false
 						}
@@ -154,9 +154,7 @@ func registerCreatures() {
 						}
 						return false
 					})),
-					WithTo(NewPermanentFilter("self", func(p *Permanent, _ *Game) bool {
-						return p.ID() == sourceID
-					})),
+					WithTo(IsID(sourceID)),
 				)
 				return nil
 			})),
@@ -381,9 +379,7 @@ func registerCreatures() {
 					if player == nil {
 						return nil
 					}
-					candidates := g.FilterBattlefield(NewPermanentFilter("Island", func(p *Permanent, _ *Game) bool {
-						return p.ControllerID() == controller && p.HasSubType("Island")
-					}))
+					candidates := g.FilterBattlefield(And(ControlledBy(controller), HasSubType("Island")))
 					if len(candidates) > 0 && player.ChooseMayAbility("sacrifice an Island") {
 						chosen := player.ChoosePermanent(candidates, "sacrifice Island", g)
 						if chosen != nil {
@@ -461,7 +457,7 @@ func registerCreatures() {
 				ReturnToHandTarget(),
 				ManaCostOf("{2}{U}{U}"),
 				WithCost(Tap()),
-				WithTarget(TargetPermanent(NewPermanentFilter("not enchanted", func(p *Permanent, g *Game) bool {
+				WithTarget(TargetPermanent(LivePermanentFilter("not enchanted", func(p *Permanent, g GameReader) bool {
 					for _, attachID := range p.Attachments {
 						att := g.FindPermanent(attachID)
 						if att != nil && att.HasType(TypeEnchantment) {
@@ -486,7 +482,7 @@ func registerCreatures() {
 			WithStaticAbility(FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 				// Prevent all damage from creatures this wall is blocking
 				g.AddDamagePreventionRule(
-					WithFrom(NewPermanentFilter("blocked by this wall", func(p *Permanent, g *Game) bool {
+					WithFrom(LivePermanentFilter("blocked by this wall", func(p *Permanent, g GameReader) bool {
 						for _, grp := range g.CombatGroups() {
 							if grp.AttackerID == p.ID() {
 								if slices.Contains(grp.BlockerIDs, sourceID) {
@@ -496,9 +492,7 @@ func registerCreatures() {
 						}
 						return false
 					})),
-					WithTo(NewPermanentFilter("self", func(p *Permanent, _ *Game) bool {
-						return p.ID() == sourceID
-					})),
+					WithTo(IsID(sourceID)),
 				)
 				return nil
 			})),
@@ -805,17 +799,13 @@ func registerCreatures() {
 					if player == nil {
 						return nil
 					}
-					candidates := g.FilterBattlefield(NewPermanentFilter("Swamp", func(p *Permanent, _ *Game) bool {
-						return p.ControllerID() == controller && p.HasSubType("Swamp")
-					}))
+					candidates := g.FilterBattlefield(And(ControlledBy(controller), HasSubType("Swamp")))
 					if len(candidates) >= 2 && player.ChooseMayAbility("sacrifice two Swamps") {
 						first := player.ChoosePermanent(candidates, "sacrifice Swamp (1 of 2)", g)
 						if first != nil {
 							g.DoSacrifice(first)
 							// Refresh candidates after first sacrifice
-							remaining := g.FilterBattlefield(NewPermanentFilter("Swamp", func(p *Permanent, _ *Game) bool {
-								return p.ControllerID() == controller && p.HasSubType("Swamp")
-							}))
+							remaining := g.FilterBattlefield(And(ControlledBy(controller), HasSubType("Swamp")))
 							if len(remaining) > 0 {
 								second := player.ChoosePermanent(remaining, "sacrifice Swamp (2 of 2)", g)
 								if second != nil {
@@ -942,7 +932,7 @@ func registerCreatures() {
 			WithAbility(ProtectionFromColor(White)),
 			WithStaticAbility(FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 				g.AddDamagePreventionRule(
-					WithFrom(NewPermanentFilter("enchanted creature", func(p *Permanent, g *Game) bool {
+					WithFrom(LivePermanentFilter("enchanted creature", func(p *Permanent, g GameReader) bool {
 						if !p.HasType(TypeCreature) {
 							return false
 						}
@@ -954,9 +944,7 @@ func registerCreatures() {
 						}
 						return false
 					})),
-					WithTo(NewPermanentFilter("self", func(p *Permanent, _ *Game) bool {
-						return p.ID() == sourceID
-					})),
+					WithTo(IsID(sourceID)),
 				)
 				return nil
 			})),
@@ -976,7 +964,7 @@ func registerCreatures() {
 			WithKeyword(Defender),
 			WithStaticAbility(FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 				g.AddDamagePreventionRule(
-					WithFrom(NewPermanentFilter("blocked by this wall", func(p *Permanent, g *Game) bool {
+					WithFrom(LivePermanentFilter("blocked by this wall", func(p *Permanent, g GameReader) bool {
 						for _, grp := range g.CombatGroups() {
 							if grp.AttackerID == p.ID() {
 								if slices.Contains(grp.BlockerIDs, sourceID) {
@@ -986,9 +974,7 @@ func registerCreatures() {
 						}
 						return false
 					})),
-					WithTo(NewPermanentFilter("self", func(p *Permanent, _ *Game) bool {
-						return p.ID() == sourceID
-					})),
+					WithTo(IsID(sourceID)),
 				)
 				return nil
 			})),
@@ -1426,9 +1412,7 @@ func registerCreatures() {
 						g.DestroyPermanent(target)
 						// Prevent combat damage from Floral Spuzzem this turn
 						eff := FuncContinuousEffect(LayerAbility, EndOfTurn, func(g *Game, _ uuid.UUID) error {
-							g.AddDamagePreventionRule(WithFrom(NewPermanentFilter("Floral Spuzzem", func(p *Permanent, _ *Game) bool {
-								return p.ID() == sourceID
-							})))
+							g.AddDamagePreventionRule(WithFrom(IsID(sourceID)))
 							return nil
 						})
 						g.AddContinuousEffect(eff, sourceID)
@@ -1606,9 +1590,7 @@ func registerCreatures() {
 					ControlSourceTapped{},
 				).TapMaintained(),
 				Tap(),
-				WithTarget(TargetCreature(NewPermanentFilter("legendary creature", func(p *Permanent, _ *Game) bool {
-					return p.Card.HasSuperType(SuperLegendary)
-				}))),
+				WithTarget(TargetCreature(IsLegendary)),
 			),
 		)
 	})
@@ -2022,9 +2004,7 @@ func registerCreatures() {
 						}
 						// Add a continuous effect that prevents damage from this creature until EOT
 						eff := FuncContinuousEffect(LayerAbility, EndOfTurn, func(g *Game, srcID uuid.UUID) error {
-							g.AddDamagePreventionRule(WithCombatOnly(), WithFrom(NewPermanentFilter("prevented source", func(p *Permanent, _ *Game) bool {
-								return p.ID() == targets[0]
-							})))
+							g.AddDamagePreventionRule(WithCombatOnly(), WithFrom(IsID(targets[0])))
 							return nil
 						})
 						g.AddContinuousEffect(eff, sourceID)
@@ -2149,7 +2129,7 @@ func registerCreatures() {
 			WithActivatedAbility(
 				DestroyTarget(),
 				Tap(),
-				WithTarget(TargetCreature(NewPermanentFilter("enchanted", func(p *Permanent, g *Game) bool {
+				WithTarget(TargetCreature(LivePermanentFilter("enchanted", func(p *Permanent, g GameReader) bool {
 					for _, attachID := range p.Attachments {
 						att := g.FindPermanent(attachID)
 						if att != nil && att.HasType(TypeEnchantment) {
@@ -2243,9 +2223,7 @@ func registerCreatures() {
 						g.TapPermanent(perm)
 					}
 					// Tap Kobolds of Kher Keep
-					for _, p := range g.FilterBattlefield(NewPermanentFilter("Kobolds of Kher Keep", func(p *Permanent, _ *Game) bool {
-						return p.Name() == "Kobolds of Kher Keep" && p.ControllerID() == controller
-					})) {
+					for _, p := range g.FilterBattlefield(And(ControlledBy(controller), Named("Kobolds of Kher Keep"))) {
 						g.TapPermanent(p)
 					}
 					g.AddControlEffect(ControlEffectSpec{SourceID: sourceID, TargetID: sourceID, ControllerID: oppID, Duration: Indefinite})
@@ -2431,7 +2409,7 @@ func registerCreatures() {
 					return nil
 				}
 				g.AddDamagePreventionRule(
-					WithTo(NewPermanentFilter("Bronze Horse targeted by spell", func(p *Permanent, g *Game) bool {
+					WithTo(LivePermanentFilter("Bronze Horse targeted by spell", func(p *Permanent, g GameReader) bool {
 						if p.ID() != sourceID {
 							return false
 						}
@@ -2460,12 +2438,8 @@ func registerCreatures() {
 			WithStaticAbility(FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 				g.AddDamagePreventionRule(
 					WithCombatOnly(),
-					WithFrom(NewPermanentFilter("Wall", func(p *Permanent, _ *Game) bool {
-						return p.HasSubType("Wall")
-					})),
-					WithTo(NewPermanentFilter("self", func(p *Permanent, _ *Game) bool {
-						return p.ID() == sourceID
-					})),
+					WithFrom(HasSubType("Wall")),
+					WithTo(IsID(sourceID)),
 				)
 				return nil
 			})),

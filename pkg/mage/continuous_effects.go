@@ -127,10 +127,11 @@ func AssignsDamageEqualToToughnessSelf() ContinuousEffect {
 // activated abilities from being activated for permanents matching filter.
 // Used by static effects like "Activated abilities of artifacts your opponents
 // control can't be activated" — pass an opponent-scoped filter.
-func PreventActivationsOfMatching(filter PermanentFilter) ContinuousEffect {
+func PreventActivationsOfMatching(filter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		ability := abilityContextForSource(g, sourceID)
 		for _, p := range g.zones.battlefield {
-			if !filter.Match(p, g) {
+			if !filter.Match(p, g, ability) {
 				continue
 			}
 			g.effects.GrantAttr(p.ID(), AttrCantActivateNonManaAbilities)
@@ -282,9 +283,10 @@ func ControlChangeContinuous() ContinuousEffect {
 // BoostAttachedByCount boosts the attached creature based on the count of
 // controlled permanents matching filter. powerFn and toughFn convert the count
 // to P/T bonuses (e.g. for Aspect of Wolf: count/2 and (count+1)/2).
-func BoostAttachedByCount(filter PermanentFilter, powerFn, toughFn func(int) int) ContinuousEffect {
+func BoostAttachedByCount(filter ObjectFilter, powerFn, toughFn func(int) int) ContinuousEffect {
 	return AttachedEffect(LayerPT, func(g *Game, source, target *Permanent) error {
-		count := g.CountBattlefield(And(ControlledBy(source.ControllerID()), filter))
+		ability := AbilityContext{SourceID: source.ID(), Controller: source.ControllerID()}
+		count := g.CountBattlefield(And(ControlledBy(ability.Controller), filter), ability)
 		target.powerBonus += powerFn(count)
 		target.toughBonus += toughFn(count)
 		return nil
@@ -423,9 +425,10 @@ func PreventBlockingUntilEndOfTurn(permID uuid.UUID) ContinuousEffect {
 // ---------------------------------------------------------------------------
 
 // GrantActivatedAbilityToAll grants an activated ability to all creatures matching filter.
-func GrantActivatedAbilityToAll(effect Effect, cost Cost, filter PermanentFilter) ContinuousEffect {
+func GrantActivatedAbilityToAll(effect Effect, cost Cost, filter ObjectFilter) ContinuousEffect {
 	ab := NewActivatedAbility(effect, cost)
 	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		ability := abilityContextForSource(g, sourceID)
 		for _, p := range g.zones.battlefield {
 			if !p.HasType(TypeCreature) {
 				continue
@@ -433,7 +436,7 @@ func GrantActivatedAbilityToAll(effect Effect, cost Cost, filter PermanentFilter
 			if p.ID() == sourceID {
 				continue // typically "other" creatures
 			}
-			if !filter.Match(p, g) {
+			if !filter.Match(p, g, ability) {
 				continue
 			}
 
@@ -454,7 +457,7 @@ func GrantActivatedAbilityToAll(effect Effect, cost Cost, filter PermanentFilter
 // excluded (typical "other creatures you control" lord behavior); use
 // GrantTriggeredAbilityToAllIncludingSource for "creatures you control" effects that
 // include the source itself (e.g. Kira, Great Glass-Spinner).
-func GrantTriggeredAbilityToAll(eventType EventType, optional bool, cond TriggerConditionData, filter PermanentFilter, effects ...Effect) ContinuousEffect {
+func GrantTriggeredAbilityToAll(eventType EventType, optional bool, cond TriggerConditionData, filter ObjectFilter, effects ...Effect) ContinuousEffect {
 	return grantTriggeredAbilityToAll(eventType, optional, cond, filter, false, effects...)
 }
 
@@ -462,21 +465,22 @@ func GrantTriggeredAbilityToAll(eventType EventType, optional bool, cond Trigger
 // matches the source permanent as well, when filter accepts it. Used by
 // "creatures you control" lord-style triggers where Oracle text clearly includes
 // the source itself.
-func GrantTriggeredAbilityToAllIncludingSource(eventType EventType, optional bool, cond TriggerConditionData, filter PermanentFilter, effects ...Effect) ContinuousEffect {
+func GrantTriggeredAbilityToAllIncludingSource(eventType EventType, optional bool, cond TriggerConditionData, filter ObjectFilter, effects ...Effect) ContinuousEffect {
 	return grantTriggeredAbilityToAll(eventType, optional, cond, filter, true, effects...)
 }
 
-func grantTriggeredAbilityToAll(eventType EventType, optional bool, cond TriggerConditionData, filter PermanentFilter, includeSource bool, effects ...Effect) ContinuousEffect {
+func grantTriggeredAbilityToAll(eventType EventType, optional bool, cond TriggerConditionData, filter ObjectFilter, includeSource bool, effects ...Effect) ContinuousEffect {
 	trig := NewTriggered(eventType, optional, effects...)
 	if cond != nil {
 		trig.SetConditionData(cond)
 	}
 	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		ability := abilityContextForSource(g, sourceID)
 		for _, p := range g.zones.battlefield {
 			if !includeSource && p.ID() == sourceID {
 				continue
 			}
-			if !filter.Match(p, g) {
+			if !filter.Match(p, g, ability) {
 				continue
 			}
 			p = g.MutablePermanent(p.ID())
@@ -493,11 +497,11 @@ func grantTriggeredAbilityToAll(eventType EventType, optional bool, cond Trigger
 // attacking if the defender controls a certain type of card.
 // In a 2-player game the defending player is always the non-active player.
 // Multiplayer will need a PlayerSelector parameter here.
-func PreventFromAttackingIfDefendingPlayerControls(filter PermanentFilter) ContinuousEffect {
+func PreventFromAttackingIfDefendingPlayerControls(filter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		who := g.NonActivePlayerObj()
 		whoID := who.PlayerID()
-		if g.AnyBattlefield(And(ControlledBy(whoID), filter)) {
+		if g.AnyBattlefield(And(ControlledBy(whoID), filter), abilityContextForSource(g, sourceID)) {
 			return nil
 		}
 		g.effects.RevokeAttr(sourceID, AttrCanAttack)
@@ -530,7 +534,7 @@ func matchingPermanentsEffect(layer Layer, filter ObjectFilter, apply func(*Game
 			return nil
 		}
 		ctx := AbilityContext{SourceID: sourceID, Controller: source.ControllerID()}
-		for _, permanent := range g.FilterBattlefield(filter.Permanents(ctx)) {
+		for _, permanent := range g.FilterBattlefield(filter, ctx) {
 			apply(g, permanent)
 		}
 		return nil
@@ -539,13 +543,14 @@ func matchingPermanentsEffect(layer Layer, filter ObjectFilter, apply func(*Game
 
 // BoostAllCreaturesIncludingSelf creates a continuous effect that boosts all
 // matching creatures including the source.
-func BoostAllCreaturesIncludingSelf(power, toughness int, filter PermanentFilter) ContinuousEffect {
-	return FuncContinuousEffect(LayerPT, WhileOnBattlefield, func(g *Game, _ uuid.UUID) error {
+func BoostAllCreaturesIncludingSelf(power, toughness int, filter ObjectFilter) ContinuousEffect {
+	return FuncContinuousEffect(LayerPT, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		ability := abilityContextForSource(g, sourceID)
 		for _, p := range g.zones.battlefield {
 			if !p.HasType(TypeCreature) {
 				continue
 			}
-			if !filter.Match(p, g) {
+			if !filter.Match(p, g, ability) {
 				continue
 			}
 			p = g.MutablePermanent(p.ID())
@@ -562,13 +567,14 @@ func BoostAllCreaturesIncludingSelf(power, toughness int, filter PermanentFilter
 // PTEqualsCount creates a continuous effect where the source creature gets
 // +N/+N where N is the count of permanents matching countFilter (on whole battlefield).
 // Used for Plague Rats, etc.
-func PTEqualsCount(countFilter PermanentFilter) ContinuousEffect {
+func PTEqualsCount(countFilter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerPT, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		src := g.MutablePermanent(sourceID)
 		if src == nil {
 			return nil
 		}
-		count := g.CountBattlefield(countFilter)
+		ability := AbilityContext{SourceID: sourceID, Controller: src.ControllerID()}
+		count := g.CountBattlefield(countFilter, ability)
 		src.powerBonus += count
 		src.toughBonus += count
 		return nil
@@ -577,13 +583,14 @@ func PTEqualsCount(countFilter PermanentFilter) ContinuousEffect {
 
 // PTEqualsControlledCount creates a continuous effect where the source creature gets
 // +N/+N where N is the count of permanents matching countFilter that you control.
-func PTEqualsControlledCount(countFilter PermanentFilter) ContinuousEffect {
+func PTEqualsControlledCount(countFilter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerPT, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		src := g.MutablePermanent(sourceID)
 		if src == nil {
 			return nil
 		}
-		count := g.CountBattlefield(And(ControlledBy(src.ControllerID()), countFilter))
+		ability := AbilityContext{SourceID: sourceID, Controller: src.ControllerID()}
+		count := g.CountBattlefield(And(ControlledBy(ability.Controller), countFilter), ability)
 		src.powerBonus += count
 		src.toughBonus += count
 		return nil
@@ -592,26 +599,28 @@ func PTEqualsControlledCount(countFilter PermanentFilter) ContinuousEffect {
 
 // ToughnessEqualsControlledCount creates a continuous effect where the source creature gets
 // +0/+N where N is the count of permanents matching countFilter that you control.
-func ToughnessEqualsControlledCount(countFilter PermanentFilter) ContinuousEffect {
+func ToughnessEqualsControlledCount(countFilter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerPT, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		src := g.MutablePermanent(sourceID)
 		if src == nil {
 			return nil
 		}
-		count := g.CountBattlefield(And(ControlledBy(src.ControllerID()), countFilter))
+		ability := AbilityContext{SourceID: sourceID, Controller: src.ControllerID()}
+		count := g.CountBattlefield(And(ControlledBy(ability.Controller), countFilter), ability)
 		src.toughBonus += count
 		return nil
 	})
 }
 
 // GrantKeywordToAll grants a keyword ability to all matching creatures (excluding source).
-func GrantKeywordToAll(kw Keyword, filter PermanentFilter) ContinuousEffect {
+func GrantKeywordToAll(kw Keyword, filter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		ability := abilityContextForSource(g, sourceID)
 		for _, p := range g.zones.battlefield {
 			if !p.HasType(TypeCreature) || p.ID() == sourceID {
 				continue
 			}
-			if !filter.Match(p, g) {
+			if !filter.Match(p, g, ability) {
 				continue
 			}
 			g.effects.GrantAttr(p.ID(), kw)
@@ -621,13 +630,14 @@ func GrantKeywordToAll(kw Keyword, filter PermanentFilter) ContinuousEffect {
 }
 
 // GrantKeywordToAllIncludingSource grants a keyword ability to all matching creatures (including source).
-func GrantKeywordToAllIncludingSource(kw Keyword, filter PermanentFilter) ContinuousEffect {
-	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, _ uuid.UUID) error {
+func GrantKeywordToAllIncludingSource(kw Keyword, filter ObjectFilter) ContinuousEffect {
+	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		ability := abilityContextForSource(g, sourceID)
 		for _, p := range g.zones.battlefield {
 			if !p.HasType(TypeCreature) {
 				continue
 			}
-			if !filter.Match(p, g) {
+			if !filter.Match(p, g, ability) {
 				continue
 			}
 			g.effects.GrantAttr(p.ID(), kw)
@@ -639,17 +649,18 @@ func GrantKeywordToAllIncludingSource(kw Keyword, filter PermanentFilter) Contin
 // GrantKeywordToControlled grants a keyword ability to creatures controlled by
 // the source's controller that match an optional filter (e.g. Goblin War Drums
 // gives menace to your creatures).
-func GrantKeywordToControlled(kw Keyword, filter PermanentFilter) ContinuousEffect {
+func GrantKeywordToControlled(kw Keyword, filter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		src := g.FindPermanent(sourceID)
 		if src == nil {
 			return nil
 		}
+		ability := AbilityContext{SourceID: sourceID, Controller: src.ControllerID()}
 		for _, p := range g.zones.battlefield {
 			if !p.HasType(TypeCreature) || p.ControllerID() != src.ControllerID() {
 				continue
 			}
-			if !filter.Match(p, g) {
+			if !filter.Match(p, g, ability) {
 				continue
 			}
 			g.effects.GrantAttr(p.ID(), kw)
@@ -661,17 +672,18 @@ func GrantKeywordToControlled(kw Keyword, filter PermanentFilter) ContinuousEffe
 // GrantKeywordToOtherControlled grants a keyword ability to OTHER creatures
 // controlled by the source's controller that match an optional filter
 // (e.g. Kobold Overlord gives first strike to other Kobolds you control).
-func GrantKeywordToOtherControlled(kw Keyword, filter PermanentFilter) ContinuousEffect {
+func GrantKeywordToOtherControlled(kw Keyword, filter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		src := g.FindPermanent(sourceID)
 		if src == nil {
 			return nil
 		}
+		ability := AbilityContext{SourceID: sourceID, Controller: src.ControllerID()}
 		for _, p := range g.zones.battlefield {
 			if !p.HasType(TypeCreature) || p.ID() == sourceID || p.ControllerID() != src.ControllerID() {
 				continue
 			}
-			if !filter.Match(p, g) {
+			if !filter.Match(p, g, ability) {
 				continue
 			}
 			g.effects.GrantAttr(p.ID(), kw)
@@ -683,17 +695,18 @@ func GrantKeywordToOtherControlled(kw Keyword, filter PermanentFilter) Continuou
 // BoostOtherControlledCreatures boosts OTHER creatures controlled by the
 // source's controller that match an optional filter
 // (e.g. Kobold Taskmaster gives +1/+0 to other Kobolds you control).
-func BoostOtherControlledCreatures(power, toughness int, filter PermanentFilter) ContinuousEffect {
+func BoostOtherControlledCreatures(power, toughness int, filter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerPT, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		src := g.FindPermanent(sourceID)
 		if src == nil {
 			return nil
 		}
+		ability := AbilityContext{SourceID: sourceID, Controller: src.ControllerID()}
 		for _, p := range g.zones.battlefield {
 			if !p.HasType(TypeCreature) || p.ID() == sourceID || p.ControllerID() != src.ControllerID() {
 				continue
 			}
-			if !filter.Match(p, g) {
+			if !filter.Match(p, g, ability) {
 				continue
 			}
 			p = g.MutablePermanent(p.ID())
@@ -709,9 +722,9 @@ func BoostOtherControlledCreatures(power, toughness int, filter PermanentFilter)
 
 // RevokeKeywordFromAll revokes a keyword ability from all creatures matching
 // the given filter (e.g. Gravity Sphere revokes Flying from all creatures).
-func RevokeKeywordFromAll(kw Keyword, filter PermanentFilter) ContinuousEffect {
-	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, _ uuid.UUID) error {
-		for _, p := range g.FilterBattlefield(And(IsCreature, filter)) {
+func RevokeKeywordFromAll(kw Keyword, filter ObjectFilter) ContinuousEffect {
+	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		for _, p := range g.FilterBattlefield(And(IsCreature, filter), abilityContextForSource(g, sourceID)) {
 			g.effects.RevokeAttr(p.ID(), kw)
 		}
 		return nil
@@ -721,17 +734,18 @@ func RevokeKeywordFromAll(kw Keyword, filter PermanentFilter) ContinuousEffect {
 // RevokeAttrFromControlled revokes an attr from all creatures controlled by
 // the source's controller that match the given filter (e.g. Akron Legionnaire
 // revokes AttrCanAttack from non-artifact, non-self creatures you control).
-func RevokeAttrFromControlled(attr Attr, filter PermanentFilter) ContinuousEffect {
+func RevokeAttrFromControlled(attr Attr, filter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		src := g.FindPermanent(sourceID)
 		if src == nil {
 			return nil
 		}
+		ability := AbilityContext{SourceID: sourceID, Controller: src.ControllerID()}
 		for _, p := range g.zones.battlefield {
 			if !p.HasType(TypeCreature) || p.ControllerID() != src.ControllerID() {
 				continue
 			}
-			if !filter.Match(p, g) {
+			if !filter.Match(p, g, ability) {
 				continue
 			}
 			g.effects.RevokeAttr(p.ID(), attr)
@@ -753,17 +767,18 @@ func NullifyLandwalkEffect(kw Attr) ContinuousEffect {
 
 // BoostControlledCreatures boosts creatures controlled by the source's controller
 // that match an optional filter.
-func BoostControlledCreatures(power, toughness int, filter PermanentFilter) ContinuousEffect {
+func BoostControlledCreatures(power, toughness int, filter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerPT, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		src := g.FindPermanent(sourceID)
 		if src == nil {
 			return nil
 		}
+		ability := AbilityContext{SourceID: sourceID, Controller: src.ControllerID()}
 		for _, p := range g.zones.battlefield {
 			if !p.HasType(TypeCreature) || p.ControllerID() != src.ControllerID() {
 				continue
 			}
-			if !filter.Match(p, g) {
+			if !filter.Match(p, g, ability) {
 				continue
 			}
 			p = g.MutablePermanent(p.ID())
@@ -779,9 +794,10 @@ func BoostControlledCreatures(power, toughness int, filter PermanentFilter) Cont
 
 // PreventUntapForMatching prevents matching permanents from untapping during
 // their controllers' untap steps. The filter uses current characteristics.
-func PreventUntapForMatching(filter PermanentFilter) ContinuousEffect {
-	return FuncContinuousEffect(layerPostPT, WhileOnBattlefield, func(g *Game, _ uuid.UUID) error {
-		g.effects.Rules.untapRestrictions = append(g.effects.Rules.untapRestrictions, filter)
+func PreventUntapForMatching(filter ObjectFilter) ContinuousEffect {
+	return FuncContinuousEffect(layerPostPT, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		rule := untapRestriction{filter: filter, ability: abilityContextForSource(g, sourceID)}
+		g.effects.Rules.untapRestrictions = append(g.effects.Rules.untapRestrictions, rule)
 		return nil
 	})
 }
@@ -843,11 +859,12 @@ func BecomesBasicLandTargetEffect(targetID uuid.UUID, duration Duration, subtype
 
 // BecomesBasicLandsEffect applies a basic-land-type change to every permanent
 // matching filter in layer 4.
-func BecomesBasicLandsEffect(filter PermanentFilter, subtypes ...string) ContinuousEffect {
+func BecomesBasicLandsEffect(filter ObjectFilter, subtypes ...string) ContinuousEffect {
 	validateBasicLandSubtypes("BecomesBasicLandsEffect", subtypes)
-	return FuncContinuousEffect(LayerType, WhileOnBattlefield, func(g *Game, _ uuid.UUID) error {
+	return FuncContinuousEffect(LayerType, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		ability := abilityContextForSource(g, sourceID)
 		for _, permanent := range g.zones.battlefield {
-			if filter.Match(permanent, g) {
+			if filter.Match(permanent, g, ability) {
 				permanent = g.MutablePermanent(permanent.ID())
 				if permanent != nil {
 					applyBecomesBasicLand(g, permanent, subtypes)
@@ -972,9 +989,9 @@ func RemoveAllAbilities(targetID uuid.UUID, duration Duration) ContinuousEffect 
 
 // RemoveAllAbilitiesFromAll makes every matching permanent lose all abilities
 // in layer 6 while the source remains on the battlefield.
-func RemoveAllAbilitiesFromAll(filter PermanentFilter) ContinuousEffect {
-	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, _ uuid.UUID) error {
-		for _, permanent := range g.FilterBattlefield(filter) {
+func RemoveAllAbilitiesFromAll(filter ObjectFilter) ContinuousEffect {
+	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		for _, permanent := range g.FilterBattlefield(filter, abilityContextForSource(g, sourceID)) {
 			permanent = g.MutablePermanent(permanent.ID())
 			if permanent != nil {
 				removeAllAbilitiesAtCurrentLayer(g, permanent)
@@ -1052,9 +1069,9 @@ func LimitCreatureUntaps(limit int) ContinuousEffect {
 
 // AnimateLands creates a continuous effect that turns matching lands into creatures.
 // Used by Living Lands (Forests become 1/1 creatures).
-func AnimateLands(filter PermanentFilter, power, toughness int) ContinuousEffect {
-	return FuncContinuousEffect(LayerType, WhileOnBattlefield, func(g *Game, _ uuid.UUID) error {
-		for _, p := range g.FilterBattlefield(filter) {
+func AnimateLands(filter ObjectFilter, power, toughness int) ContinuousEffect {
+	return FuncContinuousEffect(LayerType, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		for _, p := range g.FilterBattlefield(filter, abilityContextForSource(g, sourceID)) {
 			g.effects.GrantAttr(p.ID(), AttrIsCreature)
 			g.effects.GrantAttr(p.ID(), AttrCanAttack)
 			g.effects.GrantAttr(p.ID(), AttrCanBlock)
@@ -1341,10 +1358,10 @@ func AnimateArtifact(scope AnimateArtifactScope) []ContinuousEffect {
 }
 
 // GrantColorToAll sets the color of all permanents matching the filter.
-func GrantColorToAll(color Color, filter PermanentFilter) ContinuousEffect {
-	return FuncContinuousEffect(LayerColor, WhileOnBattlefield, func(g *Game, _ uuid.UUID) error {
+func GrantColorToAll(color Color, filter ObjectFilter) ContinuousEffect {
+	return FuncContinuousEffect(LayerColor, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		colors := []Color{color}
-		for _, p := range g.FilterBattlefield(filter) {
+		for _, p := range g.FilterBattlefield(filter, abilityContextForSource(g, sourceID)) {
 			p = g.MutablePermanent(p.ID())
 			if p == nil {
 				continue
@@ -1439,21 +1456,23 @@ func WhileSourceUntapped(source *Permanent, g *Game) bool {
 
 // WhileControlling is a SourceCondition factory, it creates a SourceCondition that
 // ensures the source's controller controls a permanent that matches the filter.
-func WhileControlling(filter PermanentFilter) SourceCondition {
+func WhileControlling(filter ObjectFilter) SourceCondition {
 	return func(source *Permanent, g *Game) bool {
-		return g.AnyBattlefield(And(ControlledBy(source.ControllerID()), filter))
+		ability := AbilityContext{SourceID: source.ID(), Controller: source.ControllerID()}
+		return g.AnyBattlefield(And(ControlledBy(ability.Controller), filter), ability)
 	}
 }
 
 // WhileOpponentControls is a SourceCondition factory that ensures an opponent of
 // the source's controller controls a permanent matching the filter.
-func WhileOpponentControls(filter PermanentFilter) SourceCondition {
+func WhileOpponentControls(filter ObjectFilter) SourceCondition {
 	return func(source *Permanent, g *Game) bool {
 		opp := g.GetOpponent(source.ControllerID())
 		if opp == nil {
 			return false
 		}
-		return g.AnyBattlefield(And(ControlledBy(opp.PlayerID()), filter))
+		ability := AbilityContext{SourceID: source.ID(), Controller: source.ControllerID()}
+		return g.AnyBattlefield(And(ControlledBy(opp.PlayerID()), filter), ability)
 	}
 }
 
@@ -1465,8 +1484,8 @@ func WhileOpponentControls(filter PermanentFilter) SourceCondition {
 // cycle. The toFactory receives the source permanent's ID so filters can
 // reference "self" dynamically.
 type preventDamageRuleContinuous struct {
-	from      PermanentFilter
-	toFactory func(sourceID uuid.UUID) PermanentFilter
+	from      ObjectFilter
+	toFactory func(sourceID uuid.UUID) ObjectFilter
 	condition SourceCondition // optional; nil means always active while on battlefield
 }
 
@@ -1475,7 +1494,7 @@ type preventDamageRuleContinuous struct {
 // by `toFactory(sourceID)`. The toFactory pattern lets filters like
 // IsBandedWith reference the source permanent's ID. An optional SourceCondition
 // controls when the rule is active (e.g. WhileSourceAttacking for Camel).
-func PreventDamageFromTo(from PermanentFilter, toFactory func(uuid.UUID) PermanentFilter, condition ...SourceCondition) ContinuousEffect {
+func PreventDamageFromTo(from ObjectFilter, toFactory func(uuid.UUID) ObjectFilter, condition ...SourceCondition) ContinuousEffect {
 	var cond SourceCondition
 	if len(condition) > 0 {
 		cond = condition[0]
@@ -1680,17 +1699,18 @@ func addSubTypeAddition(p *Permanent, subtype string) {
 // the source's controller that match the given filter (e.g. Allosaurus
 // Shepherd's static "All creatures you control that are Elves are also
 // Dinosaurs in addition to their other types"). Operates at LayerType.
-func GrantSubTypeToControlled(subtype string, filter PermanentFilter) ContinuousEffect {
+func GrantSubTypeToControlled(subtype string, filter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerType, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		src := g.FindPermanent(sourceID)
 		if src == nil {
 			return nil
 		}
+		ability := AbilityContext{SourceID: sourceID, Controller: src.ControllerID()}
 		for _, p := range g.zones.battlefield {
 			if p.ControllerID() != src.ControllerID() {
 				continue
 			}
-			if !filter.Match(p, g) || !p.supportsSubtypeFamily(SubtypeCreature) {
+			if !filter.Match(p, g, ability) || !p.supportsSubtypeFamily(SubtypeCreature) {
 				continue
 			}
 			p = g.MutablePermanent(p.ID())
@@ -1705,9 +1725,9 @@ func GrantSubTypeToControlled(subtype string, filter PermanentFilter) Continuous
 
 // GrantSubTypeToAll grants a subtype to all permanents matching the filter
 // (no controller restriction). Operates at LayerType.
-func GrantSubTypeToAll(subtype string, filter PermanentFilter) ContinuousEffect {
-	return FuncContinuousEffect(LayerType, WhileOnBattlefield, func(g *Game, _ uuid.UUID) error {
-		for _, p := range g.FilterBattlefield(filter) {
+func GrantSubTypeToAll(subtype string, filter ObjectFilter) ContinuousEffect {
+	return FuncContinuousEffect(LayerType, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		for _, p := range g.FilterBattlefield(filter, abilityContextForSource(g, sourceID)) {
 			p = g.MutablePermanent(p.ID())
 			if p == nil || !p.supportsSubtypeFamily(SubtypeCreature) {
 				continue

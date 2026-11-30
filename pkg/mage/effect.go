@@ -429,24 +429,25 @@ func (v halfRoundUpValue) Text() string { return "half " + v.inner.Text() + " ro
 // If who is nil, all permanents are counted regardless of controller.
 type countBattlefieldValue struct {
 	who    PlayerSelector
-	filter PermanentFilter
+	filter ObjectFilter
 }
 
 // CountBattlefield creates a ValueSource that counts permanents on the battlefield
 // matching the filter, optionally restricted to those controlled by who.
 // Pass who=nil to count across all players.
-func CountBattlefield(who PlayerSelector, f PermanentFilter) ValueSource {
+func CountBattlefield(who PlayerSelector, f ObjectFilter) ValueSource {
 	return countBattlefieldValue{who: who, filter: f}
 }
 func (v countBattlefieldValue) Resolve(ctx *EffectContext) int {
 	g := GameReader(ctx.Game)
+	ability := ctx.abilityContext()
 
 	if v.who == nil {
-		return g.CountBattlefield(v.filter)
+		return g.CountBattlefield(v.filter, ability)
 	}
 	total := 0
 	for _, pid := range v.who.Select(ctx) {
-		total += g.CountBattlefield(And(v.filter, ControlledBy(pid)))
+		total += g.CountBattlefield(And(v.filter, ControlledBy(pid)), ability)
 	}
 	return total
 }
@@ -502,7 +503,7 @@ func CountZone(zone Zone, who PlayerSelector, f ObjectFilter) ValueSource {
 }
 func (v countZoneValue) Resolve(ctx *EffectContext) int {
 	g := GameReader(ctx.Game)
-	abilityCtx := AbilityContext{SourceID: ctx.SourceID, Controller: ctx.Controller}
+	abilityCtx := ctx.abilityContext()
 
 	total := 0
 	for _, pid := range v.who.Select(ctx) {

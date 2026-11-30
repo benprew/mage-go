@@ -191,14 +191,14 @@ func (c EventTargetHasSubType) CheckTriggerCond(evt *GameEvent, g GameReader, _,
 	return perm != nil && perm.HasSubType(c.SubType)
 }
 
-// EventSourceMatchesPermanentFilter checks the permanent at evt.SourceID against a filter.
-type EventSourceMatchesPermanentFilter struct {
-	Filter PermanentFilter
+// EventSourceMatchesObjectFilter checks the permanent at evt.SourceID against a filter.
+type EventSourceMatchesObjectFilter struct {
+	Filter ObjectFilter
 }
 
-func (c EventSourceMatchesPermanentFilter) CheckTriggerCond(evt *GameEvent, g GameReader, _, _ uuid.UUID) bool {
+func (c EventSourceMatchesObjectFilter) CheckTriggerCond(evt *GameEvent, g GameReader, sourceID, controllerID uuid.UUID) bool {
 	perm := g.FindPermanent(evt.SourceID)
-	return perm != nil && c.Filter.Match(perm, g.(*Game))
+	return c.Filter.Match(perm, g, AbilityContext{SourceID: sourceID, Controller: controllerID})
 }
 
 // EventSourceWasOfType checks the type of an event's source object via the
@@ -440,19 +440,20 @@ func (SourceInCombat) CheckTriggerCond(_ *GameEvent, g GameReader, sourceID, _ u
 }
 
 // SourceBlockedByCreatureMatching checks that the source is an attacker and at
-// least one of its blockers matches the given PermanentFilter.
+// least one of its blockers matches the given ObjectFilter.
 type SourceBlockedByCreatureMatching struct {
-	Filter PermanentFilter
+	Filter ObjectFilter
 }
 
-func (c SourceBlockedByCreatureMatching) CheckTriggerCond(_ *GameEvent, g GameReader, sourceID, _ uuid.UUID) bool {
+func (c SourceBlockedByCreatureMatching) CheckTriggerCond(_ *GameEvent, g GameReader, sourceID, controllerID uuid.UUID) bool {
 	group := g.CombatGroupFor(sourceID)
 	if group == nil || len(group.BlockerIDs) == 0 {
 		return false
 	}
+	ability := AbilityContext{SourceID: sourceID, Controller: controllerID}
 	for _, bid := range group.BlockerIDs {
 		blocker := g.FindPermanent(bid)
-		if blocker != nil && c.Filter.Match(blocker, g.(*Game)) {
+		if c.Filter.Match(blocker, g, ability) {
 			return true
 		}
 	}
@@ -461,18 +462,19 @@ func (c SourceBlockedByCreatureMatching) CheckTriggerCond(_ *GameEvent, g GameRe
 
 // SourceInCombatWithMatchingCreature checks that the source is in combat
 // (attacking or blocking) and the opponent creature in the combat group
-// matches the given PermanentFilter. When attacking, checks blockers; when
+// matches the given ObjectFilter. When attacking, checks blockers; when
 // blocking, checks the attacker.
 type SourceInCombatWithMatchingCreature struct {
-	Filter PermanentFilter
+	Filter ObjectFilter
 }
 
-func (c SourceInCombatWithMatchingCreature) CheckTriggerCond(_ *GameEvent, g GameReader, sourceID, _ uuid.UUID) bool {
+func (c SourceInCombatWithMatchingCreature) CheckTriggerCond(_ *GameEvent, g GameReader, sourceID, controllerID uuid.UUID) bool {
+	ability := AbilityContext{SourceID: sourceID, Controller: controllerID}
 	for _, group := range g.CombatGroups() {
 		if group.AttackerID == sourceID {
 			for _, bid := range group.BlockerIDs {
 				blocker := g.FindPermanent(bid)
-				if blocker != nil && c.Filter.Match(blocker, g.(*Game)) {
+				if c.Filter.Match(blocker, g, ability) {
 					return true
 				}
 			}
@@ -480,7 +482,7 @@ func (c SourceInCombatWithMatchingCreature) CheckTriggerCond(_ *GameEvent, g Gam
 		for _, bid := range group.BlockerIDs {
 			if bid == sourceID {
 				attacker := g.FindPermanent(group.AttackerID)
-				if attacker != nil && c.Filter.Match(attacker, g.(*Game)) {
+				if c.Filter.Match(attacker, g, ability) {
 					return true
 				}
 			}
@@ -617,26 +619,22 @@ func (EventBecomesTargetSourceIsNotSelf) CheckTriggerCond(evt *GameEvent, _ Game
 // ControllerHasNoPermanentMatching checks that the controller has no permanent
 // on the battlefield matching the given filter.
 type ControllerHasNoPermanentMatching struct {
-	Filter PermanentFilter
+	Filter ObjectFilter
 }
 
-func (c ControllerHasNoPermanentMatching) CheckTriggerCond(_ *GameEvent, g GameReader, _, controllerID uuid.UUID) bool {
-	for _, p := range g.FilterBattlefield(c.Filter) {
-		if p.ControllerID() == controllerID {
-			return false
-		}
-	}
-	return true
+func (c ControllerHasNoPermanentMatching) CheckTriggerCond(_ *GameEvent, g GameReader, sourceID, controllerID uuid.UUID) bool {
+	filter := And(ControlledBy(controllerID), c.Filter)
+	return !g.AnyBattlefield(filter, AbilityContext{SourceID: sourceID, Controller: controllerID})
 }
 
 // NoBattlefieldPermanentMatching checks that no permanent on the battlefield
 // matches the given filter (global, any controller).
 type NoBattlefieldPermanentMatching struct {
-	Filter PermanentFilter
+	Filter ObjectFilter
 }
 
-func (c NoBattlefieldPermanentMatching) CheckTriggerCond(_ *GameEvent, g GameReader, _, _ uuid.UUID) bool {
-	return !g.AnyBattlefield(c.Filter)
+func (c NoBattlefieldPermanentMatching) CheckTriggerCond(_ *GameEvent, g GameReader, sourceID, controllerID uuid.UUID) bool {
+	return !g.AnyBattlefield(c.Filter, AbilityContext{SourceID: sourceID, Controller: controllerID})
 }
 
 // CreatureDeathsOccurred checks that at least one creature died this turn.

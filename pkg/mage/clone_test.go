@@ -423,9 +423,7 @@ func TestCloneContinuousEffectsDoNotLeakAcrossBranches(t *testing.T) {
 
 	g.AddToBattlefield(source, target, land, aura, copyTarget, doppel)
 
-	landOnly := NewPermanentFilter("test land", func(p *Permanent, _ *Game) bool {
-		return p.ID() == land.ID()
-	})
+	landOnly := IsID(land.ID())
 	for _, eff := range []ContinuousEffect{
 		TemporaryBoost(target.ID(), 3, 3),
 		TargetEffect(LayerControl, Indefinite, target.ID(), func(_ *Game, target *Permanent) error {

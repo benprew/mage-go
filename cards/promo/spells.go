@@ -46,9 +46,7 @@ func registerSpells() {
 						effect := FuncContinuousEffect(LayerAbility, EndOfCombat, func(g *Game, _ uuid.UUID) error {
 							g.AddDamagePreventionRule(
 								WithCombatOnly(),
-								WithFrom(NewPermanentFilter("Sewers of Estark prevented source", func(p *Permanent, _ *Game) bool {
-									return p.ID() == id
-								})),
+								WithFrom(IsID(id)),
 							)
 							return nil
 						})

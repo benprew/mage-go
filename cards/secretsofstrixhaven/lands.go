@@ -162,7 +162,7 @@ func registerLands() {
 		// XXX: The static ability "Lands with the chosen name have '{T}: Add {C}'" would require
 		// granting a new mana ability to all permanents matching the chosen name — a form of
 		// dynamic GrantActivatedAbilityToAll keyed on a runtime-chosen string. The engine's
-		// GrantActivatedAbilityToAll continuous effect uses a PermanentFilter, but there's no
+		// GrantActivatedAbilityToAll continuous effect uses a ObjectFilter, but there's no
 		// mechanism to bind a Named(perm.ChosenSubtype) filter that closes over the source's
 		// runtime state and survives the per-cycle reset correctly.
 		//
@@ -206,8 +206,8 @@ func registerLands() {
 	// {T}: Add {C}.
 	// {3}, {T}: Target creature becomes prepared. (Only creatures with prepare spells can become prepared.)
 	Register("Skycoach Waypoint", func() *Card {
-		preparedFilter := NewPermanentFilter("creature with a prepare spell",
-			func(p *Permanent, g *Game) bool {
+		preparedFilter := LivePermanentFilter("creature with a prepare spell",
+			func(p *Permanent, g GameReader) bool {
 				return p != nil && p.Card != nil && HasPreparedSpell(p.Card)
 			})
 		return NewLand("Skycoach Waypoint",

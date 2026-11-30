@@ -110,9 +110,7 @@ func registerEnchantments() {
 	// Prevent all noncombat damage that would be dealt to you and creatures you control.
 	// Whenever a nontoken creature you control enters, create a 2/2 white Unicorn creature token.
 	Register("Blessed Sanctuary", func() *Card {
-		nontokenCreatureYouControl := NewPermanentFilter("nontoken creature you control", func(p *Permanent, _ *Game) bool {
-			return p.HasType(TypeCreature) && !p.IsToken
-		})
+		nontokenCreatureYouControl := And(Not(IsToken), IsCreature)
 		return NewEnchantment("Blessed Sanctuary", "{3}{W}{W}",
 			WithStaticAbility(PreventNoncombatDamageToControllerAndCreatures()),
 			WithAbility(WheneverPermanentEntersBattlefieldTrigger(
@@ -161,7 +159,7 @@ func registerEnchantments() {
 				).SetConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
 					EventZoneChangeMatches{From: ZoneAny, To: ZoneBattlefield},
 					EventSourceControlledByController{},
-					EventSourceMatchesPermanentFilter{Filter: IsCreature},
+					EventSourceMatchesObjectFilter{Filter: IsCreature},
 				}}),
 			),
 		)
@@ -769,12 +767,8 @@ func registerEnchantments() {
 						if opponent != nil {
 							g.DealDamageToPlayer(opponent, 4, sourceID)
 						}
-						for _, perm := range g.FilterBattlefield(NewPermanentFilter(
-							"creature or planeswalker opponent controls",
-							func(p *Permanent, _ *Game) bool {
-								return p.ControllerID() != controller && (p.HasType(TypeCreature) || p.HasType(TypePlaneswalker))
-							},
-						)) {
+						filter := And(NotControlledBy(controller), Or(IsCreature, IsPlaneswalker))
+						for _, perm := range g.FilterBattlefield(filter) {
 							g.DealDamageToPermanent(perm, 4, sourceID)
 						}
 						return nil
@@ -907,7 +901,7 @@ func registerEnchantments() {
 				).SetConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
 					EventZoneChangeMatches{From: ZoneAny, To: ZoneBattlefield},
 					EventSourceControlledByController{},
-					EventSourceMatchesPermanentFilter{Filter: IsLand},
+					EventSourceMatchesObjectFilter{Filter: IsLand},
 				}}),
 			),
 		)

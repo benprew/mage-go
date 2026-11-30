@@ -537,7 +537,7 @@ func (e *DealDamageToSourceData) Apply(ctx *EffectContext) error {
 // attacker. Each blocker's ID is set as targets[0] for the inner effect.
 // If Filter is set, only blockers matching the filter are included.
 type ForEachBlockerOfSourceData struct {
-	Filter PermanentFilter // optional: filter blockers
+	Filter ObjectFilter // optional: filter blockers
 	Inner  Effect
 	Txt    string
 }
@@ -546,7 +546,7 @@ func ForEachBlockerOfSource(inner Effect, text string) Effect {
 	return &ForEachBlockerOfSourceData{Inner: inner, Txt: text}
 }
 
-func ForEachBlockerOfSourceMatching(filter PermanentFilter, inner Effect, text string) Effect {
+func ForEachBlockerOfSourceMatching(filter ObjectFilter, inner Effect, text string) Effect {
 	return &ForEachBlockerOfSourceData{Filter: filter, Inner: inner, Txt: text}
 }
 
@@ -564,7 +564,7 @@ func (e *ForEachBlockerOfSourceData) Apply(ctx *EffectContext) error {
 			blockerIDs = append(blockerIDs, bid)
 		} else {
 			perm := ctx.Game.FindPermanent(bid)
-			if perm != nil && e.Filter.Match(perm, ctx.Game) {
+			if e.Filter.Match(perm, ctx.Game, ctx.abilityContext()) {
 				blockerIDs = append(blockerIDs, bid)
 			}
 		}

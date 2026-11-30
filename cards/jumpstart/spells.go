@@ -1451,7 +1451,6 @@ func registerSpells() {
 	// Instant
 	// Draw X cards. For each card drawn this way, discard a card unless you sacrifice a permanent.
 	Register("Read the Runes", func() *Card {
-		anyPermanent := NewPermanentFilter("a permanent", func(p *Permanent, _ *Game) bool { return true })
 		return NewInstant("Read the Runes", "{X}{U}",
 			NewSpellAbility(
 				DrawCards(XValue()),
@@ -1478,7 +1477,7 @@ func registerSpells() {
 						)
 						unless := UnlessTargetPays(
 							SelectController(),
-							SacrificeMatchingCost(anyPermanent, "Sacrifice a permanent"),
+							SacrificeMatchingCost(AnyPermanent, "Sacrifice a permanent"),
 							"Sacrifice a permanent to avoid discarding a card?",
 							discardOne,
 						)
@@ -2178,6 +2177,6 @@ func registerDoublecastDelayedTrigger(g *Game, sourceID, controller uuid.UUID) {
 }
 
 // toughness4OrGreater matches creatures with current toughness >= 4.
-var toughness4OrGreater = NewPermanentFilter("toughness 4 or greater", func(p *Permanent, g *Game) bool {
-	return p.CurrentToughness(g) >= 4
+var toughness4OrGreater = CharacteristicFilter("toughness 4 or greater", func(o ObjectView, _ GameReader) bool {
+	return o.ViewToughness() >= 4
 })

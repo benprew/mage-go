@@ -19,9 +19,6 @@ func TestObjectFilterUsesCurrentCharacteristicsAcrossZones(t *testing.T) {
 	if filter.Match(permanent, g) || !filter.Match(card, g) {
 		t.Fatal("filter ignored current battlefield characteristics")
 	}
-	if filter.Permanents().Match(permanent, g) {
-		t.Fatal("filter adapter changed meaning")
-	}
 }
 
 func TestObjectFilterIsZeroViewManaCostLabelsAndName(t *testing.T) {
@@ -160,18 +157,6 @@ func TestObjectFilterRejectsTypedNilViews(t *testing.T) {
 				}
 			})
 		}
-	}
-	for _, filter := range []ObjectFilter{{}, ObjectHasType(TypeCreature)} {
-		t.Run("adapters/"+filter.Text(), func(t *testing.T) {
-			defer func() {
-				if err := recover(); err != nil {
-					t.Errorf("nil adapter input caused a panic: %v", err)
-				}
-			}()
-			if filter.Permanents().Match(nil, nil) {
-				t.Fatal("nil adapter input matched")
-			}
-		})
 	}
 }
 

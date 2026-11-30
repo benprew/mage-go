@@ -329,13 +329,13 @@ func (c *lifePayCost) Text() string {
 
 // tapMatchingCost requires tapping an untapped permanent you control matching a filter.
 type tapMatchingCost struct {
-	filter PermanentFilter
+	filter ObjectFilter
 	text   string
 }
 
 // TapMatchingCost creates a cost that requires tapping an untapped permanent you control
 // (other than the source) that matches the given filter.
-func TapMatchingCost(filter PermanentFilter, text string) Cost {
+func TapMatchingCost(filter ObjectFilter, text string) Cost {
 	return &tapMatchingCost{filter: filter, text: text}
 }
 
@@ -346,8 +346,9 @@ func TapCreatureCost() Cost {
 }
 
 func (c *tapMatchingCost) CanPay(sourceID, controller uuid.UUID, g *Game) bool {
+	ability := AbilityContext{SourceID: sourceID, Controller: controller}
 	for _, p := range g.zones.battlefield {
-		if p.ControllerID() == controller && p.ID() != sourceID && !p.Tapped && p.CanTapForEffect(g) && c.filter.Match(p, g) {
+		if p.ControllerID() == controller && p.ID() != sourceID && !p.Tapped && p.CanTapForEffect(g) && c.filter.Match(p, g, ability) {
 			return true
 		}
 	}
@@ -355,9 +356,10 @@ func (c *tapMatchingCost) CanPay(sourceID, controller uuid.UUID, g *Game) bool {
 }
 
 func (c *tapMatchingCost) Pay(sourceID, controller uuid.UUID, g *Game) error {
+	ability := AbilityContext{SourceID: sourceID, Controller: controller}
 	var candidates []*Permanent
 	for _, p := range g.zones.battlefield {
-		if p.ControllerID() == controller && p.ID() != sourceID && !p.Tapped && p.CanTapForEffect(g) && c.filter.Match(p, g) {
+		if p.ControllerID() == controller && p.ID() != sourceID && !p.Tapped && p.CanTapForEffect(g) && c.filter.Match(p, g, ability) {
 			candidates = append(candidates, p)
 		}
 	}
@@ -748,25 +750,23 @@ func (c *exileMatchingCardFromGraveyardCost) Text() string {
 
 // returnToHandCost requires returning a permanent you control to its owner's hand.
 type returnToHandCost struct {
-	filter *PermanentFilter
+	filter *ObjectFilter
 }
 
 // ReturnToHandCost creates a cost that requires bouncing a permanent you control to hand.
 // Pass nil for filter to allow any permanent.
-func ReturnToHandCost(filter *PermanentFilter) Cost {
+func ReturnToHandCost(filter *ObjectFilter) Cost {
 	return &returnToHandCost{filter: filter}
 }
 
-func (c *returnToHandCost) matchFilter(p *Permanent, g *Game) bool {
-	if c.filter == nil {
-		return true
-	}
-	return c.filter.Match(p, g)
+func (c *returnToHandCost) matchFilter(p *Permanent, g *Game, ability AbilityContext) bool {
+	return c.filter == nil || c.filter.Match(p, g, ability)
 }
 
 func (c *returnToHandCost) CanPay(sourceID, controller uuid.UUID, g *Game) bool {
+	ability := AbilityContext{SourceID: sourceID, Controller: controller}
 	for _, p := range g.zones.battlefield {
-		if p.ControllerID() == controller && p.ID() != sourceID && c.matchFilter(p, g) {
+		if p.ControllerID() == controller && p.ID() != sourceID && c.matchFilter(p, g, ability) {
 			return true
 		}
 	}
@@ -774,9 +774,10 @@ func (c *returnToHandCost) CanPay(sourceID, controller uuid.UUID, g *Game) bool 
 }
 
 func (c *returnToHandCost) Pay(sourceID, controller uuid.UUID, g *Game) error {
+	ability := AbilityContext{SourceID: sourceID, Controller: controller}
 	var candidates []*Permanent
 	for _, p := range g.zones.battlefield {
-		if p.ControllerID() == controller && p.ID() != sourceID && c.matchFilter(p, g) {
+		if p.ControllerID() == controller && p.ID() != sourceID && c.matchFilter(p, g, ability) {
 			candidates = append(candidates, p)
 		}
 	}

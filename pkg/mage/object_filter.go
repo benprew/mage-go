@@ -45,7 +45,7 @@ func (p *Permanent) ManaValue() int {
 func (p *Permanent) PowerValue(g GameReader) int     { return p.CurrentPower(g) }
 func (p *Permanent) ToughnessValue(g GameReader) int { return p.CurrentToughness(g) }
 
-// ObjectFilter tests current characteristics in any zone.
+// ObjectFilter tests the state of an object.
 // The zero value matches all objects.
 type ObjectFilter struct {
 	kind         string
@@ -69,36 +69,35 @@ func ContextObjectFilter(label string, predicate func(ObjectView, AbilityContext
 
 // Match rejects nil objects before it evaluates the predicate.
 func (f ObjectFilter) Match(object ObjectView, g GameReader, contexts ...AbilityContext) bool {
-	if object == nil {
-		return false
-	}
-	value := reflect.ValueOf(object)
-	if value.Kind() == reflect.Pointer && value.IsNil() {
-		return false
-	}
 	var ctx AbilityContext
 	if len(contexts) > 0 {
 		ctx = contexts[0]
 	}
-	if p, ok := object.(*Permanent); ok {
-		object = livePermanentView{p: p, g: g}
+	return f.matchWithContext(object, g, ctx, TargetingContext{})
+}
+
+func (f ObjectFilter) matchWithContext(object ObjectView, g GameReader, ability AbilityContext, targeting TargetingContext) bool {
+	switch view := object.(type) {
+	case nil:
+		return false
+	case *Permanent:
+		if view == nil {
+			return false
+		}
+		object = livePermanentView{p: view}
+	default:
+		value := reflect.ValueOf(object)
+		if value.Kind() == reflect.Pointer && value.IsNil() {
+			return false
+		}
 	}
-	matched, known := f.evaluate(object, ctx, g, TargetingContext{})
+	matched, known := f.evaluate(object, ability, g, targeting)
 	return !known || matched
 }
 func (f ObjectFilter) Text() string { return f.label }
 
 // IsZero reports whether the filter is the zero value and matches all objects.
 func (f ObjectFilter) IsZero() bool { return f.kind == "" && f.predicate == nil }
-
-// Permanents adapts a characteristic filter for a battlefield query.
-func (f ObjectFilter) Permanents(contexts ...AbilityContext) PermanentFilter {
-	var ctx AbilityContext
-	if len(contexts) > 0 {
-		ctx = contexts[0]
-	}
-	return NewPermanentFilter(f.label, func(p *Permanent, g *Game) bool { return f.Match(p, g, ctx) })
-}
 
 // ObjectHasType tests the current card type.
 func ObjectHasType(kind CardType) ObjectFilter {
@@ -125,16 +124,7 @@ func ObjectHasKeyword(kw Keyword) ObjectFilter {
 
 // ObjectIsUntapped tests the tap status of a permanent.
 func ObjectIsUntapped() ObjectFilter {
-	return CharacteristicFilter("untapped", func(o ObjectView, _ GameReader) bool {
-		switch view := o.(type) {
-		case livePermanentView:
-			return !view.p.Tapped
-		case *PermanentLKI:
-			return view.Snapshot != nil && !view.Snapshot.Tapped
-		default:
-			return false
-		}
-	})
+	return IsUntapped
 }
 
 // ObjectHasColor tests the current color.
@@ -156,19 +146,27 @@ func ObjectNot(filter ObjectFilter) ObjectFilter {
 	return ObjectFilter{kind: "Not", label: label, children: []ObjectFilter{filter}}
 }
 
+// Not negates a filter and uses the "non-" prefix in its text.
+func Not(filter ObjectFilter) ObjectFilter {
+	result := ObjectNot(filter)
+	if filter.label != "" {
+		result.label = "non-" + filter.label
+	}
+	return result
+}
+
 // ObjectOr requires at least one supplied filter to match.
 func ObjectOr(filters ...ObjectFilter) ObjectFilter {
-	parts := make([]string, 0, len(filters))
-	for _, filter := range filters {
-		if filter.label != "" {
-			parts = append(parts, filter.label)
-		}
+	result := Or(filters...)
+	if result.label == "" {
+		result.label = "any characteristics"
 	}
-	label := "any characteristics"
-	if len(parts) > 0 {
-		label = strings.Join(parts, " or ")
-	}
-	result := ObjectFilter{kind: "Or", label: label, children: slices.Clone(filters), creatureOnly: len(filters) > 0}
+	return result
+}
+
+// Or requires at least one supplied filter to match.
+func Or(filters ...ObjectFilter) ObjectFilter {
+	result := ObjectFilter{kind: "Or", label: joinFilterLabels(filters, " or "), children: slices.Clone(filters), creatureOnly: len(filters) > 0}
 	for _, filter := range filters {
 		result.creatureOnly = result.creatureOnly && filter.creatureOnly
 	}
@@ -177,21 +175,30 @@ func ObjectOr(filters ...ObjectFilter) ObjectFilter {
 
 // ObjectAnd requires all supplied filters to match.
 func ObjectAnd(filters ...ObjectFilter) ObjectFilter {
+	result := And(filters...)
+	if result.label == "" {
+		result.label = "all characteristics"
+	}
+	return result
+}
+
+// And requires all supplied filters to match.
+func And(filters ...ObjectFilter) ObjectFilter {
+	result := ObjectFilter{kind: "And", label: joinFilterLabels(filters, " "), children: slices.Clone(filters)}
+	for _, filter := range filters {
+		result.creatureOnly = result.creatureOnly || filter.creatureOnly
+	}
+	return result
+}
+
+func joinFilterLabels(filters []ObjectFilter, separator string) string {
 	parts := make([]string, 0, len(filters))
 	for _, filter := range filters {
 		if filter.label != "" {
 			parts = append(parts, filter.label)
 		}
 	}
-	label := "all characteristics"
-	if len(parts) > 0 {
-		label = strings.Join(parts, " ")
-	}
-	result := ObjectFilter{kind: "And", label: label, children: slices.Clone(filters)}
-	for _, filter := range filters {
-		result.creatureOnly = result.creatureOnly || filter.creatureOnly
-	}
-	return result
+	return strings.Join(parts, separator)
 }
 
 // Common object characteristic filters.
@@ -240,6 +247,17 @@ func ObjectOwnedBy(sel PlayerSelector) ObjectFilter {
 func filterEffectContext(ctx AbilityContext, reader GameReader) *EffectContext {
 	g, _ := reader.(*Game)
 	return NewEffectContext(g, ctx.SourceID, ctx.Controller, nil)
+}
+
+func abilityContextForSource(g GameReader, sourceID uuid.UUID) AbilityContext {
+	ability := AbilityContext{SourceID: sourceID}
+	if sourceID == uuid.Nil() {
+		return ability
+	}
+	if source := g.FindPermanent(sourceID); source != nil {
+		ability.Controller = source.ControllerID()
+	}
+	return ability
 }
 
 func (c *Card) ViewID() uuid.UUID                 { return c.ID() }

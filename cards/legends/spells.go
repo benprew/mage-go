@@ -293,9 +293,7 @@ func registerSpells() {
 					for permID := range preventIDs {
 						pid := permID
 						eff := FuncContinuousEffect(LayerAbility, EndOfTurn, func(g *Game, _ uuid.UUID) error {
-							g.AddDamagePreventionRule(WithFrom(NewPermanentFilter("feinted creature", func(p *Permanent, _ *Game) bool {
-								return p.ID() == pid
-							})))
+							g.AddDamagePreventionRule(WithFrom(IsID(pid)))
 							return nil
 						})
 						g.AddContinuousEffect(eff, sourceID)
@@ -343,9 +341,7 @@ func registerSpells() {
 	// Put X glyph counters on target creature that target Wall blocked this turn, where X is the power of that blocked creature. The creature gains "This creature doesn't untap during your untap step if it has a glyph counter on it" and "At the beginning of your upkeep, remove a glyph counter from this creature."
 	Register("Glyph of Delusion", func() *Card {
 		return NewInstant("Glyph of Delusion", "{U}",
-			NewTargetedSpell(TargetCreature(NewPermanentFilter("Wall", func(p *Permanent, _ *Game) bool {
-				return p.HasSubType("Wall")
-			})), FuncEffect(
+			NewTargetedSpell(TargetCreature(HasSubType("Wall")), FuncEffect(
 				"put glyph counters on creature blocked by target Wall; it doesn't untap while it has glyph counters",
 				EffectProperties{Outcome: OutcomeDetriment},
 				func(g *Game, sourceID, controller uuid.UUID, targets []uuid.UUID) error {
@@ -403,9 +399,7 @@ func registerSpells() {
 	// Target blocking Wall you control gets +10/+0 until end of combat. Prevent all damage that would be dealt to it this turn. Destroy it at the beginning of the next end step.
 	Register("Glyph of Destruction", func() *Card {
 		return NewInstant("Glyph of Destruction", "{R}",
-			NewTargetedSpell(TargetCreature(And(IsBlocking, NewPermanentFilter("Wall you control", func(p *Permanent, g *Game) bool {
-				return p.HasSubType("Wall")
-			}))), FuncEffect(
+			NewTargetedSpell(TargetCreature(And(IsBlocking, HasSubType("Wall"))), FuncEffect(
 				"target blocking Wall gets +10/+0 until end of combat; prevent all damage to it this turn; destroy it at end step",
 				EffectProperties{Outcome: OutcomeBenefit},
 				func(g *Game, sourceID, controller uuid.UUID, targets []uuid.UUID) error {
@@ -421,9 +415,7 @@ func registerSpells() {
 					g.AddContinuousEffect(eff, sourceID)
 					// Prevent all damage to it this turn
 					prevEff := FuncContinuousEffect(LayerAbility, EndOfTurn, func(g *Game, srcID uuid.UUID) error {
-						g.AddDamagePreventionRule(WithTo(NewPermanentFilter("target Wall", func(p *Permanent, _ *Game) bool {
-							return p.ID() == wallID
-						})))
+						g.AddDamagePreventionRule(WithTo(IsID(wallID)))
 						return nil
 					})
 					g.AddContinuousEffect(prevEff, sourceID)
@@ -446,9 +438,7 @@ func registerSpells() {
 	// Choose target Wall creature. At this turn's next end of combat, destroy all creatures that were blocked by that creature this turn.
 	Register("Glyph of Doom", func() *Card {
 		return NewInstant("Glyph of Doom", "{B}",
-			NewTargetedSpell(TargetCreature(NewPermanentFilter("Wall", func(p *Permanent, _ *Game) bool {
-				return p.HasSubType("Wall")
-			})), FuncEffect(
+			NewTargetedSpell(TargetCreature(HasSubType("Wall")), FuncEffect(
 				"at end of combat, destroy all creatures blocked by target Wall",
 				EffectProperties{Outcome: OutcomeDetriment},
 				func(g *Game, sourceID, controller uuid.UUID, targets []uuid.UUID) error {
@@ -480,9 +470,7 @@ func registerSpells() {
 	// Choose target Wall creature. Whenever that creature is dealt damage by an attacking creature this turn, you gain that much life.
 	Register("Glyph of Life", func() *Card {
 		return NewInstant("Glyph of Life", "{W}",
-			NewTargetedSpell(TargetCreature(NewPermanentFilter("Wall", func(p *Permanent, _ *Game) bool {
-				return p.HasSubType("Wall")
-			})), FuncEffect(
+			NewTargetedSpell(TargetCreature(HasSubType("Wall")), FuncEffect(
 				"whenever target Wall is dealt damage by an attacking creature this turn, gain that much life",
 				EffectProperties{Outcome: OutcomeBenefit},
 				func(g *Game, sourceID, controller uuid.UUID, targets []uuid.UUID) error {
@@ -512,9 +500,7 @@ func registerSpells() {
 	// XXX: timing restriction (only after combat) not enforced
 	Register("Glyph of Reincarnation", func() *Card {
 		return NewInstant("Glyph of Reincarnation", "{G}",
-			NewTargetedSpell(TargetCreature(NewPermanentFilter("Wall", func(p *Permanent, _ *Game) bool {
-				return p.HasSubType("Wall")
-			})), FuncEffect(
+			NewTargetedSpell(TargetCreature(HasSubType("Wall")), FuncEffect(
 				"destroy creatures blocked by target Wall; reanimate from their owners' graveyards",
 				EffectProperties{Outcome: OutcomeDetriment},
 				func(g *Game, sourceID, controller uuid.UUID, targets []uuid.UUID) error {
@@ -1040,9 +1026,7 @@ func registerSpells() {
 					cmc := perm.Card.ManaCost().CMC()
 					// Prevent all combat damage dealt by this creature
 					eff := FuncContinuousEffect(LayerAbility, EndOfTurn, func(g *Game, _ uuid.UUID) error {
-						g.AddDamagePreventionRule(WithCombatOnly(), WithFrom(NewPermanentFilter("subdued creature", func(p *Permanent, _ *Game) bool {
-							return p.ID() == targetID
-						})))
+						g.AddDamagePreventionRule(WithCombatOnly(), WithFrom(IsID(targetID)))
 						return nil
 					})
 					g.AddContinuousEffect(eff, sourceID)

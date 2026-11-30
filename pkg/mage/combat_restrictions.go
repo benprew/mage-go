@@ -26,9 +26,9 @@ import (
 // AddCantBeBlockedExceptBy registers a per-attacker block restriction.
 // A potential blocker must satisfy filter (and all other filters registered
 // for this attacker) for the block to be legal.
-func (em *EffectManager) AddCantBeBlockedExceptBy(attackerID uuid.UUID, filter PermanentFilter) {
+func (em *EffectManager) AddCantBeBlockedExceptBy(attackerID uuid.UUID, filter ObjectFilter) {
 	if em.cantBeBlockedExceptByRules == nil {
-		em.cantBeBlockedExceptByRules = make(map[uuid.UUID][]PermanentFilter)
+		em.cantBeBlockedExceptByRules = make(map[uuid.UUID][]ObjectFilter)
 	}
 	em.cantBeBlockedExceptByRules[attackerID] = append(em.cantBeBlockedExceptByRules[attackerID], filter)
 }
@@ -36,9 +36,9 @@ func (em *EffectManager) AddCantBeBlockedExceptBy(attackerID uuid.UUID, filter P
 // AddCanBlockOnly registers a per-blocker restriction. The blocker can only
 // block attackers that satisfy filter (and any other filters registered for
 // this blocker).
-func (em *EffectManager) AddCanBlockOnly(blockerID uuid.UUID, filter PermanentFilter) {
+func (em *EffectManager) AddCanBlockOnly(blockerID uuid.UUID, filter ObjectFilter) {
 	if em.canBlockOnlyRules == nil {
-		em.canBlockOnlyRules = make(map[uuid.UUID][]PermanentFilter)
+		em.canBlockOnlyRules = make(map[uuid.UUID][]ObjectFilter)
 	}
 	em.canBlockOnlyRules[blockerID] = append(em.canBlockOnlyRules[blockerID], filter)
 }
@@ -113,7 +113,7 @@ func (em *EffectManager) passesCombatRestrictions(blocker, attacker *Permanent, 
 // SourceCantBeBlockedExceptBy creates a continuous effect that restricts which
 // creatures can block the source (CR 509.1b). E.g. Gingerbrute: "can't be
 // blocked except by creatures with haste."
-func SourceCantBeBlockedExceptBy(filter PermanentFilter) ContinuousEffect {
+func SourceCantBeBlockedExceptBy(filter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		g.effects.AddCantBeBlockedExceptBy(sourceID, filter)
 		return nil
@@ -123,7 +123,7 @@ func SourceCantBeBlockedExceptBy(filter PermanentFilter) ContinuousEffect {
 // SourceCanBlockOnly creates a continuous effect that restricts the source so
 // that it can only block attackers matching filter (e.g. Rishadan Airship
 // "can block only creatures with flying").
-func SourceCanBlockOnly(filter PermanentFilter) ContinuousEffect {
+func SourceCanBlockOnly(filter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		g.effects.AddCanBlockOnly(sourceID, filter)
 		return nil
@@ -203,7 +203,7 @@ func (g *Game) PayAttackCosts(atk *Permanent, controller uuid.UUID, prompt bool)
 // TargetCantBeBlockedExceptBy creates a target-scoped continuous effect that
 // applies a "can't be blocked except by X" restriction to a specific
 // permanent for the given duration (e.g. Ghirapur Guide).
-func TargetCantBeBlockedExceptBy(targetID uuid.UUID, filter PermanentFilter, duration Duration) ContinuousEffect {
+func TargetCantBeBlockedExceptBy(targetID uuid.UUID, filter ObjectFilter, duration Duration) ContinuousEffect {
 	return TargetEffect(LayerAbility, duration, targetID, func(g *Game, target *Permanent) error {
 		g.effects.AddCantBeBlockedExceptBy(target.ID(), filter)
 		return nil
@@ -226,7 +226,7 @@ func TargetMustBeBlockedIfAble(targetID uuid.UUID, duration Duration) Continuous
 // block any creature whose controller matches attackerOwnerSelf (true means
 // "you control"). Used by Champion of Lambholt: "Creatures with power less
 // than ~'s power can't block creatures you control."
-func PreventBlockByPowerLessThanSource(blockerFilter PermanentFilter) ContinuousEffect {
+func PreventBlockByPowerLessThanSource(blockerFilter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		src := g.FindPermanent(sourceID)
 		if src == nil {
@@ -234,11 +234,12 @@ func PreventBlockByPowerLessThanSource(blockerFilter PermanentFilter) Continuous
 		}
 		threshold := src.CurrentPower(g)
 		controllerID := src.ControllerID()
+		ability := AbilityContext{SourceID: sourceID, Controller: controllerID}
 		for _, blocker := range g.zones.battlefield {
 			if !blocker.HasType(TypeCreature) {
 				continue
 			}
-			if !blockerFilter.Match(blocker, g) {
+			if !blockerFilter.Match(blocker, g, ability) {
 				continue
 			}
 			if blocker.CurrentPower(g) >= threshold {
@@ -264,13 +265,14 @@ func PreventBlockByPowerLessThanSource(blockerFilter PermanentFilter) Continuous
 // Used by Goblin Goon: "Goblin Goon can't attack if defending player controls
 // as many or more creatures than you do." (Goblin Goon's exact text is
 // "more"; this constructor expresses the more-strict variant.)
-func PreventAttackingIfDefenderControlsMore(filter PermanentFilter) ContinuousEffect {
+func PreventAttackingIfDefenderControlsMore(filter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		src := g.FindPermanent(sourceID)
 		if src == nil {
 			return nil
 		}
-		mine := g.CountBattlefield(And(ControlledBy(src.ControllerID()), filter))
+		ability := AbilityContext{SourceID: sourceID, Controller: src.ControllerID()}
+		mine := g.CountBattlefield(And(ControlledBy(ability.Controller), filter), ability)
 		other := g.NonActivePlayerObj()
 		// Source's defender (the opposing player from the source controller's POV).
 		var defID uuid.UUID
@@ -281,7 +283,7 @@ func PreventAttackingIfDefenderControlsMore(filter PermanentFilter) ContinuousEf
 			}
 		}
 		_ = other
-		theirs := g.CountBattlefield(And(ControlledBy(defID), filter))
+		theirs := g.CountBattlefield(And(ControlledBy(defID), filter), ability)
 		if theirs > mine {
 			g.effects.RevokeAttr(sourceID, AttrCanAttack)
 		}
@@ -296,13 +298,14 @@ func PreventAttackingIfDefenderControlsMore(filter PermanentFilter) ContinuousEf
 // Goblin Goon: "Goblin Goon can't attack unless you control more
 // creatures than defending player." (Equality also revokes; Oracle
 // requires "more" from your side.)
-func PreventAttackingIfDefenderControlsAsManyOrMore(filter PermanentFilter) ContinuousEffect {
+func PreventAttackingIfDefenderControlsAsManyOrMore(filter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		src := g.FindPermanent(sourceID)
 		if src == nil {
 			return nil
 		}
-		mine := g.CountBattlefield(And(ControlledBy(src.ControllerID()), filter))
+		ability := AbilityContext{SourceID: sourceID, Controller: src.ControllerID()}
+		mine := g.CountBattlefield(And(ControlledBy(ability.Controller), filter), ability)
 		var defID uuid.UUID
 		for _, pl := range g.players {
 			if pl.PlayerID() != src.ControllerID() {
@@ -310,7 +313,7 @@ func PreventAttackingIfDefenderControlsAsManyOrMore(filter PermanentFilter) Cont
 				break
 			}
 		}
-		theirs := g.CountBattlefield(And(ControlledBy(defID), filter))
+		theirs := g.CountBattlefield(And(ControlledBy(defID), filter), ability)
 		if mine <= theirs {
 			g.effects.RevokeAttr(sourceID, AttrCanAttack)
 		}
@@ -325,13 +328,14 @@ func PreventAttackingIfDefenderControlsAsManyOrMore(filter PermanentFilter) Cont
 // does. Used by Goblin Goon: "Goblin Goon can't block unless you
 // control more creatures than attacking player." Treats the opposing
 // 2-player seat as the attacking-player.
-func PreventBlockingIfAttackerControlsAsManyOrMore(filter PermanentFilter) ContinuousEffect {
+func PreventBlockingIfAttackerControlsAsManyOrMore(filter ObjectFilter) ContinuousEffect {
 	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		src := g.FindPermanent(sourceID)
 		if src == nil {
 			return nil
 		}
-		mine := g.CountBattlefield(And(ControlledBy(src.ControllerID()), filter))
+		ability := AbilityContext{SourceID: sourceID, Controller: src.ControllerID()}
+		mine := g.CountBattlefield(And(ControlledBy(ability.Controller), filter), ability)
 		var attID uuid.UUID
 		for _, pl := range g.players {
 			if pl.PlayerID() != src.ControllerID() {
@@ -339,7 +343,7 @@ func PreventBlockingIfAttackerControlsAsManyOrMore(filter PermanentFilter) Conti
 				break
 			}
 		}
-		theirs := g.CountBattlefield(And(ControlledBy(attID), filter))
+		theirs := g.CountBattlefield(And(ControlledBy(attID), filter), ability)
 		if mine <= theirs {
 			g.effects.RevokeAttr(sourceID, AttrCanBlock)
 		}
@@ -347,27 +351,21 @@ func PreventBlockingIfAttackerControlsAsManyOrMore(filter PermanentFilter) Conti
 	})
 }
 
-// PowerLessOrEqual returns a PermanentFilter matching creatures whose current
+// PowerLessOrEqual returns a ObjectFilter matching creatures whose current
 // power is <= n. Useful for "can't be blocked by creatures with power N or
 // less" (Ghirapur Guide).
-func PowerLessOrEqual(n int) PermanentFilter {
-	return NewPermanentFilter("power "+itoa(n)+" or less", func(p *Permanent, g *Game) bool {
-		if !p.HasType(TypeCreature) {
-			return false
-		}
-		return p.CurrentPower(g) <= n
-	})
+func PowerLessOrEqual(n int) ObjectFilter {
+	filter := And(IsCreature, HasPowerLTE(n))
+	filter.label = "power " + itoa(n) + " or less"
+	return filter
 }
 
-// PowerGreaterThan returns a PermanentFilter matching creatures whose current
+// PowerGreaterThan returns a ObjectFilter matching creatures whose current
 // power is > n. The natural complement for "can't be blocked except by
 // creatures with power N+1 or greater" expressions.
-func PowerGreaterThan(n int) PermanentFilter {
-	return NewPermanentFilter("power greater than "+itoa(n), func(p *Permanent, g *Game) bool {
-		if !p.HasType(TypeCreature) {
-			return false
-		}
-		return p.CurrentPower(g) > n
+func PowerGreaterThan(n int) ObjectFilter {
+	return CharacteristicFilter("power greater than "+itoa(n), func(o ObjectView, _ GameReader) bool {
+		return o.ViewHasType(TypeCreature) && o.ViewPower() > n
 	})
 }
 

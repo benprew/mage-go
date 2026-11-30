@@ -20,7 +20,7 @@ func registerWraithbloom() {
 					GainLife(1),
 					AddCounters(P1P1, Fixed(1)).Targeting(ToSource()),
 				),
-				false, PermanentFilter{},
+				false, ObjectFilter{},
 			)),
 
 			// {2}, {T}, Remove three +1/+1 counters from Wraithbloom Cultivator:

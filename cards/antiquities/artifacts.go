@@ -209,7 +209,7 @@ func registerArtifacts() {
 	Register("Golgothian Sylex", func() *Card {
 		return NewArtifact("Golgothian Sylex", "{4}",
 			WithActivatedAbility(
-				// TODO: convert to pipeline — needs catalog-based filter as PermanentFilter
+				// TODO: convert to pipeline — needs catalog-based filter as ObjectFilter
 				FuncEffect("sacrifice all nontoken Antiquities permanents",
 					EffectProperties{Outcome: OutcomeDetriment, Mass: true},
 					func(g *Game, sourceID, controller uuid.UUID, _ []uuid.UUID) error {

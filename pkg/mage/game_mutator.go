@@ -21,9 +21,9 @@ type BattlefieldReader interface {
 	FindPermanent(uuid.UUID) *Permanent
 	FindPermanentByName(string, uuid.UUID) *Permanent
 	FindPermanentIncludingPhased(uuid.UUID) *Permanent
-	AnyBattlefield(PermanentFilter) bool
-	FilterBattlefield(PermanentFilter) []*Permanent
-	CountBattlefield(PermanentFilter) int
+	AnyBattlefield(ObjectFilter, ...AbilityContext) bool
+	FilterBattlefield(ObjectFilter, ...AbilityContext) []*Permanent
+	CountBattlefield(ObjectFilter, ...AbilityContext) int
 	AllBattlefield() []*Permanent
 }
 
@@ -575,9 +575,7 @@ func (g *Game) AddTypePrevention(playerID uuid.UUID, ct CardType) {
 func (g *Game) PreventAllDamageFrom(sourceID uuid.UUID) {
 	g.effects.AddReplacement(&damagePreventionRuleReplacement{
 		duration: EndOfTurn,
-		from: NewPermanentFilter("specific source", func(p *Permanent, _ *Game) bool {
-			return p.ID() == sourceID
-		}),
+		from:     IsID(sourceID),
 	})
 }
 
@@ -667,9 +665,9 @@ func (g *Game) AddCountersWithReplacement(perm *Permanent, ct CounterType, n int
 // AddCounterDoubler registers a counter-doubling replacement effect (CR
 // 614.1c) for the given counter type. The filter restricts which permanents
 // the doubler applies to (e.g. ControlledBy(playerID) for Branching
-// Evolution). Pass an empty PermanentFilter to apply globally (Doubling
+// Evolution). Pass an empty ObjectFilter to apply globally (Doubling
 // Season-style for a specific counter type).
-func (g *Game) AddCounterDoubler(sourceID uuid.UUID, ct CounterType, filter PermanentFilter) {
+func (g *Game) AddCounterDoubler(sourceID uuid.UUID, ct CounterType, filter ObjectFilter) {
 	g.effects.AddReplacement(&counterDoublerReplacement{
 		sourceID: sourceID, duration: WhileOnBattlefield,
 		counterType: ct,
@@ -682,7 +680,7 @@ func (g *Game) AddCounterDoubler(sourceID uuid.UUID, ct CounterType, filter Perm
 // the battlefield. excludeSelf=true keeps the source out of its own filter
 // (e.g. "Each other Rogue creature you control enters with an additional
 // +1/+1 counter on it").
-func (g *Game) AddETBAdditionalCounters(sourceID uuid.UUID, ct CounterType, extra int, filter PermanentFilter, excludeSelf bool) {
+func (g *Game) AddETBAdditionalCounters(sourceID uuid.UUID, ct CounterType, extra int, filter ObjectFilter, excludeSelf bool) {
 	g.effects.AddReplacement(&etbAdditionalCountersReplacement{
 		sourceID: sourceID, duration: WhileOnBattlefield,
 		counterType: ct,

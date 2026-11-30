@@ -872,8 +872,8 @@ func (r *emptyLibraryDrawReplacement) Clone() ReplacementEffect {
 
 type damagePreventionRuleReplacement struct {
 	replacementBase
-	from          PermanentFilter
-	to            PermanentFilter
+	from          ObjectFilter
+	to            ObjectFilter
 	oneShot       bool
 	consumed      bool
 	combatOnly    bool
@@ -886,7 +886,7 @@ type damagePreventionRuleReplacement struct {
 }
 
 func (r *damagePreventionRuleReplacement) Matches(a Action, g GameReader) bool {
-	game := g.(*Game)
+	ability := abilityContextForSource(g, r.sourceID)
 	switch act := a.(type) {
 	case *DamageToPlayerAction:
 		// Player-targeted rules: a rule with toPlayerID set protects that
@@ -898,7 +898,7 @@ func (r *damagePreventionRuleReplacement) Matches(a Action, g GameReader) bool {
 			}
 			if !r.from.IsZero() {
 				source := g.FindPermanent(act.ActionSource())
-				if source == nil || !r.from.Match(source, game) {
+				if !r.from.Match(source, g, ability) {
 					return false
 				}
 			}
@@ -917,7 +917,7 @@ func (r *damagePreventionRuleReplacement) Matches(a Action, g GameReader) bool {
 			return false
 		}
 		source := g.FindPermanent(act.ActionSource())
-		if source == nil || !r.from.Match(source, game) {
+		if !r.from.Match(source, g, ability) {
 			return false
 		}
 		if r.combatOnly && !act.IsCombatDamage() {
@@ -941,8 +941,8 @@ func (r *damagePreventionRuleReplacement) Matches(a Action, g GameReader) bool {
 		if target == nil {
 			return false
 		}
-		fromMatch := r.from.IsZero() || (source != nil && r.from.Match(source, game))
-		toMatch := r.to.IsZero() || r.to.Match(target, game)
+		fromMatch := r.from.IsZero() || r.from.Match(source, g, ability)
+		toMatch := r.to.Match(target, g, ability)
 		if r.combatOnly && !act.IsCombatDamage() {
 			return false
 		}
@@ -1039,7 +1039,7 @@ func (*damagePreventionRuleReplacement) IsPreventionEffect() bool       { return
 type counterDoublerReplacement struct {
 	replacementBase
 	counterType CounterType
-	filter      PermanentFilter
+	filter      ObjectFilter
 }
 
 func (r *counterDoublerReplacement) Matches(a Action, g GameReader) bool {
@@ -1053,7 +1053,6 @@ func (r *counterDoublerReplacement) Matches(a Action, g GameReader) bool {
 	if act.Amount() <= 0 {
 		return false
 	}
-	game, _ := g.(*Game)
 	perm := g.FindPermanent(act.PermanentID())
 	if perm == nil {
 		return false
@@ -1061,7 +1060,7 @@ func (r *counterDoublerReplacement) Matches(a Action, g GameReader) bool {
 	if r.filter.IsZero() {
 		return true
 	}
-	return r.filter.Match(perm, game)
+	return r.filter.Match(perm, g, abilityContextForSource(g, r.sourceID))
 }
 
 func (r *counterDoublerReplacement) Replace(a Action, _ *Game) Action {
@@ -1087,7 +1086,7 @@ type etbAdditionalCountersReplacement struct {
 	replacementBase
 	counterType CounterType
 	extra       int
-	filter      PermanentFilter
+	filter      ObjectFilter
 	// excludeSelf, if true, prevents the source permanent from buffing itself.
 	excludeSelf bool
 }
@@ -1103,7 +1102,6 @@ func (r *etbAdditionalCountersReplacement) Matches(a Action, g GameReader) bool 
 	if r.excludeSelf && act.PermanentID() == r.sourceID {
 		return false
 	}
-	game, _ := g.(*Game)
 	perm := g.FindPermanent(act.PermanentID())
 	if perm == nil {
 		return false
@@ -1111,7 +1109,7 @@ func (r *etbAdditionalCountersReplacement) Matches(a Action, g GameReader) bool 
 	if r.filter.IsZero() {
 		return true
 	}
-	return r.filter.Match(perm, game)
+	return r.filter.Match(perm, g, abilityContextForSource(g, r.sourceID))
 }
 
 func (r *etbAdditionalCountersReplacement) Replace(a Action, _ *Game) Action {
@@ -1147,7 +1145,7 @@ func (g *Game) etbAdditionalCounterTypesFor(perm *Permanent) []CounterType {
 		if etb.excludeSelf && perm.ID() == etb.sourceID {
 			continue
 		}
-		if !etb.filter.IsZero() && !etb.filter.Match(perm, g) {
+		if !etb.filter.IsZero() && !etb.filter.Match(perm, g, abilityContextForSource(g, etb.sourceID)) {
 			continue
 		}
 		if seen[etb.counterType] {

@@ -111,7 +111,7 @@ func TestRunStepWithPriority_UntapChecksRestrictionsBeforeUntapping(t *testing.T
 	first := addInvariantPermanent(g, player, NewArtifact("First artifact", ""))
 	second := addInvariantPermanent(g, player, NewArtifact("Second artifact", ""))
 	firstID, secondID := first.ID(), second.ID()
-	filter := NewPermanentFilter("second artifact while the first is tapped", func(p *Permanent, g *Game) bool {
+	filter := LivePermanentFilter("second artifact while the first is tapped", func(p *Permanent, g GameReader) bool {
 		return p.ID() == secondID && g.FindPermanent(firstID).Tapped
 	})
 	addInvariantPermanent(g, player, NewEnchantment("Untap restriction", "", WithStaticAbility(PreventUntapForMatching(filter))))

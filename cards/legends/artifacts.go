@@ -182,9 +182,7 @@ func registerArtifacts() {
 							return nil
 						}
 						eff := FuncContinuousEffect(LayerAbility, EndOfTurn, func(g *Game, srcID uuid.UUID) error {
-							g.AddDamagePreventionRule(WithCombatOnly(), WithFrom(NewPermanentFilter("prevented source", func(p *Permanent, _ *Game) bool {
-								return p.ID() == targets[0]
-							})))
+							g.AddDamagePreventionRule(WithCombatOnly(), WithFrom(IsID(targets[0])))
 							return nil
 						})
 						g.AddContinuousEffect(eff, sourceID)
@@ -228,9 +226,7 @@ func registerArtifacts() {
 						cmc := target.Card.ManaCost().CMC()
 						// Prevent all damage from target creature this turn
 						eff := FuncContinuousEffect(LayerAbility, EndOfTurn, func(g *Game, srcID uuid.UUID) error {
-							g.AddDamagePreventionRule(WithFrom(NewPermanentFilter("prevented source", func(p *Permanent, _ *Game) bool {
-								return p.ID() == targets[0]
-							})))
+							g.AddDamagePreventionRule(WithFrom(IsID(targets[0])))
 							return nil
 						})
 						g.AddContinuousEffect(eff, sourceID)

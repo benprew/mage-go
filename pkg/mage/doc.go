@@ -125,7 +125,7 @@
 // [AddCounters], and [RemoveCounters] for the common operations. Scalar forms
 // of existing constructors remain available. DrawForPlayers avoids a name
 // conflict with the Draw step constant. [ObjectFilter] evaluates shared card
-// and permanent characteristics. Its adapters support existing zone queries.
+// and permanent characteristics in zone queries.
 // [ManaProducer] and [ManaProductionEffect] supply common mana output metadata.
 //
 // Effects that change their source must retain its incarnation. Use
@@ -458,7 +458,7 @@
 // [RandomPlayer] and [RandomPermanent] return nil if no valid choices exist.
 // [RandomSpellOrPermanent] and [RandomDamageTarget] return [uuid.Nil] if no
 // valid choices exist. An empty choice does not use a test value.
-// [RandomPermanent] accepts a [PermanentFilter]. The zero value of the filter
+// [RandomPermanent] accepts a [ObjectFilter]. The zero value of the filter
 // matches all permanents on the battlefield. [RandomDamageTarget] selects
 // uniformly among all creatures and players. [RandomSpellOrPermanent] selects
 // among battlefield permanents and stack spells.
@@ -609,14 +609,15 @@
 // AbilityContext after the game reader. ObjectAnd, ObjectOr, and ObjectNot
 // preserve this context. Use OtherThan(SourceObject()), ObjectControlledBy,
 // and ObjectOwnedBy for relative references. ObjectHasSubtype and
-// ObjectHasSuperType test subtypes and supertypes. The Permanents adapter
-// accepts the same optional context. Card views have no controller;
-// spell trigger views use the caster as controller. Match rejects nil objects,
-// including typed nil pointers. ObjectControlledBy and ObjectOwnedBy require
+// ObjectHasSuperType test subtypes and supertypes. Battlefield queries accept
+// the same optional context. Spell views use the caster as controller.
+// Match rejects nil objects, including typed nil pointers.
+// ObjectControlledBy and ObjectOwnedBy require
 // a nonzero player identifier on the object. Live object views include current
 // power and toughness bonuses even without a game reader.
-// [ObjectIsUntapped] checks live tap status or last known tap status.
-// [BattlefieldObjectsMatching], [BoostMatchingPermanents], and
+// [IsTapped] and [IsUntapped] check live tap status or last known tap status.
+// Use [LivePermanentFilter] for predicates that need a live permanent.
+// [BattlefieldObjects], [BoostMatchingPermanents], and
 // [GrantKeywordToMatchingPermanents] evaluate filters with the source and
 // controller of the effect.
 //
@@ -629,11 +630,9 @@
 // identified by the cast event. Spell filters can read its announced mana
 // value. Existing NewTriggered helpers remain available.
 //
-// TargetPermanent accepts ObjectFilter and PermanentFilter values. TargetCreature
-// and its variants use the same permanent targeting implementation. Use
-// PossibleTargets to check target legality with source, controller, and X.
-// PermanentTarget.Filter supplies only checks without an ability context. The
-// CreatureTarget wrapper preserves type checks in existing AI code. TargetGroup,
+// TargetPermanent, TargetCreature, and their variants accept ObjectFilter
+// values. Use PossibleTargets to check target legality with source, controller,
+// and X. Use PermanentTarget.ObjectFilter to inspect the filter. TargetGroup,
 // FirstTarget, and VarObject return Selector, which supports both object effects
 // and player effects. TargetsOnlyCreatures supplies a conservative static
 // restriction for AI inspection. ObjectAnd and ObjectOr preserve this restriction

@@ -423,8 +423,8 @@ func damageHasDeathtouch(g *Game, source *Permanent, sourceID uuid.UUID) bool {
 // ---------------------------------------------------------------------------
 
 type damagePreventionRule struct {
-	from       PermanentFilter
-	to         PermanentFilter
+	from       ObjectFilter
+	to         ObjectFilter
 	toPlayerID uuid.UUID
 	oneShot    bool
 	combatOnly bool
@@ -433,15 +433,15 @@ type damagePreventionRule struct {
 
 type damagePreventionRuleOption func(*damagePreventionRule)
 
-// WithFrom sets the "from" filter for a damage prevention rule.
-func WithFrom(from PermanentFilter) damagePreventionRuleOption {
+// WithFrom sets the source permanent filter for a damage prevention rule.
+func WithFrom(from ObjectFilter) damagePreventionRuleOption {
 	return func(dpr *damagePreventionRule) {
 		dpr.from = from
 	}
 }
 
-// WithTo sets the "to" filter for a damage prevention rule.
-func WithTo(to PermanentFilter) damagePreventionRuleOption {
+// WithTo sets the recipient permanent filter for a damage prevention rule.
+func WithTo(to ObjectFilter) damagePreventionRuleOption {
 	return func(dpr *damagePreventionRule) {
 		dpr.to = to
 	}

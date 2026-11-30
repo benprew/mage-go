@@ -340,7 +340,7 @@ func registerCreatures() {
 			// Prevent all damage from artifact creatures
 			WithStaticAbility(PreventDamageFromTo(
 				And(IsArtifact, IsCreature),
-				func(sourceID uuid.UUID) PermanentFilter {
+				func(sourceID uuid.UUID) ObjectFilter {
 					return IsID(sourceID)
 				},
 			)),
@@ -356,7 +356,7 @@ func registerCreatures() {
 			// Prevent all damage from artifact sources
 			WithStaticAbility(PreventDamageFromTo(
 				IsArtifact,
-				func(sourceID uuid.UUID) PermanentFilter {
+				func(sourceID uuid.UUID) ObjectFilter {
 					return IsID(sourceID)
 				},
 			)),

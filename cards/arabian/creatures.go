@@ -38,7 +38,7 @@ func registerCreatures() {
 			WithKeyword(Banding),
 			WithStaticAbility(PreventDamageFromTo(
 				HasSubType("Desert"),
-				func(sourceID uuid.UUID) PermanentFilter {
+				func(sourceID uuid.UUID) ObjectFilter {
 					return Or(IsID(sourceID), IsBandedWith(sourceID))
 				},
 				WhileSourceAttacking,
@@ -410,7 +410,7 @@ func registerCreatures() {
 			WithKeyword(Desertwalk),
 			WithStaticAbility(PreventDamageFromTo(
 				HasSubType("Desert"),
-				func(sourceID uuid.UUID) PermanentFilter {
+				func(sourceID uuid.UUID) ObjectFilter {
 					return IsID(sourceID)
 				},
 			)),

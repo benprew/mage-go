@@ -406,130 +406,114 @@ func expandTargetSpecs(specs []Target, chosen []uuid.UUID, x int) []Target {
 type CreatureTarget struct{ *PermanentTarget }
 
 // TargetCreature creates a target that selects a creature on the battlefield,
-// optionally narrowed by PermanentFilter predicates.
-func TargetCreature(filters ...PermanentFilter) Target {
+// optionally narrowed by ObjectFilter predicates.
+func TargetCreature(filters ...ObjectFilter) Target {
+	return newCreatureTarget(1, 1, filters)
+}
+
+func newCreatureTarget(minimum, maximum int, filters []ObjectFilter) *CreatureTarget {
+	filter := IsCreature
+	if len(filters) > 0 {
+		filter = ObjectAnd(append([]ObjectFilter{IsCreature}, filters...)...)
+	}
 	return &CreatureTarget{PermanentTarget: &PermanentTarget{
-		objectFilter: IsCardType(TypeCreature),
-		min:          1, max: 1,
-		Filters: filters,
+		min: minimum, max: maximum, objectFilter: filter,
 	}}
 }
 
 // TargetNCreatures requires exactly n distinct target creatures.
-func TargetNCreatures(n int, filters ...PermanentFilter) Target {
+func TargetNCreatures(n int, filters ...ObjectFilter) Target {
 	return &countBoundTarget{inner: TargetCreature(filters...), count: n}
 }
 
 // TargetXCreatures requires exactly the announced value of X in distinct
 // target creatures.
-func TargetXCreatures(filters ...PermanentFilter) Target {
+func TargetXCreatures(filters ...ObjectFilter) Target {
 	return &countBoundTarget{inner: TargetCreature(filters...), usesX: true}
 }
 
 // TargetUpToXCreatures allows from zero through the announced value of X
 // distinct creature targets.
-func TargetUpToXCreatures(filters ...PermanentFilter) Target {
+func TargetUpToXCreatures(filters ...ObjectFilter) Target {
 	return &countBoundTarget{inner: TargetCreature(filters...), upToX: true}
 }
 
 // TargetOneToXCreatures requires between one and the announced value of X
 // distinct creature targets. When X is zero, it requires zero targets.
-func TargetOneToXCreatures(filters ...PermanentFilter) Target {
+func TargetOneToXCreatures(filters ...ObjectFilter) Target {
 	return &countBoundTarget{inner: TargetCreature(filters...), oneToX: true}
 }
 
 // TargetOtherCreature creates a target that selects a creature other than the
-// source permanent, optionally narrowed by PermanentFilter predicates.
-func TargetOtherCreature(filters ...PermanentFilter) Target {
-	return &CreatureTarget{PermanentTarget: &PermanentTarget{
-		objectFilter: IsCardType(TypeCreature),
-		min:          1, max: 1,
-		Filters:       filters,
-		excludeSource: true,
-	}}
+// source permanent, optionally narrowed by ObjectFilter predicates.
+func TargetOtherCreature(filters ...ObjectFilter) Target {
+	target := newCreatureTarget(1, 1, filters)
+	target.excludeSource = true
+	return target
 }
 
 // TargetCreatureYouControl creates a target that selects a creature you control,
-// optionally narrowed by PermanentFilter predicates.
-func TargetCreatureYouControl(filters ...PermanentFilter) Target {
-	return &CreatureTarget{PermanentTarget: &PermanentTarget{
-		objectFilter: IsCardType(TypeCreature),
-		min:          1, max: 1,
-		Filters:        filters,
-		controllerOnly: true,
-	}}
+// optionally narrowed by ObjectFilter predicates.
+func TargetCreatureYouControl(filters ...ObjectFilter) Target {
+	target := newCreatureTarget(1, 1, filters)
+	target.controllerOnly = true
+	return target
 }
 
 // TargetAnotherCreatureYouControl creates a target that selects a creature
 // you control other than the source permanent, optionally narrowed by
-// PermanentFilter predicates. Used by Kira-style abilities that target
+// ObjectFilter predicates. Used by Kira-style abilities that target
 // "another creature you control".
-func TargetAnotherCreatureYouControl(filters ...PermanentFilter) Target {
-	return &CreatureTarget{PermanentTarget: &PermanentTarget{
-		objectFilter: IsCardType(TypeCreature),
-		min:          1, max: 1,
-		Filters:        filters,
-		controllerOnly: true,
-		excludeSource:  true,
-	}}
+func TargetAnotherCreatureYouControl(filters ...ObjectFilter) Target {
+	target := newCreatureTarget(1, 1, filters)
+	target.controllerOnly = true
+	target.excludeSource = true
+	return target
 }
 
 // TargetCreatureOpponentControls creates a target that selects a creature an
-// opponent controls, optionally narrowed by PermanentFilter predicates. This
+// opponent controls, optionally narrowed by ObjectFilter predicates. This
 // pairs with TargetCreatureYouControl in a multi-target spell whose targets
 // must have distinct controllers (e.g. Peel from Reality, Nature's Way).
-func TargetCreatureOpponentControls(filters ...PermanentFilter) Target {
-	return &CreatureTarget{PermanentTarget: &PermanentTarget{
-		objectFilter: IsCardType(TypeCreature),
-		min:          1, max: 1,
-		Filters:      filters,
-		opponentOnly: true,
-	}}
+func TargetCreatureOpponentControls(filters ...ObjectFilter) Target {
+	target := newCreatureTarget(1, 1, filters)
+	target.opponentOnly = true
+	return target
 }
 
 // TargetUpToNCreatures creates a target that selects from 0 up to n creatures
-// on the battlefield, optionally narrowed by PermanentFilter predicates. Use
+// on the battlefield, optionally narrowed by ObjectFilter predicates. Use
 // this for "up to N target creatures" spells (Dauntless Onslaught, Tandem
 // Tactics, Rishkar's ETB).
-func TargetUpToNCreatures(n int, filters ...PermanentFilter) Target {
-	return &CreatureTarget{PermanentTarget: &PermanentTarget{
-		objectFilter: IsCardType(TypeCreature),
-		min:          0, max: n,
-		Filters: filters,
-	}}
+func TargetUpToNCreatures(n int, filters ...ObjectFilter) Target {
+	return newCreatureTarget(0, n, filters)
 }
 
 // TargetUpToOneCreature creates a target that selects from 0 up to one
-// creature on the battlefield, optionally narrowed by PermanentFilter
+// creature on the battlefield, optionally narrowed by ObjectFilter
 // predicates. Per CR 115.1b, "up to one target creature" abilities can
 // resolve with no chosen target. Used by Brightmare ("tap up to one
 // target creature") and similar effects.
-func TargetUpToOneCreature(filters ...PermanentFilter) Target {
+func TargetUpToOneCreature(filters ...ObjectFilter) Target {
 	return TargetUpToNCreatures(1, filters...)
 }
 
 // TargetUpToNCreaturesYouControl creates a target that selects from 0 up to n
-// creatures the controller controls, optionally narrowed by PermanentFilter
+// creatures the controller controls, optionally narrowed by ObjectFilter
 // predicates. Used for "any number of target creatures you control" effects
 // such as Rabid Attack.
-func TargetUpToNCreaturesYouControl(n int, filters ...PermanentFilter) Target {
-	return &CreatureTarget{PermanentTarget: &PermanentTarget{
-		objectFilter: IsCardType(TypeCreature),
-		min:          0, max: n,
-		Filters:        filters,
-		controllerOnly: true,
-	}}
+func TargetUpToNCreaturesYouControl(n int, filters ...ObjectFilter) Target {
+	target := newCreatureTarget(0, n, filters)
+	target.controllerOnly = true
+	return target
 }
 
 // TargetUpToNCreaturesOpponentControls creates a target that selects from zero
 // up to n creatures controlled by an opponent.
-func TargetUpToNCreaturesOpponentControls(n int, filters ...PermanentFilter) Target {
-	return &CreatureTarget{PermanentTarget: &PermanentTarget{
-		objectFilter: IsCardType(TypeCreature),
-		min:          0, max: n,
-		Filters:      filters,
-		opponentOnly: true,
-	}}
+func TargetUpToNCreaturesOpponentControls(n int, filters ...ObjectFilter) Target {
+	target := newCreatureTarget(0, n, filters)
+	target.opponentOnly = true
+	return target
 }
 
 // TargetUpToNCreaturesOrPlayers permits zero to n targets for damage.
@@ -711,7 +695,6 @@ func (t *ControlledCreatureTarget) Possible(controller uuid.UUID, sourceCard *Ca
 // PermanentTarget targets any permanent on the battlefield with optional filters.
 type PermanentTarget struct {
 	BaseTarget
-	Filters        []PermanentFilter
 	objectFilter   ObjectFilter
 	excludeSource  bool
 	controllerOnly bool
@@ -720,71 +703,61 @@ type PermanentTarget struct {
 }
 
 // TargetPermanent creates a target that selects any permanent on the battlefield,
-// optionally narrowed by PermanentFilter predicates.
-func TargetPermanent(filters ...any) Target {
-	target := &PermanentTarget{min: 1, max: 1}
-	var objects []ObjectFilter
-	for _, filter := range filters {
-		switch f := filter.(type) {
-		case PermanentFilter:
-			target.Filters = append(target.Filters, f)
-		case ObjectFilter:
-			objects = append(objects, f)
-		default:
-			panic("mage: unsupported permanent target filter")
-		}
-	}
-	if len(objects) == 1 {
-		target.objectFilter = objects[0]
-	} else if len(objects) > 1 {
-		target.objectFilter = ObjectAnd(objects...)
-	}
-	return target
+// optionally narrowed by ObjectFilter predicates.
+func TargetPermanent(filters ...ObjectFilter) Target {
+	return &PermanentTarget{min: 1, max: 1, objectFilter: targetFilter(filters)}
 }
 
-func targetPermanentLegacy(filters ...PermanentFilter) Target {
-	return &PermanentTarget{min: 1, max: 1, Filters: slices.Clone(filters)}
+func targetFilter(filters []ObjectFilter) ObjectFilter {
+	switch len(filters) {
+	case 0:
+		return ObjectFilter{}
+	case 1:
+		return filters[0]
+	default:
+		return ObjectAnd(filters...)
+	}
 }
 
 // TargetXPermanents requires exactly the announced value of X in distinct
 // target permanents matching all filters.
-func TargetXPermanents(filters ...PermanentFilter) Target {
-	return &countBoundTarget{inner: targetPermanentLegacy(filters...), usesX: true}
+func TargetXPermanents(filters ...ObjectFilter) Target {
+	return &countBoundTarget{inner: TargetPermanent(filters...), usesX: true}
 }
 
 // TargetPermanentOpponentControls creates a target that selects a permanent an
-// opponent controls, optionally narrowed by PermanentFilter predicates.
-func TargetPermanentOpponentControls(filters ...PermanentFilter) Target {
+// opponent controls, optionally narrowed by ObjectFilter predicates.
+func TargetPermanentOpponentControls(filters ...ObjectFilter) Target {
 	return &PermanentTarget{
 		min: 1, max: 1,
-		Filters:      filters,
+		objectFilter: targetFilter(filters),
 		opponentOnly: true,
 	}
 }
 
 // TargetPermanentOpponentOwns creates a target that selects a permanent an
 // opponent currently owns, regardless of who controls it.
-func TargetPermanentOpponentOwns(filters ...PermanentFilter) Target {
+func TargetPermanentOpponentOwns(filters ...ObjectFilter) Target {
 	return &PermanentTarget{
 		min: 1, max: 1,
-		Filters:       filters,
+		objectFilter:  targetFilter(filters),
 		opponentOwned: true,
 	}
 }
 
 // TargetUpToNPermanents creates a target that selects from 0 up to n
-// permanents on the battlefield, optionally narrowed by PermanentFilter
+// permanents on the battlefield, optionally narrowed by ObjectFilter
 // predicates. Mirrors TargetUpToNCreatures for spells like Proctor's Gaze
 // that say "up to one target nonland permanent".
-func TargetUpToNPermanents(n int, filters ...PermanentFilter) Target {
+func TargetUpToNPermanents(n int, filters ...ObjectFilter) Target {
 	return &PermanentTarget{
 		min: 0, max: n,
-		Filters: filters,
+		objectFilter: targetFilter(filters),
 	}
 }
 
 // TargetUpToOnePermanent is shorthand for TargetUpToNPermanents(1, filters...).
-func TargetUpToOnePermanent(filters ...PermanentFilter) Target {
+func TargetUpToOnePermanent(filters ...ObjectFilter) Target {
 	return TargetUpToNPermanents(1, filters...)
 }
 
@@ -795,18 +768,18 @@ func (t *PermanentTarget) Possible(controller uuid.UUID, sourceCard *Card, g *Ga
 // PossibleWithContext checks targets with explicit announcement values.
 func (t *PermanentTarget) PossibleWithContext(controller uuid.UUID, sourceCard *Card, g *Game, ctx TargetingContext) []uuid.UUID {
 	var result []uuid.UUID
-	sourceID := uuid.Nil()
+	ability := AbilityContext{Controller: controller}
 	if sourceCard != nil {
-		sourceID = sourceCard.ID()
+		ability.SourceID = sourceCard.ID()
 	}
 	for _, p := range g.zones.battlefield {
-		if t.excludeSource && p.ID() == sourceID {
+		if p.PhasedOut {
+			continue
+		}
+		if t.excludeSource && p.ID() == ability.SourceID {
 			continue
 		}
 		if t.controllerOnly && p.ControllerID() != controller {
-			continue
-		}
-		if !t.objectFilter.matchTarget(p, g, AbilityContext{SourceID: sourceID, Controller: controller}, ctx) {
 			continue
 		}
 		if t.opponentOnly && p.ControllerID() == controller {
@@ -815,27 +788,12 @@ func (t *PermanentTarget) PossibleWithContext(controller uuid.UUID, sourceCard *
 		if t.opponentOwned && p.Card.Owner() == controller {
 			continue
 		}
-		if !p.CanBeTargetedBy(sourceCard, controller, g) {
+		if !t.objectFilter.matchWithContext(p, g, ability, ctx) || !p.CanBeTargetedBy(sourceCard, controller, g) {
 			continue
 		}
-		match := true
-		for _, f := range t.Filters {
-			if !f.Match(p, g) {
-				match = false
-				break
-			}
-		}
-		if match {
-			result = append(result, p.ID())
-		}
+		result = append(result, p.ID())
 	}
 	return result
-}
-
-// Filter supplies characteristic checks without an ability context.
-// Use Possible to check target legality with source and controller bindings.
-func (t *PermanentTarget) Filter() PermanentFilter {
-	return And(append([]PermanentFilter{t.objectFilter.Permanents()}, t.Filters...)...)
 }
 
 // TargetLand creates a target that selects a land on the battlefield.
@@ -964,13 +922,7 @@ type SpellOnStackTarget struct {
 
 // TargetSpellOnStack selects a spell that matches all filters.
 func TargetSpellOnStack(filters ...ObjectFilter) Target {
-	target := &SpellOnStackTarget{min: 1, max: 1}
-	if len(filters) == 1 {
-		target.objectFilter = filters[0]
-	} else if len(filters) > 1 {
-		target.objectFilter = ObjectAnd(filters...)
-	}
-	return target
+	return &SpellOnStackTarget{min: 1, max: 1, objectFilter: targetFilter(filters)}
 }
 
 func (t *SpellOnStackTarget) Possible(controller uuid.UUID, sourceCard *Card, g *Game) []uuid.UUID {
@@ -989,7 +941,7 @@ func (t *SpellOnStackTarget) PossibleWithContext(controller uuid.UUID, sourceCar
 			continue
 		}
 		view := stackObjectView{Card: obj.Card, object: obj}
-		if !t.objectFilter.matchTarget(view, g, AbilityContext{SourceID: sourceID, Controller: controller}, ctx) {
+		if !t.objectFilter.matchWithContext(view, g, AbilityContext{SourceID: sourceID, Controller: controller}, ctx) {
 			continue
 		}
 		result = append(result, obj.SourceID)
@@ -1150,7 +1102,7 @@ func (t *HandCardTarget) PossibleWithContext(controller uuid.UUID, sourceCard *C
 
 func matchesCardTarget(card *Card, filters []ObjectFilter, g *Game, ability AbilityContext, ctx TargetingContext) bool {
 	for _, filter := range filters {
-		if !filter.matchTarget(card, g, ability, ctx) {
+		if !filter.matchWithContext(card, g, ability, ctx) {
 			return false
 		}
 	}

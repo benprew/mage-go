@@ -204,20 +204,20 @@ func (e *DealDamageToPlayersVarData) Apply(ctx *EffectContext) error {
 // If Who is non-nil, only permanents controlled by the resolved player are
 // included (e.g., SelectController for "each creature you control").
 type ForEachPermanentData struct {
-	Filter PermanentFilter
+	Filter ObjectFilter
 	Who    PlayerSelector // optional: restrict to one player's permanents
 	Inner  Effect
 	Txt    string
 }
 
 // ForEachPermanent creates an effect that iterates matching permanents.
-func ForEachPermanent(filter PermanentFilter, inner Effect, text string) Effect {
+func ForEachPermanent(filter ObjectFilter, inner Effect, text string) Effect {
 	return &ForEachPermanentData{Filter: filter, Inner: inner, Txt: text}
 }
 
 // ForEachControlledPermanent creates an effect that iterates matching permanents
 // controlled by the specified player.
-func ForEachControlledPermanent(who PlayerSelector, filter PermanentFilter, inner Effect, text string) Effect {
+func ForEachControlledPermanent(who PlayerSelector, filter ObjectFilter, inner Effect, text string) Effect {
 	return &ForEachPermanentData{Filter: filter, Who: who, Inner: inner, Txt: text}
 }
 
@@ -245,7 +245,7 @@ func (ctx *EffectContext) withIterationTargets(ids []uuid.UUID, inner Effect) er
 }
 
 func (e *ForEachPermanentData) Apply(ctx *EffectContext) error {
-	perms := ctx.Game.FilterBattlefield(e.Filter)
+	perms := ctx.Game.FilterBattlefield(e.Filter, ctx.abilityContext())
 	var controllerFilter uuid.UUID
 	if e.Who != nil {
 		selected := e.Who.Select(ctx)
@@ -372,13 +372,13 @@ func (e *ModalEffectData) Apply(ctx *EffectContext) error {
 // and stores the result in a context variable.
 type ChoosePermanentData struct {
 	Player  PlayerSelector
-	Filter  PermanentFilter
+	Filter  ObjectFilter
 	Reason  string
 	StoreAs string
 }
 
 // ChoosePermanentStep creates a pipeline step where a player chooses a permanent.
-func ChoosePermanentStep(player PlayerSelector, filter PermanentFilter, reason, storeAs string) Effect {
+func ChoosePermanentStep(player PlayerSelector, filter ObjectFilter, reason, storeAs string) Effect {
 	return &ChoosePermanentData{Player: player, Filter: filter, Reason: reason, StoreAs: storeAs}
 }
 
@@ -394,7 +394,7 @@ func (e *ChoosePermanentData) Apply(ctx *EffectContext) error {
 	if player == nil {
 		return nil
 	}
-	candidates := ctx.Game.FilterBattlefield(e.Filter)
+	candidates := ctx.Game.FilterBattlefield(e.Filter, ctx.abilityContext())
 	if len(candidates) == 0 {
 		ctx.SetBool(e.StoreAs+".missing", true)
 		return nil

@@ -7,12 +7,12 @@ import (
 
 type applyToRandomPermanentEffect struct {
 	effect Effect
-	filter PermanentFilter
+	filter ObjectFilter
 }
 
 // ApplyToRandomPermanent creates an effect that applies effect to one random
 // battlefield permanent matching filter. It does nothing when none match.
-func ApplyToRandomPermanent(effect Effect, filter PermanentFilter) Effect {
+func ApplyToRandomPermanent(effect Effect, filter ObjectFilter) Effect {
 	return &applyToRandomPermanentEffect{effect: effect, filter: filter}
 }
 
@@ -23,7 +23,7 @@ func (e *applyToRandomPermanentEffect) Properties() EffectProperties {
 	return e.effect.Properties()
 }
 func (e *applyToRandomPermanentEffect) Apply(ctx *EffectContext) error {
-	permanent := ctx.Game.RandomPermanent(e.filter)
+	permanent := ctx.Game.RandomPermanent(e.filter, ctx.abilityContext())
 	if permanent == nil {
 		return nil
 	}

@@ -371,11 +371,11 @@ func registerCreatures() {
 	Register("Nettling Imp", func() *Card {
 		validTarget := And(
 			Not(HasSubType("Wall")),
-			NewPermanentFilter("active player has controlled continuously since the beginning of the turn", func(p *Permanent, g *Game) bool {
+			LivePermanentFilter("active player has controlled continuously since the beginning of the turn", func(p *Permanent, g GameReader) bool {
 				active := g.ActivePlayerObj()
 				return active != nil && p.ControllerID() == active.PlayerID() && p.ControlledSinceTurnStart(g)
 			}),
-			NewPermanentFilter("creature without summoning sickness", func(p *Permanent, _ *Game) bool {
+			LivePermanentFilter("creature without summoning sickness", func(p *Permanent, _ GameReader) bool {
 				return !p.HasAttr(core.AttrSummonSick) || p.HasAttr(core.Haste)
 			}),
 		)

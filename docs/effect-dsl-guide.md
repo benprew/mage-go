@@ -159,7 +159,7 @@ lighter than `Pipeline`:
 
 ```go
 CompositeEffects("deal 1 damage to each creature and each player",
-    DealDamageToAllCreatures(Fixed(1), PermanentFilter{}),
+    DealDamageToAllCreatures(Fixed(1), ObjectFilter{}),
     DealDamageToPlayers(Fixed(1), SelectEachPlayer()),
 )
 ```
@@ -322,7 +322,7 @@ Predicates are atomic, composable, and live in `trigger_condition_data.go`:
   `SourceIsBlockingInCombat`, `SourceInCombat`,
   `SourceBlockedByCreatureMatching{Filter}`.
 - **Type matching:** `EventSourceHasType{Type}`,
-  `EventSourceMatchesPermanentFilter{Filter}`.
+  `EventSourceMatchesObjectFilter{Filter}`.
 - **Combinators:** `AndTriggerCond`, `OrTriggerCond`, `NotTriggerCond`.
 
 Convenience trigger constructors wrap common shapes:
@@ -389,7 +389,7 @@ NewEnchantment("Pestilence", "{2}{B}{B}",
     )),
     WithActivatedAbility(
         CompositeEffects("deal 1 damage to each creature and each player",
-            DealDamageToAllCreatures(Fixed(1), PermanentFilter{}),
+            DealDamageToAllCreatures(Fixed(1), ObjectFilter{}),
             DealDamageToPlayers(Fixed(1), SelectEachPlayer()),
         ),
         ManaCostOf("{B}"),

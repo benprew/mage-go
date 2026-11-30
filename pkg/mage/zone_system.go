@@ -137,12 +137,12 @@ func (zs *ZoneSystem) FindPermanentByName(name string, controller uuid.UUID) *Pe
 
 // AnyBattlefield returns true if any permanent on the battlefield matches f.
 // Phased-out permanents are invisible.
-func (zs *ZoneSystem) AnyBattlefield(f PermanentFilter, g *Game) bool {
+func (zs *ZoneSystem) AnyBattlefield(f ObjectFilter, g *Game, contexts ...AbilityContext) bool {
 	for _, p := range zs.battlefield {
 		if p.PhasedOut {
 			continue
 		}
-		if f.Match(p, g) {
+		if f.Match(p, g, contexts...) {
 			return true
 		}
 	}
@@ -151,13 +151,13 @@ func (zs *ZoneSystem) AnyBattlefield(f PermanentFilter, g *Game) bool {
 
 // FilterBattlefield returns all permanents on the battlefield matching f.
 // Phased-out permanents are invisible.
-func (zs *ZoneSystem) FilterBattlefield(f PermanentFilter, g *Game) []*Permanent {
+func (zs *ZoneSystem) FilterBattlefield(f ObjectFilter, g *Game, contexts ...AbilityContext) []*Permanent {
 	var result []*Permanent
 	for _, p := range zs.battlefield {
 		if p.PhasedOut {
 			continue
 		}
-		if f.Match(p, g) {
+		if f.Match(p, g, contexts...) {
 			result = append(result, p)
 		}
 	}
@@ -166,13 +166,13 @@ func (zs *ZoneSystem) FilterBattlefield(f PermanentFilter, g *Game) []*Permanent
 
 // CountBattlefield returns the number of permanents on the battlefield matching f.
 // Phased-out permanents are invisible.
-func (zs *ZoneSystem) CountBattlefield(f PermanentFilter, g *Game) int {
+func (zs *ZoneSystem) CountBattlefield(f ObjectFilter, g *Game, contexts ...AbilityContext) int {
 	n := 0
 	for _, p := range zs.battlefield {
 		if p.PhasedOut {
 			continue
 		}
-		if f.Match(p, g) {
+		if f.Match(p, g, contexts...) {
 			n++
 		}
 	}
@@ -510,9 +510,9 @@ func (zs *ZoneSystem) ClearLKI() {
 }
 
 // LookupObject returns an LKIView for the given object ID, preferring live permanent.
-func (zs *ZoneSystem) LookupObject(id uuid.UUID, g GameReader) LKIView {
+func (zs *ZoneSystem) LookupObject(id uuid.UUID) LKIView {
 	if p := zs.FindPermanent(id); p != nil {
-		return livePermanentView{p: p, g: g}
+		return livePermanentView{p: p}
 	}
 	if lki := zs.LKI(id); lki != nil {
 		return lki

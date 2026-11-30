@@ -255,20 +255,20 @@ func (g *Game) FindPermanentByName(name string, controller uuid.UUID) *Permanent
 
 // AnyBattlefield returns true if any permanent on the battlefield matches f.
 // Phased-out permanents are invisible.
-func (g *Game) AnyBattlefield(f PermanentFilter) bool {
-	return g.zones.AnyBattlefield(f, g)
+func (g *Game) AnyBattlefield(f ObjectFilter, contexts ...AbilityContext) bool {
+	return g.zones.AnyBattlefield(f, g, contexts...)
 }
 
 // FilterBattlefield returns all permanents on the battlefield matching f.
 // Phased-out permanents are invisible.
-func (g *Game) FilterBattlefield(f PermanentFilter) []*Permanent {
-	return g.zones.FilterBattlefield(f, g)
+func (g *Game) FilterBattlefield(f ObjectFilter, contexts ...AbilityContext) []*Permanent {
+	return g.zones.FilterBattlefield(f, g, contexts...)
 }
 
 // CountBattlefield returns the number of permanents on the battlefield matching f.
 // Phased-out permanents are invisible.
-func (g *Game) CountBattlefield(f PermanentFilter) int {
-	return g.zones.CountBattlefield(f, g)
+func (g *Game) CountBattlefield(f ObjectFilter, contexts ...AbilityContext) int {
+	return g.zones.CountBattlefield(f, g, contexts...)
 }
 
 // FindCardAnywhere finds a card by ID anywhere in the game.
@@ -1379,7 +1379,7 @@ func auraHostIsLegal(auraCard *Card, host *Permanent, g *Game) bool {
 			if p := g.FindPermanent(auraCard.ID()); p != nil {
 				owner = p.ControllerID()
 			}
-			if tt.objectFilter.Match(host, g, AbilityContext{SourceID: auraCard.ID(), Controller: owner}) && filtersMatch(tt.Filters, host, g) {
+			if tt.objectFilter.Match(host, g, AbilityContext{SourceID: auraCard.ID(), Controller: owner}) {
 				return true
 			}
 		default:
@@ -1430,15 +1430,6 @@ func (g *Game) HasDealtDamageToPlayer(sourceID, playerID uuid.UUID) bool {
 // HasDealtDamageToPermanent reports whether the given source permanent has dealt damage to permID this game.
 func (g *Game) HasDealtDamageToPermanent(sourceID, permID uuid.UUID) bool {
 	return g.damage.HasDealtDamageToPermanent(sourceID, permID)
-}
-
-func filtersMatch(filters []PermanentFilter, p *Permanent, g *Game) bool {
-	for _, f := range filters {
-		if !f.Match(p, g) {
-			return false
-		}
-	}
-	return true
 }
 
 // Attach attaches source to target (for auras and equipment).
@@ -2625,8 +2616,8 @@ func (g *Game) HasUntapStepRestriction(p *Permanent) bool {
 	if p.HasAttr(AttrDoesNotUntap) {
 		return true
 	}
-	for _, filter := range g.effects.Rules.untapRestrictions {
-		if filter.Match(p, g) {
+	for _, rule := range g.effects.Rules.untapRestrictions {
+		if rule.filter.Match(p, g, rule.ability) {
 			return true
 		}
 	}

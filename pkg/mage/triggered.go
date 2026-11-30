@@ -298,7 +298,7 @@ func BlocksOrBecomesBlockedTrigger(effect Effect) *GenericTriggered {
 // The filter parameter is reserved for future use.
 // Fires on EvtZoneChange (BF -> GY) with a was-creature LKI predicate
 // (CR 700.4 / 603.6c).
-func DiesCreatureTrigger(effect Effect, optional bool, filter PermanentFilter) *GenericTriggered {
+func DiesCreatureTrigger(effect Effect, optional bool, filter ObjectFilter) *GenericTriggered {
 	return NewTriggered(EvtZoneChange, optional, effect).
 		SetConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
 			EventZoneChangeMatches{From: ZoneBattlefield, To: ZoneGraveyard},
@@ -510,11 +510,11 @@ func BeginningOfAttachedControllerUpkeepTrigger(effect Effect, optional bool) *G
 // WheneverPermanentEntersBattlefieldTrigger fires whenever a permanent matching
 // the filter enters the battlefield. Fires on EvtZoneChange (To=Battlefield)
 // — see CR 603.10 / 603.6d.
-func WheneverPermanentEntersBattlefieldTrigger(effect Effect, optional bool, filter PermanentFilter) *GenericTriggered {
+func WheneverPermanentEntersBattlefieldTrigger(effect Effect, optional bool, filter ObjectFilter) *GenericTriggered {
 	return NewTriggered(EvtZoneChange, optional, effect).
 		SetConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
 			EventZoneChangeMatches{From: ZoneAny, To: ZoneBattlefield},
-			EventSourceMatchesPermanentFilter{Filter: filter},
+			EventSourceMatchesObjectFilter{Filter: filter},
 		}})
 }
 
@@ -689,13 +689,13 @@ func WheneverDealsCombatDamageToPlayerTrigger(effect Effect, optional bool) *Gen
 // ("whenever a creature you control deals combat damage to a player") and
 // Sharding Sphinx ("whenever an artifact creature you control deals combat
 // damage to a player").
-func WheneverPermanentDealsCombatDamageToPlayerTrigger(effect Effect, optional bool, filter PermanentFilter) *GenericTriggered {
+func WheneverPermanentDealsCombatDamageToPlayerTrigger(effect Effect, optional bool, filter ObjectFilter) *GenericTriggered {
 	return NewTriggered(EvtDamageDealt, optional, effect).
 		SetConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
 			EventTargetIsPlayer{},
 			EventIsCombatDamage{},
 			EventSourceControlledByController{},
-			EventSourceMatchesPermanentFilter{Filter: filter},
+			EventSourceMatchesObjectFilter{Filter: filter},
 		}})
 }
 
@@ -713,11 +713,11 @@ func WheneverEnchantedPermanentDealsDamageToPlayerTrigger(effect Effect, optiona
 
 // WhenOpponentPermanentBecomesTappedTrigger fires when a permanent matching the
 // filter that an opponent controls becomes tapped.
-func WhenOpponentPermanentBecomesTappedTrigger(effect Effect, optional bool, filter PermanentFilter) *GenericTriggered {
+func WhenOpponentPermanentBecomesTappedTrigger(effect Effect, optional bool, filter ObjectFilter) *GenericTriggered {
 	return NewTriggered(EvtTapped, optional, effect).
 		SetConditionData(AndTriggerCond{[]TriggerConditionData{
 			EventSourceControlledByOpponent{},
-			EventSourceMatchesPermanentFilter{Filter: filter},
+			EventSourceMatchesObjectFilter{Filter: filter},
 		}})
 }
 
