@@ -15,7 +15,6 @@ var (
 	_ = registerSpells       //nolint:unused
 	_ = registerEnchantments //nolint:unused
 	_ = registerArtifacts    //nolint:unused
-	_ = registerLands        //nolint:unused
 )
 
 // =============================================================================

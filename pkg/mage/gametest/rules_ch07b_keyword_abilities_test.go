@@ -9,10 +9,6 @@ import (
 	"github.com/benprew/mage-go/pkg/mage/core"
 )
 
-func init() {
-	registerCh07bTestCards()
-}
-
 func registerCh07bTestCards() {
 	// ── Cards from implemented sets (registered here to avoid import cycle) ──
 

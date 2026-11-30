@@ -74,15 +74,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Squire {1}{W}
-	// Creature — Human Soldier
-	// 1/2
-	Register("Squire", func() *Card {
-		return NewCreature("Squire", "{1}{W}", 1, 2,
-			WithSubTypes("Human", "Soldier"),
-		)
-	})
-
 	// Witch Hunter {2}{W}{W}
 	// Creature — Human Cleric
 	// 1/1
@@ -324,15 +315,6 @@ func registerCreatures() {
 				WithCost(SacrificeSourceCost()),
 				WithTarget(TargetCreature(HasSubType("Wall"))),
 			),
-		)
-	})
-
-	// Goblin Hero {2}{R}
-	// Creature — Goblin
-	// 2/2
-	Register("Goblin Hero", func() *Card {
-		return NewCreature("Goblin Hero", "{2}{R}", 2, 2,
-			WithSubTypes("Goblin"),
 		)
 	})
 
@@ -600,15 +582,6 @@ func registerCreatures() {
 		return NewCreature("Marsh Goblins", "{B}{R}", 1, 1,
 			WithSubTypes("Goblin"),
 			WithKeyword(Swampwalk),
-		)
-	})
-
-	// Scarwood Goblins {R}{G}
-	// Creature — Goblin
-	// 2/2
-	Register("Scarwood Goblins", func() *Card {
-		return NewCreature("Scarwood Goblins", "{R}{G}", 2, 2,
-			WithSubTypes("Goblin"),
 		)
 	})
 

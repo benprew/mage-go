@@ -15,37 +15,6 @@ func init() {
 func registerCreatures() {
 	// ===== WHITE CREATURES =====
 
-	Register("Benalish Hero", func() *Card {
-		return NewCreature("Benalish Hero", "{W}", 1, 1,
-			WithSubTypes("Human", "Soldier"),
-			WithKeyword(Banding),
-		)
-	})
-
-	Register("Mesa Pegasus", func() *Card {
-		return NewCreature("Mesa Pegasus", "{1}{W}", 1, 1,
-			WithSubTypes("Pegasus"),
-			WithKeyword(Flying),
-			WithKeyword(Banding),
-		)
-	})
-
-	Register("Pearled Unicorn", func() *Card {
-		return NewCreature("Pearled Unicorn", "{2}{W}", 2, 2, WithSubTypes("Unicorn"))
-	})
-
-	Register("Savannah Lions", func() *Card {
-		return NewCreature("Savannah Lions", "{W}", 2, 1, WithSubTypes("Cat"))
-	})
-
-	Register("Serra Angel", func() *Card {
-		return NewCreature("Serra Angel", "{3}{W}{W}", 4, 4,
-			WithSubTypes("Angel"),
-			WithKeyword(Flying),
-			WithKeyword(Vigilance),
-		)
-	})
-
 	Register("White Knight", func() *Card {
 		return NewCreature("White Knight", "{W}{W}", 2, 2,
 			WithSubTypes("Human", "Knight"),
@@ -67,46 +36,6 @@ func registerCreatures() {
 	})
 
 	// ===== BLUE CREATURES =====
-
-	Register("Air Elemental", func() *Card {
-		return NewCreature("Air Elemental", "{3}{U}{U}", 4, 4,
-			WithSubTypes("Elemental"),
-			WithKeyword(Flying),
-		)
-	})
-
-	Register("Mahamoti Djinn", func() *Card {
-		return NewCreature("Mahamoti Djinn", "{4}{U}{U}", 5, 6,
-			WithSubTypes("Djinn"),
-			WithKeyword(Flying),
-		)
-	})
-
-	Register("Phantom Monster", func() *Card {
-		return NewCreature("Phantom Monster", "{3}{U}", 3, 3,
-			WithSubTypes("Illusion"),
-			WithKeyword(Flying),
-		)
-	})
-
-	Register("Water Elemental", func() *Card {
-		return NewCreature("Water Elemental", "{3}{U}{U}", 5, 4, WithSubTypes("Elemental"))
-	})
-
-	Register("Merfolk of the Pearl Trident", func() *Card {
-		return NewCreature("Merfolk of the Pearl Trident", "{U}", 1, 1, WithSubTypes("Merfolk"))
-	})
-
-	Register("Prodigal Sorcerer", func() *Card {
-		return NewCreature("Prodigal Sorcerer", "{2}{U}", 1, 1,
-			WithSubTypes("Human", "Wizard"),
-			WithActivatedAbility(
-				ProdigalSorcererEffect(),
-				Tap(),
-				WithTarget(TargetDamageAnyTarget()),
-			),
-		)
-	})
 
 	Register("Pirate Ship", func() *Card {
 		return NewCreature("Pirate Ship", "{4}{U}", 4, 3,
@@ -236,10 +165,6 @@ func registerCreatures() {
 		)
 	})
 
-	Register("Scathe Zombies", func() *Card {
-		return NewCreature("Scathe Zombies", "{2}{B}", 2, 2, WithSubTypes("Zombie"))
-	})
-
 	Register("Sengir Vampire", func() *Card {
 		return NewCreature("Sengir Vampire", "{3}{B}{B}", 4, 4,
 			WithSubTypes("Vampire"),
@@ -330,14 +255,6 @@ func registerCreatures() {
 		)
 	})
 
-	Register("Earth Elemental", func() *Card {
-		return NewCreature("Earth Elemental", "{3}{R}{R}", 4, 5, WithSubTypes("Elemental"))
-	})
-
-	Register("Fire Elemental", func() *Card {
-		return NewCreature("Fire Elemental", "{3}{R}{R}", 5, 4, WithSubTypes("Elemental"))
-	})
-
 	Register("Goblin Balloon Brigade", func() *Card {
 		return NewCreature("Goblin Balloon Brigade", "{R}", 1, 1,
 			WithSubTypes("Goblin", "Warrior"),
@@ -361,18 +278,6 @@ func registerCreatures() {
 		)
 	})
 
-	Register("Gray Ogre", func() *Card {
-		return NewCreature("Gray Ogre", "{2}{R}", 2, 2, WithSubTypes("Ogre"))
-	})
-
-	Register("Hill Giant", func() *Card {
-		return NewCreature("Hill Giant", "{3}{R}", 3, 3, WithSubTypes("Giant"))
-	})
-
-	Register("Hurloon Minotaur", func() *Card {
-		return NewCreature("Hurloon Minotaur", "{1}{R}{R}", 2, 3, WithSubTypes("Minotaur"))
-	})
-
 	// Ironclaw Orcs {1}{R}
 	// Creature — Orc
 	// 2/2
@@ -381,17 +286,6 @@ func registerCreatures() {
 		return NewCreature("Ironclaw Orcs", "{1}{R}", 2, 2,
 			WithSubTypes("Orc"),
 			WithStaticAbility(SourceCanBlockOnly(HasPowerLTE(1))),
-		)
-	})
-
-	Register("Mons's Goblin Raiders", func() *Card {
-		return NewCreature("Mons's Goblin Raiders", "{R}", 1, 1, WithSubTypes("Goblin"))
-	})
-
-	Register("Roc of Kher Ridges", func() *Card {
-		return NewCreature("Roc of Kher Ridges", "{3}{R}", 3, 3,
-			WithSubTypes("Bird"),
-			WithKeyword(Flying),
 		)
 	})
 
@@ -455,17 +349,6 @@ func registerCreatures() {
 
 	// ===== GREEN CREATURES =====
 
-	Register("Craw Wurm", func() *Card {
-		return NewCreature("Craw Wurm", "{4}{G}{G}", 6, 4, WithSubTypes("Wurm"))
-	})
-
-	Register("Elvish Archers", func() *Card {
-		return NewCreature("Elvish Archers", "{1}{G}", 2, 1,
-			WithSubTypes("Elf", "Archer"),
-			WithKeyword(FirstStrike),
-		)
-	})
-
 	Register("Force of Nature", func() *Card {
 		return NewCreature("Force of Nature", "{2}{G}{G}{G}{G}", 8, 8,
 			WithSubTypes("Elemental"),
@@ -488,28 +371,6 @@ func registerCreatures() {
 		)
 	})
 
-	Register("Grizzly Bears", func() *Card {
-		return NewCreature("Grizzly Bears", "{1}{G}", 2, 2, WithSubTypes("Bear"))
-	})
-
-	Register("Ironroot Treefolk", func() *Card {
-		return NewCreature("Ironroot Treefolk", "{4}{G}", 3, 5, WithSubTypes("Treefolk"))
-	})
-
-	Register("Llanowar Elves", func() *Card {
-		return NewCreature("Llanowar Elves", "{G}", 1, 1,
-			WithSubTypes("Elf", "Druid"),
-			WithManaAbility(Green),
-		)
-	})
-
-	Register("Scryb Sprites", func() *Card {
-		return NewCreature("Scryb Sprites", "{G}", 1, 1,
-			WithSubTypes("Faerie"),
-			WithKeyword(Flying),
-		)
-	})
-
 	Register("Shanodin Dryads", func() *Card {
 		return NewCreature("Shanodin Dryads", "{G}", 1, 1,
 			WithSubTypes("Nymph", "Dryad"),
@@ -517,31 +378,10 @@ func registerCreatures() {
 		)
 	})
 
-	Register("Timber Wolves", func() *Card {
-		return NewCreature("Timber Wolves", "{G}", 1, 1,
-			WithSubTypes("Wolf"),
-			WithKeyword(Banding),
-		)
-	})
-
 	Register("Thicket Basilisk", func() *Card {
 		return NewCreature("Thicket Basilisk", "{3}{G}{G}", 2, 4,
 			WithSubTypes("Basilisk"),
 			WithKeyword(BasiliskTouch),
-		)
-	})
-
-	Register("War Mammoth", func() *Card {
-		return NewCreature("War Mammoth", "{3}{G}", 3, 3,
-			WithSubTypes("Elephant"),
-			WithKeyword(Trample),
-		)
-	})
-
-	Register("Giant Spider", func() *Card {
-		return NewCreature("Giant Spider", "{3}{G}", 2, 4,
-			WithSubTypes("Spider"),
-			WithKeyword(Reach),
 		)
 	})
 
@@ -582,14 +422,6 @@ func registerCreatures() {
 
 	// ===== WALLS =====
 
-	Register("Wall of Air", func() *Card {
-		return NewCreature("Wall of Air", "{1}{U}{U}", 1, 5,
-			WithSubTypes("Wall"),
-			WithKeyword(Defender),
-			WithKeyword(Flying),
-		)
-	})
-
 	Register("Wall of Bone", func() *Card {
 		return NewCreature("Wall of Bone", "{2}{B}", 1, 4,
 			WithSubTypes("Wall", "Skeleton"),
@@ -626,28 +458,6 @@ func registerCreatures() {
 		)
 	})
 
-	Register("Wall of Ice", func() *Card {
-		return NewCreature("Wall of Ice", "{2}{G}", 0, 7,
-			WithSubTypes("Wall"),
-			WithKeyword(Defender),
-		)
-	})
-
-	Register("Wall of Stone", func() *Card {
-		return NewCreature("Wall of Stone", "{1}{R}{R}", 0, 8,
-			WithSubTypes("Wall"),
-			WithKeyword(Defender),
-		)
-	})
-
-	Register("Wall of Swords", func() *Card {
-		return NewCreature("Wall of Swords", "{3}{W}", 3, 5,
-			WithSubTypes("Wall"),
-			WithKeyword(Defender),
-			WithKeyword(Flying),
-		)
-	})
-
 	Register("Wall of Water", func() *Card {
 		return NewCreature("Wall of Water", "{1}{U}{U}", 0, 5,
 			WithSubTypes("Wall"),
@@ -660,21 +470,7 @@ func registerCreatures() {
 		)
 	})
 
-	Register("Wall of Wood", func() *Card {
-		return NewCreature("Wall of Wood", "{G}", 0, 3,
-			WithSubTypes("Wall"),
-			WithKeyword(Defender),
-		)
-	})
-
 	// ===== ARTIFACT CREATURES =====
-
-	Register("Obsianus Golem", func() *Card {
-		return NewCreature("Obsianus Golem", "{6}", 4, 6,
-			WithSubTypes("Golem"),
-			WithCardType(TypeArtifact),
-		)
-	})
 
 	Register("Clockwork Beast", func() *Card {
 		return NewCreature("Clockwork Beast", "{6}", 0, 4,

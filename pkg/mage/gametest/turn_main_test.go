@@ -10,7 +10,7 @@ import (
 )
 
 // Register cards used only by this file.
-func init() {
+func registerTurnMainTestCards() {
 	if !mage.CardRegistered("Forest") {
 		mage.Register("Forest", func() *mage.Card {
 			return mage.NewLand("Forest",

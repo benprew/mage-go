@@ -1,0 +1,1 @@
+{"_OracleCard":"Card","Name":"Windseeker Centaur","Typeline":{"Supertypes":[],"Cardtypes":["Creature"],"Subtypes":["Centaur"]},"ManaCost":[{"_ManaSymbol":"ManaCostGeneric","args":1},{"_ManaSymbol":"ManaCostR"},{"_ManaSymbol":"ManaCostR"}],"Rules":[{"_Rule":"Vigilance"}],"CardPT":{"Power":2,"Toughness":2}}

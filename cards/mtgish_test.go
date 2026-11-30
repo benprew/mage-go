@@ -1,0 +1,32 @@
+package cards_test
+
+import (
+	"testing"
+	"uuid"
+
+	"github.com/benprew/mage-go/pkg/mage"
+)
+
+func TestRegisteredMtgishDefinitions(t *testing.T) {
+	for _, name := range []string{
+		"Lightning Bolt", "Prodigal Sorcerer", "Llanowar Elves", "Dark Ritual",
+		"Forest", "Volcanic Island", "Mox Emerald", "Shock",
+		"Flying Men", "Ornithopter", "Crimson Kobolds", "Squire", "Icatian Phalanx",
+		"Sisters of the Flame", "Windseeker Centaur", "Flame Lash", "Noxious Newt",
+	} {
+		t.Run(name, func(t *testing.T) {
+			owner := uuid.New()
+			card, err := mage.CreateInstance(name, owner)
+			if err != nil {
+				t.Fatal(err)
+			}
+			other, err := mage.CreateCard(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if card.Name() != name || card.Owner() != owner || card.Definition() != other.Definition() || card.ID() == other.ID() {
+				t.Fatal("registry must create separate instances from the same definition")
+			}
+		})
+	}
+}

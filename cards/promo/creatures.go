@@ -11,19 +11,6 @@ func init() {
 
 func registerCreatures() {
 
-	// ===== RED CREATURES =====
-
-	// Windseeker Centaur {1}{R}{R}
-	// Creature — Centaur
-	// 2/2
-	// Vigilance
-	Register("Windseeker Centaur", func() *Card {
-		return NewCreature("Windseeker Centaur", "{1}{R}{R}", 2, 2,
-			WithSubTypes("Centaur"),
-			WithKeyword(Vigilance),
-		)
-	})
-
 	// ===== GREEN CREATURES =====
 
 	// Giant Badger {1}{G}{G}

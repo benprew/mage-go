@@ -185,17 +185,6 @@ func registerCreatures() {
 	// Sacrifice this creature: You gain 1 life for each credit counter on this creature. Activate only during your upkeep.
 	Register("Icatian Moneychanger", withExpansion(moneychangerFactory))
 
-	// Icatian Phalanx {4}{W}
-	// Creature — Human Soldier
-	// 2/4
-	// Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)
-	Register("Icatian Phalanx", withExpansion(func() *Card {
-		return NewCreature("Icatian Phalanx", "{4}{W}", 2, 4,
-			WithSubTypes("Human", "Soldier"),
-			WithKeyword(Banding),
-		)
-	}))
-
 	// Icatian Priest {W}
 	// Creature — Human Cleric
 	// 1/1
@@ -473,15 +462,6 @@ func registerCreatures() {
 				WithCost(Tap()),
 				WithTarget(TargetSpellOnStack()),
 			),
-		)
-	}))
-
-	// Vodalian Soldiers {1}{U}
-	// Creature — Merfolk Soldier
-	// 1/2
-	Register("Vodalian Soldiers", withExpansion(func() *Card {
-		return NewCreature("Vodalian Soldiers", "{1}{U}", 1, 2,
-			WithSubTypes("Merfolk", "Soldier"),
 		)
 	}))
 

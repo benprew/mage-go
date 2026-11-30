@@ -89,18 +89,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Pikemen {1}{W}
-	// Creature — Human Soldier
-	// 1/1
-	// First strike; banding
-	Register("Pikemen", func() *Card {
-		return NewCreature("Pikemen", "{1}{W}", 1, 1,
-			WithSubTypes("Human", "Soldier"),
-			WithKeyword(FirstStrike),
-			WithKeyword(Banding),
-		)
-	})
-
 	// ===== BLUE CREATURES =====
 
 	// Apprentice Wizard {1}{U}{U}
@@ -164,17 +152,6 @@ func registerCreatures() {
 	})
 
 	// ===== BLACK CREATURES =====
-
-	// Bog Imp {1}{B}
-	// Creature — Imp
-	// 1/1
-	// Flying
-	Register("Bog Imp", func() *Card {
-		return NewCreature("Bog Imp", "{1}{B}", 1, 1,
-			WithSubTypes("Imp"),
-			WithKeyword(Flying),
-		)
-	})
 
 	// Murk Dwellers {3}{B}
 	// Creature — Zombie
@@ -325,17 +302,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Sisters of the Flame {1}{R}{R}
-	// Creature — Human Shaman
-	// 2/2
-	// {T}: Add {R}.
-	Register("Sisters of the Flame", func() *Card {
-		return NewCreature("Sisters of the Flame", "{1}{R}{R}", 2, 2,
-			WithSubTypes("Human", "Shaman"),
-			WithManaAbility(Red),
-		)
-	})
-
 	// Stone Giant {2}{R}{R}
 	// Creature — Giant
 	// 3/4
@@ -371,17 +337,6 @@ func registerCreatures() {
 	})
 
 	// ===== GREEN CREATURES =====
-
-	// Carnivorous Plant {3}{G}
-	// Creature — Plant Wall
-	// 4/5
-	// Defender
-	Register("Carnivorous Plant", func() *Card {
-		return NewCreature("Carnivorous Plant", "{3}{G}", 4, 5,
-			WithSubTypes("Plant", "Wall"),
-			WithKeyword(Defender),
-		)
-	})
 
 	// Gaea's Liege {3}{G}{G}{G}
 	// Creature — Avatar
@@ -424,17 +379,6 @@ func registerCreatures() {
 				Tap(),
 				WithTarget(TargetPermanent(IsLand)),
 			),
-		)
-	})
-
-	// Land Leeches {1}{G}{G}
-	// Creature — Leech
-	// 2/2
-	// First strike
-	Register("Land Leeches", func() *Card {
-		return NewCreature("Land Leeches", "{1}{G}{G}", 2, 2,
-			WithSubTypes("Leech"),
-			WithKeyword(FirstStrike),
 		)
 	})
 

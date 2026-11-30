@@ -43,9 +43,13 @@ return `unsupported_construct`. Loyalty and defense metadata return
 
 Parser, metadata, and compiler failures return `*mtgish.CompileError`. Use
 `errors.As` to read the card name, JSON Pointer path, diagnostic code, family,
-tag, and message. Source and record are empty and zero until a caller supplies
-them. A record number identifies a physical line and starts at one. The
-compiler also validates cards that callers construct or change in Go.
+tag, and message. The compiler also validates cards that callers construct
+or change in Go.
+
+`mtgish.LoadJSONL` reads one card per line with a 1 MiB scanner buffer limit.
+It compiles the input before it publishes a batch to the supplied registry.
+Load errors identify the source. Errors tied to a line include its physical
+line number, starting at one.
 
 Call `card.ToCardDefinitionSpec()` to copy the name, type line, supported mana
 cost, printed power and toughness, and color indicator into a
@@ -63,7 +67,8 @@ The fixtures come from top-level `Card` records in
 `~/src/mtgish/data/mtgish.lines.json` at revision
 `153451e44d88baabfeb9902092032c328f4d5416`. The source snapshot has SHA-256
 `f2513283c1ffd32ab954bdc10a4bd78a495f297f532c68b8c69d6f05f1e95d06`.
-Tests use the checked fixtures.
+The set-owned `cards/<set>/mtgish.jsonl` files contain original records from
+the same snapshot. Tests use the checked fixtures.
 
 | Fixture | Oracle text |
 | --- | --- |

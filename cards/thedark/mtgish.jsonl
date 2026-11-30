@@ -1,0 +1,3 @@
+{"_OracleCard":"Card","Name":"Goblin Hero","Typeline":{"Supertypes":[],"Cardtypes":["Creature"],"Subtypes":["Goblin"]},"ManaCost":[{"_ManaSymbol":"ManaCostGeneric","args":2},{"_ManaSymbol":"ManaCostR"}],"CardPT":{"Power":2,"Toughness":2}}
+{"_OracleCard":"Card","Name":"Scarwood Goblins","Typeline":{"Supertypes":[],"Cardtypes":["Creature"],"Subtypes":["Goblin"]},"ManaCost":[{"_ManaSymbol":"ManaCostR"},{"_ManaSymbol":"ManaCostG"}],"CardPT":{"Power":2,"Toughness":2}}
+{"_OracleCard":"Card","Name":"Squire","Typeline":{"Supertypes":[],"Cardtypes":["Creature"],"Subtypes":["Human","Soldier"]},"ManaCost":[{"_ManaSymbol":"ManaCostGeneric","args":1},{"_ManaSymbol":"ManaCostW"}],"CardPT":{"Power":1,"Toughness":2}}

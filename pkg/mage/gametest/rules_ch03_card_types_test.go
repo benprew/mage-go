@@ -141,10 +141,6 @@ func ch03RegisterCards() {
 	}
 }
 
-func init() {
-	ch03RegisterCards()
-}
-
 // ===== 300.2 — Multi-type objects combine both types =====
 
 // TestCR300_2_ArtifactCreatureCombinesBothTypes verifies CR 300.2:

@@ -7,6 +7,15 @@ import (
 	"github.com/benprew/mage-go/pkg/mage/core"
 )
 
+func TestMain(m *testing.M) {
+	// Register test cards after the set packages initialize.
+	registerBandingTestCards()
+	ch03RegisterCards()
+	registerCh07bTestCards()
+	registerTurnMainTestCards()
+	m.Run()
+}
+
 func TestHarnessSmokeTest(t *testing.T) {
 	if !mage.CardRegistered("Smoke Test Creature") {
 		mage.Register("Smoke Test Creature", func() *mage.Card {

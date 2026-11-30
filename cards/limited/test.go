@@ -12,7 +12,6 @@ var _ = registerCreatures
 var _ = registerSpells
 var _ = registerEnchantments
 var _ = registerArtifacts
-var _ = registerLands
 
 // ===== VANILLA CREATURES =====
 

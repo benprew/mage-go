@@ -211,15 +211,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Keepers of the Faith {1}{W}{W}
-	// Creature — Human Cleric
-	// 2/3
-	Register("Keepers of the Faith", func() *Card {
-		return NewCreature("Keepers of the Faith", "{1}{W}{W}", 2, 3,
-			WithSubTypes("Human", "Cleric"),
-		)
-	})
-
 	// Osai Vultures {1}{W}
 	// Creature — Bird
 	// 1/1
@@ -291,29 +282,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Thunder Spirit {1}{W}{W}
-	// Creature — Elemental Spirit
-	// 2/2
-	// Flying, first strike
-	Register("Thunder Spirit", func() *Card {
-		return NewCreature("Thunder Spirit", "{1}{W}{W}", 2, 2,
-			WithSubTypes("Elemental", "Spirit"),
-			WithKeyword(Flying),
-			WithKeyword(FirstStrike),
-		)
-	})
-
-	// Tundra Wolves {W}
-	// Creature — Wolf
-	// 1/1
-	// First strike (This creature deals combat damage before creatures without first strike.)
-	Register("Tundra Wolves", func() *Card {
-		return NewCreature("Tundra Wolves", "{W}", 1, 1,
-			WithSubTypes("Wolf"),
-			WithKeyword(FirstStrike),
-		)
-	})
-
 	// Wall of Caltrops {1}{W}
 	// Creature — Wall
 	// 2/1
@@ -381,17 +349,6 @@ func registerCreatures() {
 	})
 
 	// ===== BLUE CREATURES =====
-
-	// Azure Drake {3}{U}
-	// Creature — Drake
-	// 2/4
-	// Flying
-	Register("Azure Drake", func() *Card {
-		return NewCreature("Azure Drake", "{3}{U}", 2, 4,
-			WithSubTypes("Drake"),
-			WithKeyword(Flying),
-		)
-	})
 
 	// Brine Hag {2}{U}{U}
 	// Creature — Hag
@@ -615,18 +572,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Zephyr Falcon {1}{U}
-	// Creature — Bird
-	// 1/1
-	// Flying, vigilance
-	Register("Zephyr Falcon", func() *Card {
-		return NewCreature("Zephyr Falcon", "{1}{U}", 1, 1,
-			WithSubTypes("Bird"),
-			WithKeyword(Flying),
-			WithKeyword(Vigilance),
-		)
-	})
-
 	// ===== BLACK CREATURES =====
 
 	// Abomination {3}{B}{B}
@@ -816,15 +761,6 @@ func registerCreatures() {
 				),
 				GenericCost(5),
 			),
-		)
-	})
-
-	// Headless Horseman {2}{B}
-	// Creature — Zombie Knight
-	// 2/2
-	Register("Headless Horseman", func() *Card {
-		return NewCreature("Headless Horseman", "{2}{B}", 2, 2,
-			WithSubTypes("Zombie", "Knight"),
 		)
 	})
 
@@ -1273,15 +1209,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Crimson Kobolds {0}
-	// Creature — Kobold
-	// 0/1
-	Register("Crimson Kobolds", func() *Card {
-		return NewCreature("Crimson Kobolds", "{0}", 0, 1,
-			WithSubTypes("Kobold"),
-		)
-	})
-
 	// Crimson Manticore {2}{R}{R}
 	// Creature — Manticore
 	// 2/2
@@ -1297,15 +1224,6 @@ func registerCreatures() {
 				WithCost(Tap()),
 				WithTarget(TargetCreature(Or(IsAttacking, IsBlocking))),
 			),
-		)
-	})
-
-	// Crookshank Kobolds {0}
-	// Creature — Kobold
-	// 0/1
-	Register("Crookshank Kobolds", func() *Card {
-		return NewCreature("Crookshank Kobolds", "{0}", 0, 1,
-			WithSubTypes("Kobold"),
 		)
 	})
 
@@ -1392,15 +1310,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Kobolds of Kher Keep {0}
-	// Creature — Kobold
-	// 0/1
-	Register("Kobolds of Kher Keep", func() *Card {
-		return NewCreature("Kobolds of Kher Keep", "{0}", 0, 1,
-			WithSubTypes("Kobold"),
-		)
-	})
-
 	// Mountain Yeti {2}{R}{R}
 	// Creature — Yeti
 	// 3/3
@@ -1459,15 +1368,6 @@ func registerCreatures() {
 	Register("Quarum Trench Gnomes", func() *Card {
 		return NewCreature("Quarum Trench Gnomes", "{3}{R}", 1, 1,
 			WithSubTypes("Gnome"),
-		)
-	})
-
-	// Raging Bull {2}{R}
-	// Creature — Ox
-	// 2/2
-	Register("Raging Bull", func() *Card {
-		return NewCreature("Raging Bull", "{2}{R}", 2, 2,
-			WithSubTypes("Ox"),
 		)
 	})
 
@@ -1571,28 +1471,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Wall of Earth {1}{R}
-	// Creature — Wall
-	// 0/6
-	// Defender (This creature can't attack.)
-	Register("Wall of Earth", func() *Card {
-		return NewCreature("Wall of Earth", "{1}{R}", 0, 6,
-			WithSubTypes("Wall"),
-			WithKeyword(Defender),
-		)
-	})
-
-	// Wall of Heat {2}{R}
-	// Creature — Wall
-	// 2/6
-	// Defender (This creature can't attack.)
-	Register("Wall of Heat", func() *Card {
-		return NewCreature("Wall of Heat", "{2}{R}", 2, 6,
-			WithSubTypes("Wall"),
-			WithKeyword(Defender),
-		)
-	})
-
 	// Wall of Opposition {3}{R}{R}
 	// Creature — Wall
 	// 0/6
@@ -1647,15 +1525,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Barbary Apes {1}{G}
-	// Creature — Ape
-	// 2/2
-	Register("Barbary Apes", func() *Card {
-		return NewCreature("Barbary Apes", "{1}{G}", 2, 2,
-			WithSubTypes("Ape"),
-		)
-	})
-
 	// Cat Warriors {1}{G}{G}
 	// Creature — Cat Warrior
 	// 2/2
@@ -1677,15 +1546,6 @@ func registerCreatures() {
 			WithSubTypes("Giant"),
 			WithKeyword(Trample),
 			WithAbility(RampageTrigger(2)),
-		)
-	})
-
-	// Durkwood Boars {4}{G}
-	// Creature — Boar
-	// 4/4
-	Register("Durkwood Boars", func() *Card {
-		return NewCreature("Durkwood Boars", "{4}{G}", 4, 4,
-			WithSubTypes("Boar"),
 		)
 	})
 
@@ -1825,17 +1685,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Hornet Cobra {1}{G}{G}
-	// Creature — Snake
-	// 2/1
-	// First strike
-	Register("Hornet Cobra", func() *Card {
-		return NewCreature("Hornet Cobra", "{1}{G}{G}", 2, 1,
-			WithSubTypes("Snake"),
-			WithKeyword(FirstStrike),
-		)
-	})
-
 	// Ichneumon Druid {1}{G}{G}
 	// Creature — Human Druid
 	// 1/1
@@ -1892,15 +1741,6 @@ func registerCreatures() {
 				CreateColoredToken("Wolves of the Hunt", 1, 1, []Color{Green}, []CardType{TypeCreature}, []string{"Wolf"}, Banding),
 				ManaCostOf("{2}{G}{G}"),
 			),
-		)
-	})
-
-	// Moss Monster {3}{G}{G}
-	// Creature — Elemental
-	// 3/6
-	Register("Moss Monster", func() *Card {
-		return NewCreature("Moss Monster", "{3}{G}{G}", 3, 6,
-			WithSubTypes("Elemental"),
 		)
 	})
 
@@ -2174,16 +2014,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Barktooth Warbeard {4}{B}{R}{R}
-	// Legendary Creature — Human Warrior
-	// 6/5
-	Register("Barktooth Warbeard", func() *Card {
-		return NewCreature("Barktooth Warbeard", "{4}{B}{R}{R}", 6, 5,
-			WithSubTypes("Human", "Warrior"),
-			WithSuperTypes(SuperLegendary),
-		)
-	})
-
 	// Bartel Runeaxe {3}{B}{R}{G}
 	// Legendary Creature — Giant Warrior
 	// 6/5
@@ -2441,36 +2271,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Jasmine Boreal {3}{G}{W}
-	// Legendary Creature — Human
-	// 4/5
-	Register("Jasmine Boreal", func() *Card {
-		return NewCreature("Jasmine Boreal", "{3}{G}{W}", 4, 5,
-			WithSubTypes("Human"),
-			WithSuperTypes(SuperLegendary),
-		)
-	})
-
-	// Jedit Ojanen {4}{W}{W}{U}
-	// Legendary Creature — Cat Warrior
-	// 5/5
-	Register("Jedit Ojanen", func() *Card {
-		return NewCreature("Jedit Ojanen", "{4}{W}{W}{U}", 5, 5,
-			WithSubTypes("Cat", "Warrior"),
-			WithSuperTypes(SuperLegendary),
-		)
-	})
-
-	// Jerrard of the Closed Fist {3}{R}{G}{G}
-	// Legendary Creature — Human Knight
-	// 6/5
-	Register("Jerrard of the Closed Fist", func() *Card {
-		return NewCreature("Jerrard of the Closed Fist", "{3}{R}{G}{G}", 6, 5,
-			WithSubTypes("Human", "Knight"),
-			WithSuperTypes(SuperLegendary),
-		)
-	})
-
 	// Johan {3}{R}{G}{W}
 	// Legendary Creature — Human Wizard
 	// 5/4
@@ -2509,16 +2309,6 @@ func registerCreatures() {
 					return nil
 				},
 			)).SetConditionData(EventPlayerIsController{})),
-		)
-	})
-
-	// Kasimir the Lone Wolf {4}{W}{U}
-	// Legendary Creature — Human Warrior
-	// 5/3
-	Register("Kasimir the Lone Wolf", func() *Card {
-		return NewCreature("Kasimir the Lone Wolf", "{4}{W}{U}", 5, 3,
-			WithSubTypes("Human", "Warrior"),
-			WithSuperTypes(SuperLegendary),
 		)
 	})
 
@@ -2585,16 +2375,6 @@ func registerCreatures() {
 				WithCost(Tap()),
 				WithTarget(TargetCreature()),
 			),
-		)
-	})
-
-	// Lady Orca {5}{B}{R}
-	// Legendary Creature — Demon
-	// 7/4
-	Register("Lady Orca", func() *Card {
-		return NewCreature("Lady Orca", "{5}{B}{R}", 7, 4,
-			WithSubTypes("Demon"),
-			WithSuperTypes(SuperLegendary),
 		)
 	})
 
@@ -2752,18 +2532,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Princess Lucrezia {3}{U}{U}{B}
-	// Legendary Creature — Human Wizard
-	// 5/4
-	// {T}: Add {U}.
-	Register("Princess Lucrezia", func() *Card {
-		return NewCreature("Princess Lucrezia", "{3}{U}{U}{B}", 5, 4,
-			WithSubTypes("Human", "Wizard"),
-			WithSuperTypes(SuperLegendary),
-			WithManaAbility(Blue),
-		)
-	})
-
 	// Ragnar {G}{W}{U}
 	// Legendary Creature — Human Cleric
 	// 2/2
@@ -2778,18 +2546,6 @@ func registerCreatures() {
 				WithCost(Tap()),
 				WithTarget(TargetCreature()),
 			),
-		)
-	})
-
-	// Ramirez DePietro {3}{U}{B}{B}
-	// Legendary Creature — Human Pirate
-	// 4/3
-	// First strike
-	Register("Ramirez DePietro", func() *Card {
-		return NewCreature("Ramirez DePietro", "{3}{U}{B}{B}", 4, 3,
-			WithSubTypes("Human", "Pirate"),
-			WithSuperTypes(SuperLegendary),
-			WithKeyword(FirstStrike),
 		)
 	})
 
@@ -2868,18 +2624,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Riven Turnbull {5}{U}{B}
-	// Legendary Creature — Human Advisor
-	// 5/7
-	// {T}: Add {B}.
-	Register("Riven Turnbull", func() *Card {
-		return NewCreature("Riven Turnbull", "{5}{U}{B}", 5, 7,
-			WithSubTypes("Human", "Advisor"),
-			WithSuperTypes(SuperLegendary),
-			WithManaAbility(Black),
-		)
-	})
-
 	// Rohgahh of Kher Keep {2}{B}{B}{R}{R}
 	// Legendary Creature — Kobold
 	// 5/5
@@ -2945,26 +2689,6 @@ func registerCreatures() {
 				Tap(),
 				WithTarget(TargetCreature()),
 			),
-		)
-	})
-
-	// Sir Shandlar of Eberyn {4}{G}{W}
-	// Legendary Creature — Human Knight
-	// 4/7
-	Register("Sir Shandlar of Eberyn", func() *Card {
-		return NewCreature("Sir Shandlar of Eberyn", "{4}{G}{W}", 4, 7,
-			WithSubTypes("Human", "Knight"),
-			WithSuperTypes(SuperLegendary),
-		)
-	})
-
-	// Sivitri Scarzam {5}{U}{B}
-	// Legendary Creature — Human
-	// 6/4
-	Register("Sivitri Scarzam", func() *Card {
-		return NewCreature("Sivitri Scarzam", "{5}{U}{B}", 6, 4,
-			WithSubTypes("Human"),
-			WithSuperTypes(SuperLegendary),
 		)
 	})
 
@@ -3035,21 +2759,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Sunastian Falconer {3}{R}{G}
-	// Legendary Creature — Human Shaman
-	// 4/4
-	// {T}: Add {C}{C}.
-	Register("Sunastian Falconer", func() *Card {
-		return NewCreature("Sunastian Falconer", "{3}{R}{G}", 4, 4,
-			WithSubTypes("Human", "Shaman"),
-			WithSuperTypes(SuperLegendary),
-			WithActivatedAbility(
-				AddMana(Colorless, 2),
-				Tap(),
-			),
-		)
-	})
-
 	// Tetsuo Umezawa {U}{B}{R}
 	// Legendary Creature — Human Archer
 	// 3/3
@@ -3069,26 +2778,6 @@ func registerCreatures() {
 		)
 	})
 
-	// The Lady of the Mountain {4}{R}{G}
-	// Legendary Creature — Giant
-	// 5/5
-	Register("The Lady of the Mountain", func() *Card {
-		return NewCreature("The Lady of the Mountain", "{4}{R}{G}", 5, 5,
-			WithSubTypes("Giant"),
-			WithSuperTypes(SuperLegendary),
-		)
-	})
-
-	// Tobias Andrion {3}{W}{U}
-	// Legendary Creature — Human Advisor
-	// 4/4
-	Register("Tobias Andrion", func() *Card {
-		return NewCreature("Tobias Andrion", "{3}{W}{U}", 4, 4,
-			WithSubTypes("Human", "Advisor"),
-			WithSuperTypes(SuperLegendary),
-		)
-	})
-
 	// Tor Wauki {2}{B}{B}{R}
 	// Legendary Creature — Human Archer
 	// 3/3
@@ -3102,16 +2791,6 @@ func registerCreatures() {
 				Tap(),
 				WithTarget(TargetCreature(Or(IsAttacking, IsBlocking))),
 			),
-		)
-	})
-
-	// Torsten Von Ursus {3}{G}{G}{W}
-	// Legendary Creature — Human Soldier
-	// 5/5
-	Register("Torsten Von Ursus", func() *Card {
-		return NewCreature("Torsten Von Ursus", "{3}{G}{G}{W}", 5, 5,
-			WithSubTypes("Human", "Soldier"),
-			WithSuperTypes(SuperLegendary),
 		)
 	})
 

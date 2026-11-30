@@ -406,19 +406,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Healer's Hawk {W}
-	// Creature — Bird
-	// 1/1
-	// Flying
-	// Lifelink (Damage dealt by this creature also causes you to gain that much life.)
-	Register("Healer's Hawk", func() *Card {
-		return NewCreature("Healer's Hawk", "{W}", 1, 1,
-			WithSubTypes("Bird"),
-			WithKeyword(Flying),
-			WithKeyword(Lifelink),
-		)
-	})
-
 	// High Sentinels of Arashin {3}{W}
 	// Creature — Bird Soldier
 	// 3/4
@@ -477,27 +464,6 @@ func registerCreatures() {
 			WithAbility(AttacksTrigger(
 				Boost(Fixed(1), Fixed(1)).Targeting(ToMatching(IsCreature)).Until(EndOfTurn),
 				false)),
-		)
-	})
-
-	// Isamaru, Hound of Konda {W}
-	// Legendary Creature — Dog
-	// 2/2
-	Register("Isamaru, Hound of Konda", func() *Card {
-		return NewCreature("Isamaru, Hound of Konda", "{W}", 2, 2,
-			WithSubTypes("Dog"),
-			WithSuperTypes(SuperLegendary),
-		)
-	})
-
-	// Knight of the Tusk {4}{W}{W}
-	// Creature — Human Knight
-	// 3/7
-	// Vigilance (Attacking doesn't cause this creature to tap.)
-	Register("Knight of the Tusk", func() *Card {
-		return NewCreature("Knight of the Tusk", "{4}{W}{W}", 3, 7,
-			WithSubTypes("Human", "Knight"),
-			WithKeyword(Vigilance),
 		)
 	})
 
@@ -671,17 +637,6 @@ func registerCreatures() {
 					}
 					return perm.ControllerID() == controllerID && perm.HasType(TypeCreature) && perm.CurrentPower(g) <= 2
 				}).AndConditionData(EventZoneChangeMatches{From: ZoneAny, To: ZoneBattlefield})),
-		)
-	})
-
-	// Mesa Unicorn {1}{W}
-	// Creature — Unicorn
-	// 2/2
-	// Lifelink (Damage dealt by this creature also causes you to gain that much life.)
-	Register("Mesa Unicorn", func() *Card {
-		return NewCreature("Mesa Unicorn", "{1}{W}", 2, 2,
-			WithSubTypes("Unicorn"),
-			WithKeyword(Lifelink),
 		)
 	})
 
@@ -886,15 +841,6 @@ func registerCreatures() {
 	})
 
 	// ===== BLUE CREATURES =====
-
-	// Aegis Turtle {U}
-	// Creature — Turtle
-	// 0/5
-	Register("Aegis Turtle", func() *Card {
-		return NewCreature("Aegis Turtle", "{U}", 0, 5,
-			WithSubTypes("Turtle"),
-		)
-	})
 
 	// Archaeomender {2}{U}
 	// Creature — Human Wizard
@@ -1311,17 +1257,6 @@ func registerCreatures() {
 					}
 					return nil
 				})),
-		)
-	})
-
-	// Murmuring Phantasm {1}{U}
-	// Creature — Spirit
-	// 0/5
-	// Defender
-	Register("Murmuring Phantasm", func() *Card {
-		return NewCreature("Murmuring Phantasm", "{1}{U}", 0, 5,
-			WithSubTypes("Spirit"),
-			WithKeyword(Defender),
 		)
 	})
 
@@ -2174,17 +2109,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Child of Night {1}{B}
-	// Creature — Vampire
-	// 2/1
-	// Lifelink
-	Register("Child of Night", func() *Card {
-		return NewCreature("Child of Night", "{1}{B}", 2, 1,
-			WithSubTypes("Vampire"),
-			WithKeyword(Lifelink),
-		)
-	})
-
 	// Corpse Hauler {1}{B}
 	// Creature — Human Rogue
 	// 2/1
@@ -2546,18 +2470,6 @@ func registerCreatures() {
 					}),
 				false,
 			)),
-		)
-	})
-
-	// Gifted Aetherborn {B}{B}
-	// Creature — Aetherborn Vampire
-	// 2/3
-	// Deathtouch, lifelink
-	Register("Gifted Aetherborn", func() *Card {
-		return NewCreature("Gifted Aetherborn", "{B}{B}", 2, 3,
-			WithSubTypes("Aetherborn", "Vampire"),
-			WithKeyword(Deathtouch),
-			WithKeyword(Lifelink),
 		)
 	})
 
@@ -3681,17 +3593,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Boggart Brute {2}{R}
-	// Creature — Goblin Warrior
-	// 3/2
-	// Menace (This creature can't be blocked except by two or more creatures.)
-	Register("Boggart Brute", func() *Card {
-		return NewCreature("Boggart Brute", "{2}{R}", 3, 2,
-			WithSubTypes("Goblin", "Warrior"),
-			WithKeyword(Menace),
-		)
-	})
-
 	// Borderland Marauder {1}{R}
 	// Creature — Human Warrior
 	// 1/2
@@ -3700,15 +3601,6 @@ func registerCreatures() {
 		return NewCreature("Borderland Marauder", "{1}{R}", 1, 2,
 			WithSubTypes("Human", "Warrior"),
 			WithStaticAbility(BoostSelf(2, 0, WhileSourceAttacking)),
-		)
-	})
-
-	// Borderland Minotaur {2}{R}{R}
-	// Creature — Minotaur Warrior
-	// 4/3
-	Register("Borderland Minotaur", func() *Card {
-		return NewCreature("Borderland Minotaur", "{2}{R}{R}", 4, 3,
-			WithSubTypes("Minotaur", "Warrior"),
 		)
 	})
 
@@ -4218,17 +4110,6 @@ func registerCreatures() {
 					}),
 				ManaCostOf("{1}{R}"),
 			),
-		)
-	})
-
-	// Lightning Elemental {3}{R}
-	// Creature — Elemental
-	// 4/1
-	// Haste (This creature can attack and {T} as soon as it comes under your control.)
-	Register("Lightning Elemental", func() *Card {
-		return NewCreature("Lightning Elemental", "{3}{R}", 4, 1,
-			WithSubTypes("Elemental"),
-			WithKeyword(Haste),
 		)
 	})
 
@@ -5047,17 +4928,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Brushstrider {1}{G}
-	// Creature — Beast
-	// 3/1
-	// Vigilance (Attacking doesn't cause this creature to tap.)
-	Register("Brushstrider", func() *Card {
-		return NewCreature("Brushstrider", "{1}{G}", 3, 1,
-			WithSubTypes("Beast"),
-			WithKeyword(Vigilance),
-		)
-	})
-
 	// Carven Caryatid {1}{G}{G}
 	// Creature — Spirit
 	// 2/5
@@ -5424,17 +5294,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Leaf Gilder {1}{G}
-	// Creature — Elf Druid
-	// 2/1
-	// {T}: Add {G}.
-	Register("Leaf Gilder", func() *Card {
-		return NewCreature("Leaf Gilder", "{1}{G}", 2, 1,
-			WithSubTypes("Elf", "Druid"),
-			WithManaAbility(Green),
-		)
-	})
-
 	// Nessian Hornbeetle {1}{G}
 	// Creature — Insect
 	// 2/2
@@ -5560,15 +5419,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Orazca Frillback {2}{G}
-	// Creature — Dinosaur
-	// 4/2
-	Register("Orazca Frillback", func() *Card {
-		return NewCreature("Orazca Frillback", "{2}{G}", 4, 2,
-			WithSubTypes("Dinosaur"),
-		)
-	})
-
 	// Overgrown Battlement {1}{G}
 	// Creature — Wall
 	// 0/4
@@ -5610,17 +5460,6 @@ func registerCreatures() {
 				CreateColoredToken("Cat", 2, 1, []Color{Black}, []CardType{TypeCreature}, []string{"Cat"}),
 				false,
 			)),
-		)
-	})
-
-	// Pouncing Cheetah {2}{G}
-	// Creature — Cat
-	// 3/2
-	// Flash
-	Register("Pouncing Cheetah", func() *Card {
-		return NewCreature("Pouncing Cheetah", "{2}{G}", 3, 2,
-			WithSubTypes("Cat"),
-			WithKeyword(Flash),
 		)
 	})
 
@@ -5718,15 +5557,6 @@ func registerCreatures() {
 					},
 				)
 			}()),
-		)
-	})
-
-	// Rumbling Baloth {2}{G}{G}
-	// Creature — Beast
-	// 4/4
-	Register("Rumbling Baloth", func() *Card {
-		return NewCreature("Rumbling Baloth", "{2}{G}{G}", 4, 4,
-			WithSubTypes("Beast"),
 		)
 	})
 
@@ -6058,19 +5888,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Wall of Vines {G}
-	// Creature — Plant Wall
-	// 0/3
-	// Defender (This creature can't attack.)
-	// Reach (This creature can block creatures with flying.)
-	Register("Wall of Vines", func() *Card {
-		return NewCreature("Wall of Vines", "{G}", 0, 3,
-			WithSubTypes("Plant", "Wall"),
-			WithKeyword(Defender),
-			WithKeyword(Reach),
-		)
-	})
-
 	// Wildheart Invoker {2}{G}{G}
 	// Creature — Elf Shaman
 	// 4/3
@@ -6175,15 +5992,6 @@ func registerCreatures() {
 					return nil
 				},
 			), false).AddTarget(TargetPermanent())),
-		)
-	})
-
-	// Fusion Elemental {W}{U}{B}{R}{G}
-	// Creature — Elemental
-	// 8/8
-	Register("Fusion Elemental", func() *Card {
-		return NewCreature("Fusion Elemental", "{W}{U}{B}{R}{G}", 8, 8,
-			WithSubTypes("Elemental"),
 		)
 	})
 

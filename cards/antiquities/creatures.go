@@ -596,17 +596,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Ornithopter {0}
-	// Artifact Creature — Thopter
-	// Flying
-	Register("Ornithopter", func() *Card {
-		return NewCreature("Ornithopter", "{0}", 0, 2,
-			WithSubTypes("Thopter"),
-			WithCardType(TypeArtifact),
-			WithKeyword(Flying),
-		)
-	})
-
 	// Primal Clay {4}
 	// Artifact Creature — Shapeshifter
 	// As Primal Clay enters the battlefield, it becomes your choice of a 3/3 artifact creature,
@@ -872,26 +861,4 @@ func registerCreatures() {
 		return c
 	})
 
-	// Wall of Spears {3}
-	// Artifact Creature — Wall
-	// Defender, first strike
-	Register("Wall of Spears", func() *Card {
-		return NewCreature("Wall of Spears", "{3}", 2, 3,
-			WithSubTypes("Wall"),
-			WithCardType(TypeArtifact),
-			WithKeyword(Defender),
-			WithKeyword(FirstStrike),
-		)
-	})
-
-	// Yotian Soldier {3}
-	// Artifact Creature — Soldier
-	// Vigilance
-	Register("Yotian Soldier", func() *Card {
-		return NewCreature("Yotian Soldier", "{3}", 1, 4,
-			WithSubTypes("Soldier"),
-			WithCardType(TypeArtifact),
-			WithKeyword(Vigilance),
-		)
-	})
 }

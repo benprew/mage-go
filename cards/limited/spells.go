@@ -208,12 +208,6 @@ func registerSpells() {
 
 	// ===== BLACK SPELLS =====
 
-	Register("Dark Ritual", func() *Card {
-		return NewInstant("Dark Ritual", "{B}",
-			NewSpellAbility(AddMana(Black, 3)),
-		)
-	})
-
 	Register("Terror", func() *Card {
 		return NewInstant("Terror", "{1}{B}",
 			NewTargetedSpell(TargetCreature(
@@ -298,18 +292,6 @@ func registerSpells() {
 	})
 
 	// ===== RED SPELLS =====
-
-	Register("Lightning Bolt", func() *Card {
-		return NewInstant("Lightning Bolt", "{R}",
-			NewTargetedSpell(TargetDamageAnyTarget(), LightningBoltEffect()),
-		)
-	})
-
-	Register("Shock", func() *Card {
-		return NewInstant("Shock", "{R}",
-			NewTargetedSpell(TargetDamageAnyTarget(), DealDamage(Fixed(2))),
-		)
-	})
 
 	// Fireball {X}{R}
 	// Sorcery

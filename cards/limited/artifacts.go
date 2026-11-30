@@ -11,27 +11,6 @@ func init() {
 }
 
 func registerArtifacts() {
-	// ===== MOX CYCLE =====
-
-	moxen := []struct {
-		name  string
-		color Color
-	}{
-		{"Mox Pearl", White},
-		{"Mox Sapphire", Blue},
-		{"Mox Jet", Black},
-		{"Mox Ruby", Red},
-		{"Mox Emerald", Green},
-	}
-
-	for _, m := range moxen {
-		name := m.name
-		color := m.color
-		Register(name, func() *Card {
-			return NewArtifact(name, "{0}", WithManaAbility(color))
-		})
-	}
-
 	// ===== MANA ARTIFACTS =====
 
 	Register("Black Lotus", func() *Card {
@@ -42,13 +21,6 @@ func registerArtifacts() {
 				Tap(),
 				WithCost(SacrificeSourceCost()),
 			),
-		)
-	})
-
-	Register("Sol Ring", func() *Card {
-		return NewArtifact("Sol Ring", "{1}",
-			// {T}: Add {C}{C}
-			WithMultiManaAbility(ManaProduction{Color: Colorless, Amount: 2}),
 		)
 	})
 

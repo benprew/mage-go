@@ -2678,18 +2678,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Rearing Embermare {4}{R}
-	// Creature — Horse Beast
-	// 4/5
-	// Reach, haste
-	Register("Rearing Embermare", func() *Card {
-		return NewCreature("Rearing Embermare", "{4}{R}", 4, 5,
-			WithSubTypes("Horse", "Beast"),
-			WithKeyword(Reach),
-			WithKeyword(Haste),
-		)
-	})
-
 	// Rubble Rouser {2}{R}
 	// Creature — Dwarf Sorcerer
 	// 1/4
@@ -3106,19 +3094,6 @@ func registerCreatures() {
 				ManaCostOf("{2}{G}"),
 				WithOncePerTurn(),
 			),
-		)
-	})
-
-	// Noxious Newt {1}{G}
-	// Creature — Salamander
-	// 1/2
-	// Deathtouch
-	// {T}: Add {G}.
-	Register("Noxious Newt", func() *Card {
-		return NewCreature("Noxious Newt", "{1}{G}", 1, 2,
-			WithSubTypes("Salamander"),
-			WithKeyword(Deathtouch),
-			WithManaAbility(Green),
 		)
 	})
 

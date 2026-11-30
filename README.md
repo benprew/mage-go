@@ -55,7 +55,10 @@ Use the sibling mtgish checkout to inspect card definitions from the mage-go roo
 ../mtgish/show_card "Sol Ring"
 ```
 
-The compiler in `pkg/mage/mtgish` consumes tagged JSON from `../mtgish/data/mtgish.lines.json`. Its rule coverage is still growing. Existing Go definitions in `cards/` supply cards during the migration.
+Migrated cards load when their set packages are imported. Each package embeds
+its records in `cards/<set>/mtgish.jsonl` and registers the compiled definitions
+as a batch. Use the Scryfall catalogs for printing metadata.
+[mtgish input format and source revision](pkg/mage/testdata/mtgish/README.md)
 
 Use Scryfall JSON for the expected set roster and Oracle text. The repo skills cover [rules and card support](.agents/skills/implement-engine/SKILL.md), [set implementation](.agents/skills/implement-set/SKILL.md), and [set validation](.agents/skills/validate-set/SKILL.md).
 

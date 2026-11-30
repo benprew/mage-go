@@ -709,15 +709,6 @@ func registerSpells() {
 		)
 	})
 
-	// Flame Lash {3}{R}
-	// Instant
-	// Flame Lash deals 4 damage to any target.
-	Register("Flame Lash", func() *Card {
-		return NewInstant("Flame Lash", "{3}{R}",
-			NewTargetedSpell(TargetDamageAnyTarget(), DealDamage(Fixed(4))),
-		)
-	})
-
 	// Flames of the Firebrand {2}{R}
 	// Sorcery
 	// Flames of the Firebrand deals 3 damage divided as you choose among one, two, or three targets.

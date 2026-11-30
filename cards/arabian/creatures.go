@@ -60,28 +60,11 @@ func registerCreatures() {
 		)
 	})
 
-	// Oracle: "Trample"
-	Register("Moorish Cavalry", func() *Card {
-		return NewCreature("Moorish Cavalry", "{2}{W}{W}", 3, 3,
-			WithSubTypes("Human", "Knight"),
-			WithKeyword(Trample),
-		)
-	})
-
 	// Oracle: "Protection from red"
 	Register("Repentant Blacksmith", func() *Card {
 		return NewCreature("Repentant Blacksmith", "{1}{W}", 1, 2,
 			WithSubTypes("Human"),
 			WithAbility(ProtectionFromColor(Red)),
-		)
-	})
-
-	// Oracle: "Trample; banding"
-	Register("War Elephant", func() *Card {
-		return NewCreature("War Elephant", "{3}{W}", 2, 2,
-			WithSubTypes("Elephant"),
-			WithKeyword(Trample),
-			WithKeyword(Banding),
 		)
 	})
 
@@ -95,14 +78,6 @@ func registerCreatures() {
 			WithStaticAbility(PreventFromAttackingIfDefendingPlayerControls(HasSubType("Island"))),
 			WithAbility(NewTriggered(EvtZoneChange, false, SacrificeSource()).AndConditionData(EventZoneChangeMatches{From: ZoneBattlefield, To: ZoneAny}).
 				AndConditionData(ControllerHasNoPermanentMatching{Filter: HasSubType("Island")})),
-		)
-	})
-
-	// Oracle: "Flying"
-	Register("Flying Men", func() *Card {
-		return NewCreature("Flying Men", "{U}", 1, 1,
-			WithSubTypes("Human"),
-			WithKeyword(Flying),
 		)
 	})
 
@@ -422,14 +397,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Oracle: "First strike"
-	Register("Stone-Throwing Devils", func() *Card {
-		return NewCreature("Stone-Throwing Devils", "{B}", 1, 1,
-			WithSubTypes("Devil"),
-			WithKeyword(FirstStrike),
-		)
-	})
-
 	// ===== RED CREATURES =====
 
 	// Oracle: "{1}{R}{R}, {T}: Gain control of target artifact for as long as you
@@ -471,14 +438,6 @@ func registerCreatures() {
 					g.SetMinimumLife(perm.ControllerID())
 					return nil
 				})),
-		)
-	})
-
-	// Oracle: "Flying"
-	Register("Bird Maiden", func() *Card {
-		return NewCreature("Bird Maiden", "{2}{R}", 1, 2,
-			WithSubTypes("Human", "Bird"),
-			WithKeyword(Flying),
 		)
 	})
 
@@ -766,12 +725,4 @@ func registerCreatures() {
 		)
 	})
 
-	// Oracle: "Flying"
-	Register("Dancing Scimitar", func() *Card {
-		return NewCreature("Dancing Scimitar", "{4}", 1, 5,
-			WithSubTypes("Spirit"),
-			WithCardType(TypeArtifact),
-			WithKeyword(Flying),
-		)
-	})
 }

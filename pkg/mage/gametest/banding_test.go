@@ -7,10 +7,6 @@ import (
 	"github.com/benprew/mage-go/pkg/mage/core"
 )
 
-func init() {
-	registerBandingTestCards()
-}
-
 func registerBandingTestCards() {
 	if !mage.CardRegistered("Benalish Hero") {
 		mage.Register("Benalish Hero", func() *mage.Card {

@@ -1,0 +1,2 @@
+{"_OracleCard":"Card","Name":"Icatian Phalanx","Typeline":{"Supertypes":[],"Cardtypes":["Creature"],"Subtypes":["Human","Soldier"]},"ManaCost":[{"_ManaSymbol":"ManaCostGeneric","args":4},{"_ManaSymbol":"ManaCostW"}],"Rules":[{"_Rule":"Banding"}],"CardPT":{"Power":2,"Toughness":4}}
+{"_OracleCard":"Card","Name":"Vodalian Soldiers","Typeline":{"Supertypes":[],"Cardtypes":["Creature"],"Subtypes":["Merfolk","Soldier"]},"ManaCost":[{"_ManaSymbol":"ManaCostGeneric","args":1},{"_ManaSymbol":"ManaCostU"}],"CardPT":{"Power":1,"Toughness":2}}
