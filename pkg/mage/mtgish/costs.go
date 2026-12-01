@@ -11,18 +11,16 @@ func compileCosts(raw json.RawMessage, path string) ([]mage.Cost, error) {
 	if err != nil {
 		return nil, err
 	}
+	var cost mage.Cost
 	switch node.Tag {
 	case "And":
-		var parts []json.RawMessage
-		if err := node.decodeArgs(&parts); err != nil {
+		parts, err := node.nonemptyArgs("expected at least one cost")
+		if err != nil {
 			return nil, err
-		}
-		if len(parts) == 0 {
-			return nil, node.errorAt(node.argsPath(), InvalidInput, "expected at least one cost")
 		}
 		costs := make([]mage.Cost, 0, len(parts))
 		for i, part := range parts {
-			child, err := compileCosts(part, indexPath(node.argsPath(), i))
+			child, err := compileCosts(part, node.argPath(i))
 			if err != nil {
 				return nil, err
 			}
@@ -30,35 +28,35 @@ func compileCosts(raw json.RawMessage, path string) ([]mage.Cost, error) {
 		}
 		return costs, nil
 	case "PayMana":
-		cost, err := compileManaPayment(node)
-		if err != nil {
-			return nil, err
-		}
-		return []mage.Cost{cost}, nil
+		cost, err = compileManaPayment(node)
+	case "RemoveCounters":
+		cost, err = compileRemoveCountersCost(node)
 	case "TapPermanent", "SacrificePermanent":
 		if err := requireNullaryTag(node.Args, "_Permanent", "ThisPermanent", node.argsPath()); err != nil {
 			return nil, err
 		}
 		if node.Tag == "TapPermanent" {
-			return []mage.Cost{mage.Tap()}, nil
+			cost = mage.Tap()
+		} else {
+			cost = mage.SacrificeSourceCost()
 		}
-		return []mage.Cost{mage.SacrificeSourceCost()}, nil
 	default:
 		return nil, node.unsupported()
 	}
+	if err != nil {
+		return nil, err
+	}
+	return []mage.Cost{cost}, nil
 }
 
 func compileManaPayment(node taggedNode) (*mage.ManaCostPayment, error) {
-	var raw []json.RawMessage
-	if err := node.decodeArgs(&raw); err != nil {
+	raw, err := node.nonemptyArgs("expected at least one mana symbol")
+	if err != nil {
 		return nil, err
-	}
-	if len(raw) == 0 {
-		return nil, node.errorAt(node.argsPath(), InvalidInput, "expected at least one mana symbol")
 	}
 	symbols := make([]MtgishManaSymbol, len(raw))
 	for i, part := range raw {
-		path := indexPath(node.argsPath(), i)
+		path := node.argPath(i)
 		symbol, err := decodeManaSymbol(part, path)
 		if err != nil {
 			return nil, err

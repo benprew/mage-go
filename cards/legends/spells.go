@@ -140,15 +140,6 @@ func registerSpells() {
 		)
 	})
 
-	// Darkness {B}
-	// Instant
-	// Prevent all combat damage that would be dealt this turn.
-	Register("Darkness", func() *Card {
-		return NewInstant("Darkness", "{B}",
-			NewSpellAbility(PreventAllCombatDamage()),
-		)
-	})
-
 	// Disharmony {2}{R}
 	// Instant
 	// Cast this spell only during combat before blockers are declared.
@@ -614,15 +605,6 @@ func registerSpells() {
 					return nil
 				},
 			)),
-		)
-	})
-
-	// Holy Day {W}
-	// Instant
-	// Prevent all combat damage that would be dealt this turn.
-	Register("Holy Day", func() *Card {
-		return NewInstant("Holy Day", "{W}",
-			NewSpellAbility(PreventAllCombatDamage()),
 		)
 	})
 

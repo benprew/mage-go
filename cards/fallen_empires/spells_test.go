@@ -38,7 +38,7 @@ func TestIcatianTown_CreateFourTokens(t *testing.T) {
 	g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Icatian Town")
 	g.StopAt(1, core.BeginCombat)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Citizen", 4)
+	g.AssertPermanentCount(gametest.PlayerA, "Citizen Token", 4)
 }
 
 func TestGoblinGrenade_SacrificesGoblinAndDealsFive(t *testing.T) {

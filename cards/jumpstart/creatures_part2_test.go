@@ -416,7 +416,7 @@ func TestGoblinInstigator_CreatesGoblinToken(t *testing.T) {
 	g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Goblin Instigator")
 	g.StopAt(1, core.EndStep)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Goblin", 1)
+	g.AssertPermanentCount(gametest.PlayerA, "Goblin Token", 1)
 }
 func TestGoblinShortcutter_PreventsBlocking(t *testing.T) {
 	g := gametest.NewTestGame(t)

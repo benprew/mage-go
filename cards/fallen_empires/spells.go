@@ -50,15 +50,6 @@ func registerSpells() {
 		)
 	}))
 
-	// Icatian Town {5}{W}
-	// Sorcery
-	// Create four 1/1 white Citizen creature tokens.
-	Register("Icatian Town", withExpansion(func() *Card {
-		return NewSorcery("Icatian Town", "{5}{W}",
-			NewSpellAbility(CreateTokens(4, "Citizen", 1, 1, []CardType{TypeCreature}, []string{"Citizen"})),
-		)
-	}))
-
 	// Soul Exchange {B}{B}
 	// Sorcery
 	// As an additional cost to cast this spell, exile a creature you control.

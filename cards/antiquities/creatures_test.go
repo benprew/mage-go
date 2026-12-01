@@ -1094,6 +1094,21 @@ func TestTriskelion(t *testing.T) {
 		g.AssertCounterCount(gametest.PlayerA, "Triskelion", core.P1P1, 2)
 	})
 
+	t.Run("ability resolves after removing the counter makes damage lethal", func(t *testing.T) {
+		g := gametest.NewTestGame(t)
+		id := g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Triskelion")
+		controller := g.GetPlayer(gametest.PlayerA).PlayerID()
+		opponent := g.GetPlayer(gametest.PlayerB)
+		g.DealDamageToPermanent(g.FindPermanent(id), 3, uuid.Nil())
+		if err := g.ActivateAbilityByIndex(controller, id, 1, []uuid.UUID{opponent.PlayerID()}); err != nil {
+			t.Fatal(err)
+		}
+		g.CheckStateBasedActions()
+		g.AssertGraveyardCount(gametest.PlayerA, "Triskelion", 1)
+		g.ResolveStack()
+		g.AssertLife(gametest.PlayerB, 19)
+	})
+
 	t.Run("Meekstone sees the power change when the cost is paid", func(t *testing.T) {
 		g := gametest.NewTestGame(t)
 		triskelionID := g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Triskelion")

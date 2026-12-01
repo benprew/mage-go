@@ -122,7 +122,7 @@ func TestPenumbraBobcat_CreatesTokenOnDeath(t *testing.T) {
 	g.Block(1, gametest.PlayerB, "Craw Wurm", "Penumbra Bobcat")
 	g.StopAt(1, core.PostcombatMain)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Cat", 1)
+	g.AssertPermanentCount(gametest.PlayerA, "Cat Token", 1)
 }
 func TestPerilousMyr_DealsTwoOnDeath(t *testing.T) {
 	g := gametest.NewTestGame(t)

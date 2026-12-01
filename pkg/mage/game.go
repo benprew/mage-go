@@ -374,6 +374,22 @@ func (g *Game) PutTokenOnBattlefield(card *Card, controller uuid.UUID) *Permanen
 }
 
 func (g *Game) putOnBattlefield(card *Card, controller uuid.UUID, colors *[]Color, colorSourceID uuid.UUID, isToken bool, entryOptions ...battlefieldEntryOptions) *Permanent {
+	options := battlefieldEntryOptions{from: ZoneAny}
+	if len(entryOptions) > 0 {
+		options = entryOptions[0]
+	}
+	perm := g.prepareBattlefieldEntry(card, controller, colors, isToken, options)
+	if perm == nil {
+		return nil
+	}
+	g.addBattlefieldEntry(perm, colors, colorSourceID, options.worldTime)
+	g.runBattlefieldEntryEffects(perm, controller)
+	g.effects.Apply(g)
+	g.fireBattlefieldEntry(perm, controller, options.from)
+	return perm
+}
+
+func (g *Game) prepareBattlefieldEntry(card *Card, controller uuid.UUID, colors *[]Color, isToken bool, options battlefieldEntryOptions) *Permanent {
 	if card.HasType(TypeLand) && g.effects.Rules.LandsCantEnter() {
 		return nil
 	}
@@ -419,38 +435,28 @@ func (g *Game) putOnBattlefield(card *Card, controller uuid.UUID, colors *[]Colo
 	}
 
 	// EntersTapped keyword check — consumed on entry, attr cleared immediately after.
-	if (len(entryOptions) > 0 && entryOptions[0].tapped) || perm.HasKeyword(EntersTapped) || g.effects.Rules.ShouldEnterTapped(perm) {
+	if options.tapped || perm.HasKeyword(EntersTapped) || g.effects.Rules.ShouldEnterTapped(perm) {
 		perm.Tapped = true
 		perm.RevokeBaseAttr(EntersTapped)
 	}
 
-	// Add X counters if configured (replacement effect, not a trigger).
-	// Routed through AddCountersWithReplacement so ETB-additional counter
-	// effects (Oona's Blackguard) and counter doublers (Branching Evolution)
-	// can intercept the placement.
+	// Other replacement effects can change the counters a permanent enters with.
+	baseCtrTypes := map[CounterType]bool{}
 	for _, a := range perm.RuntimeAbilities {
-		if xc, ok := a.(*EntersWithXCountersAbility); ok && g.resolution.X() > 0 {
-			g.AddCountersWithReplacement(perm, xc.CounterType, g.resolution.X(), perm.ID(), true)
-			break
+		if xc, ok := a.(*EntersWithXCountersAbility); ok && options.castX > 0 {
+			g.AddCountersWithReplacement(perm, xc.CounterType, options.castX, perm.ID(), true)
+			baseCtrTypes[xc.CounterType] = true
 		}
 	}
-
-	// Add fixed N counters if configured (replacement effect, not a trigger).
-	baseCtrTypes := map[CounterType]bool{}
 	if perm.Card.baseLoyalty > 0 {
 		g.AddCountersWithReplacement(perm, Loyalty, perm.Card.baseLoyalty, perm.ID(), true)
 		baseCtrTypes[Loyalty] = true
 	}
 
 	for _, a := range perm.RuntimeAbilities {
-		if nc, ok := a.(*EntersWithNCountersAbility); ok {
+		if nc, ok := a.(*EntersWithNCountersAbility); ok && nc.Count > 0 {
 			g.AddCountersWithReplacement(perm, nc.CounterType, nc.Count, perm.ID(), true)
 			baseCtrTypes[nc.CounterType] = true
-		}
-	}
-	for _, a := range perm.RuntimeAbilities {
-		if xc, ok := a.(*EntersWithXCountersAbility); ok {
-			baseCtrTypes[xc.CounterType] = true
 		}
 	}
 
@@ -502,8 +508,12 @@ func (g *Game) putOnBattlefield(card *Card, controller uuid.UUID, colors *[]Colo
 		}
 	}
 
-	if len(entryOptions) > 0 && entryOptions[0].worldTime != nil {
-		g.zones.addPermanent(perm, entryOptions[0].worldTime)
+	return perm
+}
+
+func (g *Game) addBattlefieldEntry(perm *Permanent, colors *[]Color, colorSourceID uuid.UUID, worldTime *uint64) {
+	if worldTime != nil {
+		g.zones.addPermanent(perm, worldTime)
 	} else {
 		g.zones.AddPermanent(perm)
 	}
@@ -511,16 +521,16 @@ func (g *Game) putOnBattlefield(card *Card, controller uuid.UUID, colors *[]Colo
 		g.effects.Add(permanentColorEffect(perm, *colors), colorSourceID)
 	}
 
-	// Register continuous effects from static abilities
 	for abilityIndex, a := range perm.RuntimeAbilities {
 		if sa, ok := a.(*StaticAbilityHolder); ok {
 			for effectIndex, e := range sa.Effects {
-
 				g.effects.addPrinted(e, perm.ID(), abilityIndex, effectIndex)
 			}
 		}
 	}
+}
 
+func (g *Game) runBattlefieldEntryEffects(perm *Permanent, controller uuid.UUID) {
 	// Run unconditional ETB effects (e.g. Primal Clay mode choice)
 	for _, a := range perm.RuntimeAbilities {
 		if etb, ok := a.(*ETBEffectAbility); ok {
@@ -535,13 +545,9 @@ func (g *Game) putOnBattlefield(card *Card, controller uuid.UUID, colors *[]Colo
 			break
 		}
 	}
+}
 
-	g.effects.Apply(g)
-
-	from := ZoneAny
-	if len(entryOptions) > 0 {
-		from = entryOptions[0].from
-	}
+func (g *Game) fireBattlefieldEntry(perm *Permanent, controller uuid.UUID, from Zone) {
 	g.FireEvent(GameEvent{
 		Type:     EvtZoneChange,
 		SourceID: perm.ID(),
@@ -550,8 +556,39 @@ func (g *Game) putOnBattlefield(card *Card, controller uuid.UUID, colors *[]Colo
 		FromZone: from,
 		ToZone:   ZoneBattlefield,
 	})
+}
 
-	return perm
+func (g *Game) putTokensOnBattlefield(count int, build func() *Card, controller uuid.UUID) {
+	if count == 1 {
+		g.PutTokenOnBattlefield(build(), controller)
+		return
+	}
+	if count <= 0 {
+		return
+	}
+	entries := make([]*Permanent, 0, count)
+	for range count {
+		card := build()
+		card.SetOwner(controller)
+		if perm := g.prepareBattlefieldEntry(card, controller, nil, true, battlefieldEntryOptions{}); perm != nil {
+			entries = append(entries, perm)
+		}
+	}
+	if len(entries) == 0 {
+		return
+	}
+	// Entry triggers check the battlefield after all tokens enter.
+	var worldTime uint64
+	for _, perm := range entries {
+		g.addBattlefieldEntry(perm, nil, uuid.Nil(), &worldTime)
+	}
+	for _, perm := range entries {
+		g.runBattlefieldEntryEffects(perm, controller)
+	}
+	g.effects.Apply(g)
+	for _, perm := range entries {
+		g.fireBattlefieldEntry(perm, controller, ZoneAny)
+	}
 }
 
 // PutOnBattlefieldAttacking (CR 508.4) puts a creature onto the battlefield and
@@ -2149,7 +2186,8 @@ func (g *Game) ResolveStackObject(obj *StackObject) {
 	if obj.Card != nil && !obj.IsAbility {
 		// Permanents go to the battlefield instead
 		if obj.Card.HasType(TypeCreature) || obj.Card.HasType(TypeArtifact) || obj.Card.HasType(TypeEnchantment) || obj.Card.HasType(TypePlaneswalker) {
-			perm := g.putOnBattlefield(obj.Card, obj.Controller, obj.ColorOverride, obj.SourceID, false)
+			perm := g.putOnBattlefield(obj.Card, obj.Controller, obj.ColorOverride, obj.SourceID, false,
+				battlefieldEntryOptions{from: ZoneAny, castX: obj.XValue})
 			if perm != nil {
 				g.bindDamageSourceSpell(obj.ID, perm.incarnationID)
 			}

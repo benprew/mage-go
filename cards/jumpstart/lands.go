@@ -72,26 +72,6 @@ func registerLands() {
 		)
 	})
 
-	// Mirrodin's Core
-	// Land
-	// {T}: Add {C}.
-	// {T}: Put a charge counter on this land.
-	// {T}, Remove a charge counter from this land: Add one mana of any color.
-	Register("Mirrodin's Core", func() *Card {
-		return NewLand("Mirrodin's Core",
-			WithManaAbility(Colorless),
-			WithActivatedAbility(
-				AddCounters(Charge, Fixed(1)).Targeting(ToSource()),
-				Tap(),
-			),
-			WithActivatedAbility(
-				AddAnyMana(1, Colorless),
-				Tap(),
-				WithCost(RemoveCountersCost(Charge, 1)),
-			),
-		)
-	})
-
 	// Phyrexian Tower
 	// Legendary Land
 	// {T}: Add {C}.

@@ -1,12 +1,14 @@
 package mtgish_test
 
 import (
+	"fmt"
 	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/benprew/mage-go/pkg/mage"
 	"github.com/benprew/mage-go/pkg/mage/core"
@@ -16,7 +18,7 @@ var (
 	oracleEnterTapped = regexp.MustCompile(`^(?:This .+|[A-Z].+) enters tapped\.$`)
 	oracleWaiver      = regexp.MustCompile(`^Creatures with ([a-z]+walk) can be blocked as though they didn't have [a-z]+walk\.$`)
 	oracleRampage     = regexp.MustCompile(`(?i)^rampage [0-9]+$`)
-	oracleBoost       = regexp.MustCompile(`(?im)\bgets? ([+-][0-9]+)/([+-][0-9]+)( until end of turn)?(?: and (?:has|have) [a-z -]+)?\.$`)
+	oracleBoost       = regexp.MustCompile(`(?im)\bgets? ([+-][0-9]+)/([+-][0-9]+)( until end of turn)?(?: and (?:has|have|gains?) [a-z -]+)?\.$`)
 	oracleGrant       = regexp.MustCompile(`(?im)\b(?:has|have|gains?) ([a-z -]+?)( until end of turn)?\.$`)
 	oracleAnyMana     = regexp.MustCompile(`(?i)^add (one|two|three|four|five|[0-9]+) mana of any (?:one )?color\.$`)
 	oracleDraw        = regexp.MustCompile(`(?im)^(?:target player draws|you draw|draw) (a|one|two|three|four|five|[0-9]+) cards?\b`)
@@ -26,9 +28,9 @@ var (
 	oracleCounter     = regexp.MustCompile(`(?i)^counter target (?:[a-z]+ )?spell\.$`)
 	oracleReturn      = regexp.MustCompile(`(?i)^return target [a-z -]+ (?:to its owner's hand|from your graveyard to your hand)\.$`)
 	oracleUpkeep      = regexp.MustCompile(`^At the beginning of your upkeep, (.+)$`)
-	oracleEntry       = regexp.MustCompile(`^When .+ enters, (.+)$`)
+	oracleEntry       = regexp.MustCompile(`^When(?:ever)? .+ enters(?: the battlefield)?, (.+)$`)
 	oracleDeath       = regexp.MustCompile(`^When(?:ever)? .+ dies, (.+)$`)
-	oracleCast        = regexp.MustCompile(`^Whenever (?:a player|you) casts? an? (?:.+ )?spell, (.+)$`)
+	oracleCast        = regexp.MustCompile(`^Whenever (?:a player|you) casts? an? (?:.+ )?spell(?: that's .*?)?, (.+)$`)
 	oracleCircle      = regexp.MustCompile(`^The next time a (white|blue|black|red|green) source of your choice would deal damage to you this turn, prevent that damage\.$`)
 )
 
@@ -55,8 +57,16 @@ func readExtendedOracleKeyword(text string) (oracleRule, bool) {
 }
 
 func readExtendedOracleRule(text string) (oracleRule, bool) {
+	if condition, _, ok := strings.Cut(text, ", "); ok && strings.HasPrefix(condition, "When") {
+		if strings.HasPrefix(condition, "Whenever one or more ") || strings.Contains(condition, " enters") && strings.Contains(condition, " or ") {
+			return oracleRule{}, false
+		}
+	}
 	if oracleEnterTapped.MatchString(text) {
 		return oracleRule{kind: core.AbilityStatic, keyword: core.AttrEntersTapped, text: text}, true
+	}
+	if oracleEntryCounters.MatchString(text) {
+		return oracleRule{kind: core.AbilityStatic, text: text}, true
 	}
 	if oracleWaiver.MatchString(text) {
 		return oracleRule{kind: core.AbilityStatic, text: text}, true
@@ -66,6 +76,7 @@ func readExtendedOracleRule(text string) (oracleRule, bool) {
 	}
 	kind := core.AbilitySpell
 	effect := text
+	temporary := strings.Contains(strings.ToLower(text), "until end of turn")
 	if _, actions, ok := splitOracleActivation(text); ok {
 		effect = actions
 		kind = core.AbilityActivated
@@ -74,9 +85,9 @@ func readExtendedOracleRule(text string) (oracleRule, bool) {
 		if oracleAddMana.MatchString(first) || oracleAnyMana.MatchString(first) {
 			kind = core.AbilityMana
 		}
-	} else if boost := oracleBoost.FindStringSubmatch(text); boost != nil && boost[3] == "" {
+	} else if !temporary && oracleBoost.MatchString(text) {
 		return oracleRule{kind: core.AbilityStatic, text: text}, true
-	} else if grant := oracleGrant.FindStringSubmatch(text); grant != nil && grant[2] == "" {
+	} else if grant := oracleGrant.FindStringSubmatch(text); grant != nil && !temporary {
 		known := true
 		for keyword := range strings.SplitSeq(grant[1], " and ") {
 			_, ok := readExtendedOracleKeyword(keyword)
@@ -95,7 +106,7 @@ func readExtendedOracleRule(text string) (oracleRule, bool) {
 
 func splitOracleActivation(text string) (string, string, bool) {
 	cost, effect, ok := strings.Cut(text, ": ")
-	return cost, effect, ok && (strings.HasPrefix(cost, "{") || strings.HasPrefix(cost, "Sacrifice "))
+	return cost, effect, ok && (strings.HasPrefix(cost, "{") || strings.HasPrefix(cost, "Sacrifice ") || oracleRemoveCounter.MatchString(cost))
 }
 
 func oracleTriggerBody(text string) (core.EventType, string, bool) {
@@ -117,6 +128,7 @@ func isExtendedOracleAction(text string) bool {
 	for _, pattern := range []*regexp.Regexp{
 		oracleAddMana, oracleAnyMana, oracleBoost, oracleGrant, oracleDraw, oracleLife,
 		oracleDamageTo, oracleDestroy, oracleCounter, oracleReturn, oracleCircle,
+		oraclePutCounters, oracleCreateToken, oraclePreventCombat,
 	} {
 		if pattern.MatchString(text) {
 			return true
@@ -170,13 +182,15 @@ func checkExtendedCorpusCard(t *testing.T, g *mage.Game, card *mage.Card, rules 
 		default:
 			if action, ok := ability.(*mage.ActionDefinition); ok {
 				body := rule.text
+				var costText string
 				if cost, effect, ok := splitOracleActivation(rule.text); ok {
 					checkOracleActivationCost(t, cost, action.Costs())
+					costText = cost
 					body = effect
 				}
 				checkOracleEffects(t, action.Effects(), action.Targets(), body, rule)
 				if rule.kind == core.AbilityMana {
-					checkOracleManaAction(t, card, i, body, rule.mana, action.Costs())
+					checkOracleManaAction(t, card, i, body, rule.mana, action.Costs(), costText)
 				}
 			}
 		}
@@ -219,7 +233,7 @@ func checkOracleUpkeepPayment(t *testing.T, card *mage.Card, payment string) {
 	}
 }
 
-func checkOracleManaAction(t *testing.T, card *mage.Card, index int, effect string, fixed []core.Color, costs []mage.Cost) {
+func checkOracleManaAction(t *testing.T, card *mage.Card, index int, effect string, fixed []core.Color, costs []mage.Cost, costText string) {
 	t.Helper()
 	var choice int
 	first, _, _ := strings.Cut(effect, ". ")
@@ -246,6 +260,11 @@ func checkOracleManaAction(t *testing.T, card *mage.Card, index int, effect stri
 	for _, cost := range costs {
 		if mana, ok := cost.(*mage.ManaCostPayment); ok {
 			fundCorpusSpell(a, mana.MC)
+		}
+	}
+	for part := range strings.SplitSeq(costText, ", ") {
+		if match := oracleRemoveCounter.FindStringSubmatch(part); match != nil {
+			g.AddCountersWithReplacement(source, oracleCounterType(t, match[2]), oracleCount(match[1]), uuid.Nil(), false)
 		}
 	}
 	if err := g.ActivateAbilityByIndex(a.PlayerID(), source.ID(), index, nil); err != nil {
@@ -297,6 +316,10 @@ func checkOracleEnchant(t *testing.T, g *mage.Game, card *mage.Card, text string
 
 func checkOracleStatic(t *testing.T, ability mage.Ability, text string) {
 	t.Helper()
+	if match := oracleEntryCounters.FindStringSubmatch(text); match != nil {
+		checkOracleEntryCounters(t, ability, match)
+		return
+	}
 	if quality, ok := strings.CutPrefix(strings.ToLower(text), "protection from "); ok {
 		protection, ok := ability.(*mage.ProtectionAbility)
 		if !ok {
@@ -331,7 +354,7 @@ func checkOracleStatic(t *testing.T, ability mage.Ability, text string) {
 
 func checkOracleActivationCost(t *testing.T, text string, costs []mage.Cost) {
 	t.Helper()
-	var mana string
+	var mana, remove string
 	var tap, sacrifice bool
 	for part := range strings.SplitSeq(text, ", ") {
 		switch {
@@ -339,6 +362,9 @@ func checkOracleActivationCost(t *testing.T, text string, costs []mage.Cost) {
 			tap = true
 		case strings.HasPrefix(part, "Sacrifice "):
 			sacrifice = true
+		case oracleRemoveCounter.MatchString(part):
+			match := oracleRemoveCounter.FindStringSubmatch(part)
+			remove = fmt.Sprintf("Remove %d %s counter(s)", oracleCount(match[1]), oracleCounterType(t, match[2]))
 		case part != "" && corpusManaCost.MatchString(part):
 			mana += part
 		default:
@@ -358,12 +384,14 @@ func checkOracleActivationCost(t *testing.T, text string, costs []mage.Cost) {
 				tap = false
 			case "Sacrifice ~":
 				sacrifice = false
+			case remove:
+				remove = ""
 			default:
 				t.Errorf("unexpected activation cost %q", cost.Text())
 			}
 		}
 	}
-	if mana != "" || tap || sacrifice || len(costs) != len(strings.Split(text, ", ")) {
+	if mana != "" || remove != "" || tap || sacrifice || len(costs) != len(strings.Split(text, ", ")) {
 		t.Errorf("activation costs do not match %q", text)
 	}
 }
@@ -445,6 +473,13 @@ func checkOracleEffects(t *testing.T, effects []mage.Effect, targets []mage.Targ
 	}) {
 		t.Errorf("missing chosen %s source prevention", m[1])
 	}
+	if oraclePreventCombat.MatchString(text) && !slices.ContainsFunc(effects, func(e mage.Effect) bool {
+		return e.Text() == "prevent all combat damage that would be dealt this turn"
+	}) {
+		t.Error("missing combat damage prevention")
+	}
+	checkOracleCounterEffects(t, effects, text, len(targets) > 0)
+	checkOracleTokenEffects(t, effects, text)
 }
 
 func oracleCount(text string) int {

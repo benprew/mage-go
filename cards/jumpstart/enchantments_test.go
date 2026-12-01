@@ -151,7 +151,7 @@ func TestKnightlyValor(t *testing.T) {
 		g.Execute()
 		g.AssertPowerToughness(gametest.PlayerA, "Grizzly Bears", 4, 4)
 		g.AssertHasAbility(gametest.PlayerA, "Grizzly Bears", core.Vigilance, true)
-		g.AssertPermanentCount(gametest.PlayerA, "Knight", 1)
+		g.AssertPermanentCount(gametest.PlayerA, "Knight Token", 1)
 	})
 }
 
@@ -211,7 +211,7 @@ func TestZendikarsRoil(t *testing.T) {
 		g.AddCard(core.ZoneHand, gametest.PlayerA, "Forest")
 		g.StopAt(1, core.EndStep)
 		g.Execute()
-		g.AssertPermanentCount(gametest.PlayerA, "Elemental", 1)
+		g.AssertPermanentCount(gametest.PlayerA, "Elemental Token", 1)
 	})
 }
 
@@ -619,7 +619,7 @@ func TestBlessedSanctuary_TokenETBDoesNotTrigger(t *testing.T) {
 	g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Sporemound")
 	g.StopAt(1, core.PostcombatMain)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Saproling", 1)
+	g.AssertPermanentCount(gametest.PlayerA, "Saproling Token", 1)
 	// Exactly one Unicorn (from nontoken Sporemound ETB), zero from the Saproling token.
 	g.AssertPermanentCount(gametest.PlayerA, "Unicorn", 1)
 }

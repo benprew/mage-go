@@ -126,11 +126,15 @@
 // of existing constructors remain available. DrawForPlayers avoids a name
 // conflict with the Draw step constant. [ObjectFilter] evaluates shared card
 // and permanent characteristics in zone queries.
+// [ObjectHasCounter] tests current or last-known counter state on a permanent.
 // [ManaProducer] and [ManaProductionEffect] supply common mana output metadata.
 //
 // Effects that change their source must retain its incarnation. Use
 // [Game.ResolvingSourcePermanent] for legacy callbacks. Explicit object effects
 // check the source snapshot before they change a permanent.
+// [OtherThan] with [SourceObject] uses the source incarnation during resolution.
+// [EntersWithXCounters] uses the X value of the spell that becomes the permanent.
+// [CreateColoredTokens] puts the tokens onto the battlefield together.
 //
 // # Controllers and Layer 2
 //

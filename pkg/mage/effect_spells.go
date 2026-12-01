@@ -114,32 +114,17 @@ type createTokenEffect struct {
 	keywords  []Keyword
 	colors    []Color
 	abilities []Ability
-	count     int // 0 means 1
+	count     int
 }
 
 // CreateToken creates an effect that puts a token creature onto the battlefield.
 func CreateToken(name string, power, toughness int, types []CardType, subTypes []string, keywords ...Keyword) Effect {
-	return &createTokenEffect{
-		name:      name,
-		power:     power,
-		toughness: toughness,
-		types:     types,
-		subTypes:  subTypes,
-		keywords:  keywords,
-	}
+	return CreateColoredTokens(1, name, power, toughness, nil, types, subTypes, keywords...)
 }
 
 // CreateTokens creates an effect that puts N token creatures onto the battlefield.
 func CreateTokens(count int, name string, power, toughness int, types []CardType, subTypes []string, keywords ...Keyword) Effect {
-	return &createTokenEffect{
-		name:      name,
-		power:     power,
-		toughness: toughness,
-		types:     types,
-		subTypes:  subTypes,
-		keywords:  keywords,
-		count:     count,
-	}
+	return CreateColoredTokens(max(1, count), name, power, toughness, nil, types, subTypes, keywords...)
 }
 
 // TokenWithAbilities decorates a token-creation effect (CreateToken /
@@ -166,19 +151,29 @@ func TokenWithAbilities(base Effect, abilities ...Ability) Effect {
 
 // CreateColoredToken creates an effect that puts a colored token creature onto the battlefield.
 func CreateColoredToken(name string, power, toughness int, colors []Color, types []CardType, subTypes []string, keywords ...Keyword) Effect {
+	return CreateColoredTokens(1, name, power, toughness, colors, types, subTypes, keywords...)
+}
+
+// CreateColoredTokens creates count tokens with the supplied characteristics in one event.
+func CreateColoredTokens(count int, name string, power, toughness int, colors []Color, types []CardType, subTypes []string, keywords ...Keyword) Effect {
 	return &createTokenEffect{
 		name:      name,
 		power:     power,
 		toughness: toughness,
-		types:     types,
-		subTypes:  subTypes,
-		keywords:  keywords,
-		colors:    colors,
+		types:     slices.Clone(types),
+		subTypes:  slices.Clone(subTypes),
+		keywords:  slices.Clone(keywords),
+		colors:    slices.Clone(colors),
+		count:     count,
 	}
 }
 
 func (e *createTokenEffect) Text() string {
-	return fmt.Sprintf("create a %d/%d %s token", e.power, e.toughness, e.name)
+	name := strings.TrimSuffix(e.name, " Token")
+	if e.count == 1 {
+		return fmt.Sprintf("create a %d/%d %s token", e.power, e.toughness, name)
+	}
+	return fmt.Sprintf("create %d %d/%d %s tokens", e.count, e.power, e.toughness, name)
 }
 func (e *createTokenEffect) Properties() EffectProperties {
 	return EffectProperties{Outcome: OutcomeBenefit, TokenPower: e.power, TokenToughness: e.toughness}
@@ -523,18 +518,13 @@ func (e *addAnyManaEffect) Apply(ctx *EffectContext) error {
 }
 
 func (e *createTokenEffect) Apply(ctx *EffectContext) error {
-	count := e.count
-	if count <= 0 {
-		count = 1
-	}
-	for i := 0; i < count; i++ {
+	ctx.Game.putTokensOnBattlefield(e.count, func() *Card {
 		token := NewToken(e.name, e.power, e.toughness, e.types, e.subTypes, e.colors, e.keywords...)
-		token.SetOwner(ctx.Controller)
 		for _, a := range e.abilities {
 			token.AddAbility(a)
 		}
-		ctx.Game.PutTokenOnBattlefield(token, ctx.Controller)
-	}
+		return token
+	}, ctx.Controller)
 	return nil
 }
 

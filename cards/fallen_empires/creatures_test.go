@@ -641,7 +641,7 @@ func TestThallid_CreatesSaproling(t *testing.T) {
 	g.ActivateAbility(1, PrecombatMain, gametest.PlayerA, "Thallid")
 	g.StopAt(1, EndStep)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Saproling", 1)
+	g.AssertPermanentCount(gametest.PlayerA, "Saproling Token", 1)
 	g.AssertCounterCount(gametest.PlayerA, "Thallid", Spore, 0)
 }
 
@@ -653,7 +653,7 @@ func TestThallid_CantActivateWithoutCounters(t *testing.T) {
 	g.ActivateAbility(1, PrecombatMain, gametest.PlayerA, "Thallid")
 	g.StopAt(1, EndStep)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Saproling", 0) // can't activate
+	g.AssertPermanentCount(gametest.PlayerA, "Saproling Token", 0) // can't activate
 	g.AssertCounterCount(gametest.PlayerA, "Thallid", Spore, 2)
 }
 

@@ -749,23 +749,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Triskelion {6}
-	// Artifact Creature — Construct
-	// Triskelion enters the battlefield with three +1/+1 counters on it.
-	// Remove a +1/+1 counter from Triskelion: It deals 1 damage to any target.
-	Register("Triskelion", func() *Card {
-		return NewCreature("Triskelion", "{6}", 1, 1,
-			WithSubTypes("Construct"),
-			WithCardType(TypeArtifact),
-			WithAbility(EntersWithNCounters(P1P1, 3)),
-			WithActivatedAbility(
-				DealDamage(Fixed(1)),
-				RemoveCountersCost(P1P1, 1),
-				WithTarget(TargetDamageAnyTarget()),
-			),
-		)
-	})
-
 	// Urza's Avenger {6}
 	// Artifact Creature — Shapeshifter
 	// {0}: Urza's Avenger gets -1/-1 and gains your choice of banding, flying, first strike,

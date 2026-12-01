@@ -1714,22 +1714,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Boris Devilboon {3}{B}{R}
-	// Legendary Creature — Zombie Wizard
-	// 2/2
-	// {2}{B}{R}, {T}: Create a 1/1 black and red Demon creature token named Minor Demon.
-	Register("Boris Devilboon", func() *Card {
-		return NewCreature("Boris Devilboon", "{3}{B}{R}", 2, 2,
-			WithSubTypes("Zombie", "Wizard"),
-			WithSuperTypes(SuperLegendary),
-			WithActivatedAbility(
-				CreateColoredToken("Minor Demon", 1, 1, []Color{Black, Red}, []CardType{TypeCreature}, []string{"Demon"}),
-				ManaCostOf("{2}{B}{R}"),
-				WithCost(Tap()),
-			),
-		)
-	})
-
 	// Dakkon Blackblade {2}{W}{U}{U}{B}
 	// Legendary Creature — Human Warrior
 	// */*

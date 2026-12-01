@@ -230,20 +230,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Blessed Spirits {2}{W}
-	// Creature — Spirit
-	// 2/2
-	// Flying
-	// Whenever you cast an enchantment spell, put a +1/+1 counter on this creature.
-	Register("Blessed Spirits", func() *Card {
-		return NewCreature("Blessed Spirits", "{2}{W}", 2, 2,
-			WithSubTypes("Spirit"),
-			WithKeyword(Flying),
-			WithAbility(WheneverEnchantmentCastTrigger(
-				AddCounters(P1P1, Fixed(1)).Targeting(ToSource()), false)),
-		)
-	})
-
 	// Brightmare {2}{W}
 	// Creature — Unicorn
 	// 2/3
@@ -602,69 +588,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Mikaeus, the Lunarch {X}{W}
-	// Legendary Creature — Human Cleric
-	// 0/0
-	// Mikaeus enters with X +1/+1 counters on it.
-	// {T}: Put a +1/+1 counter on Mikaeus.
-	// {T}, Remove a +1/+1 counter from Mikaeus: Put a +1/+1 counter on each other creature you control.
-	Register("Mikaeus, the Lunarch", func() *Card {
-		return NewCreature("Mikaeus, the Lunarch", "{X}{W}", 0, 0,
-			WithSubTypes("Human", "Cleric"),
-			WithSuperTypes(SuperLegendary),
-			WithAbility(EntersWithXCounters(P1P1)),
-			WithActivatedAbility(
-				AddCounters(P1P1, Fixed(1)).Targeting(ToSource()),
-				Tap(),
-			),
-			WithActivatedAbility(
-				FuncEffect(
-					"put a +1/+1 counter on each other creature you control",
-					EffectProperties{Outcome: OutcomeBenefit, Mass: true},
-					func(g *Game, sourceID, controller uuid.UUID, _ []uuid.UUID) error {
-						for _, p := range g.FilterBattlefield(And(ControlledBy(controller), IsCreature, NotID(sourceID))) {
-							p = g.MutablePermanent(p.ID())
-							if p == nil {
-								continue
-							}
-							p.AddCounter(P1P1, 1)
-						}
-						return nil
-					},
-				),
-				Tap(),
-				WithCost(RemoveCountersCost(P1P1, 1)),
-			),
-		)
-	})
-
-	// Patron of the Valiant {3}{W}{W}
-	// Creature — Angel
-	// 4/4
-	// Flying
-	// When this creature enters, put a +1/+1 counter on each creature you control with a +1/+1 counter on it.
-	Register("Patron of the Valiant", func() *Card {
-		return NewCreature("Patron of the Valiant", "{3}{W}{W}", 4, 4,
-			WithSubTypes("Angel"),
-			WithKeyword(Flying),
-			WithAbility(EntersBattlefieldTrigger(FuncEffect(
-				"put a +1/+1 counter on each creature you control with a +1/+1 counter on it",
-				EffectProperties{Outcome: OutcomeBenefit, Mass: true},
-				func(g *Game, sourceID, controller uuid.UUID, _ []uuid.UUID) error {
-					for _, p := range g.FilterBattlefield(And(ControlledBy(controller), IsCreature)) {
-						if p.Counters[P1P1] > 0 {
-							p = g.MutablePermanent(p.ID())
-							if p == nil {
-								continue
-							}
-							p.AddCounter(P1P1, 1)
-						}
-					}
-					return nil
-				}), false)),
-		)
-	})
-
 	// Rhox Faithmender {3}{W}
 	// Creature — Rhino Monk
 	// 1/5
@@ -739,30 +662,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Supply Runners {4}{W}
-	// Creature — Dog
-	// 2/2
-	// When this creature enters, put a +1/+1 counter on each other creature you control.
-	Register("Supply Runners", func() *Card {
-		return NewCreature("Supply Runners", "{4}{W}", 2, 2,
-			WithSubTypes("Dog"),
-			WithAbility(EntersBattlefieldTrigger(FuncEffect(
-				"put a +1/+1 counter on each other creature you control",
-				EffectProperties{Outcome: OutcomeBenefit},
-				func(g *Game, sourceID, controller uuid.UUID, _ []uuid.UUID) error {
-					for _, p := range g.FilterBattlefield(And(ControlledBy(controller), IsCreature, NotID(sourceID))) {
-						p = g.MutablePermanent(p.ID())
-						if p == nil {
-							continue
-						}
-						p.AddCounter(P1P1, 1)
-					}
-					return nil
-				},
-			), false)),
-		)
-	})
-
 	// Trusty Retriever {3}{W}
 	// Creature — Dog
 	// 2/3
@@ -783,22 +682,6 @@ func registerCreatures() {
 					Effects: []Effect{ReturnFromGraveyardToHandTarget()},
 				},
 			)),
-		)
-	})
-
-	// Voice of the Provinces {4}{W}{W}
-	// Creature — Angel
-	// 3/3
-	// Flying
-	// When this creature enters, create a 1/1 white Human creature token.
-	Register("Voice of the Provinces", func() *Card {
-		return NewCreature("Voice of the Provinces", "{4}{W}{W}", 3, 3,
-			WithSubTypes("Angel"),
-			WithKeyword(Flying),
-			WithAbility(EntersBattlefieldTrigger(
-				CreateColoredToken("Human", 1, 1, []Color{White},
-					[]CardType{TypeCreature}, []string{"Human"}),
-				false)),
 		)
 	})
 
@@ -884,35 +767,6 @@ func registerCreatures() {
 			WithSubTypes("Sphinx"),
 			WithKeyword(Flying),
 			WithAbility(EntersBattlefieldTrigger(Scry(Fixed(2)), false)),
-		)
-	})
-
-	// Corsair Captain {2}{U}
-	// Creature — Human Pirate
-	// 2/2
-	// When this creature enters, create a Treasure token. (It's an artifact with "{T}, Sacrifice this token: Add one mana of any color.")
-	// Other Pirates you control get +1/+1.
-	Register("Corsair Captain", func() *Card {
-		return NewCreature("Corsair Captain", "{2}{U}", 2, 2,
-			WithSubTypes("Human", "Pirate"),
-			WithAbility(EntersBattlefieldTrigger(CreateTreasureToken(), false)),
-			WithStaticAbility(FuncContinuousEffect(LayerPT, WhileOnBattlefield,
-				func(g *Game, sourceID uuid.UUID) error {
-					src := g.FindPermanent(sourceID)
-					if src == nil {
-						return nil
-					}
-					for _, p := range g.FilterBattlefield(And(
-						ControlledBy(src.ControllerID()), HasSubType("Pirate"), NotID(sourceID),
-					)) {
-						p = g.MutablePermanent(p.ID())
-						if p == nil {
-							continue
-						}
-						p.BoostPT(1, 1)
-					}
-					return nil
-				})),
 		)
 	})
 
@@ -1319,17 +1173,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Prosperous Pirates {4}{U}
-	// Creature — Human Pirate
-	// 3/4
-	// When this creature enters, create two Treasure tokens. (They're artifacts with "{T}, Sacrifice this token: Add one mana of any color.")
-	Register("Prosperous Pirates", func() *Card {
-		return NewCreature("Prosperous Pirates", "{4}{U}", 3, 4,
-			WithSubTypes("Human", "Pirate"),
-			WithAbility(EntersBattlefieldTrigger(CreateTreasureTokens(2), false)),
-		)
-	})
-
 	// Rattlechains {1}{U}
 	// Creature — Spirit
 	// 2/1
@@ -1402,17 +1245,6 @@ func registerCreatures() {
 		return NewCreature("Sage's Row Savant", "{1}{U}", 2, 1,
 			WithSubTypes("Vedalken", "Wizard"),
 			WithAbility(EntersBattlefieldTrigger(Scry(Fixed(2)), false)),
-		)
-	})
-
-	// Sailor of Means {2}{U}
-	// Creature — Human Pirate
-	// 1/4
-	// When this creature enters, create a Treasure token. (It's an artifact with "{T}, Sacrifice this token: Add one mana of any color.")
-	Register("Sailor of Means", func() *Card {
-		return NewCreature("Sailor of Means", "{2}{U}", 1, 4,
-			WithSubTypes("Human", "Pirate"),
-			WithAbility(EntersBattlefieldTrigger(CreateTreasureToken(), false)),
 		)
 	})
 
@@ -1570,21 +1402,6 @@ func registerCreatures() {
 			WithKeyword(UnblockableKW),
 			WithCastTarget(TargetControlledCreature()),
 			WithETBEffect(ReturnToHandTarget()),
-		)
-	})
-
-	// Talrand, Sky Summoner {2}{U}{U}
-	// Legendary Creature — Merfolk Wizard
-	// 2/2
-	// Whenever you cast an instant or sorcery spell, create a 2/2 blue Drake creature token with flying.
-	Register("Talrand, Sky Summoner", func() *Card {
-		return NewCreature("Talrand, Sky Summoner", "{2}{U}{U}", 2, 2,
-			WithSubTypes("Merfolk", "Wizard"),
-			WithSuperTypes(SuperLegendary),
-			WithAbility(WheneverYouCastSpellTrigger(
-				CreateColoredToken("Drake", 2, 2, []Color{Blue}, []CardType{TypeCreature}, []string{"Drake"}, Flying),
-				false, IsInstantOrSorceryCard,
-			)),
 		)
 	})
 
@@ -2499,20 +2316,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Lawless Broker {2}{B}
-	// Creature — Aetherborn Rogue
-	// 3/2
-	// When this creature dies, put a +1/+1 counter on target creature you control.
-	Register("Lawless Broker", func() *Card {
-		return NewCreature("Lawless Broker", "{2}{B}", 3, 2,
-			WithSubTypes("Aetherborn", "Rogue"),
-			WithAbility(DiesTrigger(
-				AddCounters(P1P1, Fixed(1)),
-				false,
-			).AddTarget(TargetCreatureYouControl())),
-		)
-	})
-
 	// Liliana's Elite {2}{B}
 	// Creature — Zombie
 	// 1/1
@@ -3061,27 +2864,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Swarm of Bloodflies {4}{B}
-	// Creature — Insect
-	// 0/0
-	// Flying
-	// This creature enters with two +1/+1 counters on it.
-	// Whenever another creature dies, put a +1/+1 counter on this creature.
-	Register("Swarm of Bloodflies", func() *Card {
-		return NewCreature("Swarm of Bloodflies", "{4}{B}", 0, 0,
-			WithSubTypes("Insect"),
-			WithKeyword(Flying),
-			WithAbility(ETBEffect(AddCounters(P1P1, Fixed(2)).Targeting(ToSource()))),
-			WithAbility(NewTriggered(EvtZoneChange, false,
-				AddCounters(P1P1, Fixed(1)).Targeting(ToSource()),
-			).SetConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
-				EventZoneChangeMatches{From: ZoneBattlefield, To: ZoneGraveyard},
-				EventSourceWasOfType{Type: TypeCreature},
-				EventSourceNotSelf{},
-			}})),
-		)
-	})
-
 	// Tempting Witch {2}{B}
 	// Creature — Human Warlock
 	// 1/3
@@ -3345,20 +3127,6 @@ func registerCreatures() {
 					return nil
 				},
 			))),
-		)
-	})
-
-	// Beetleback Chief {2}{R}{R}
-	// Creature — Goblin Warrior
-	// 2/2
-	// When this creature enters, create two 1/1 red Goblin creature tokens.
-	Register("Beetleback Chief", func() *Card {
-		return NewCreature("Beetleback Chief", "{2}{R}{R}", 2, 2,
-			WithSubTypes("Goblin", "Warrior"),
-			WithAbility(EntersBattlefieldTrigger(
-				CreateTokens(2, "Goblin", 1, 1, []CardType{TypeCreature}, []string{"Goblin"}),
-				false,
-			)),
 		)
 	})
 
@@ -3638,20 +3406,6 @@ func registerCreatures() {
 				PreventAttackingIfDefenderControlsAsManyOrMore(IsCreature),
 				PreventBlockingIfAttackerControlsAsManyOrMore(IsCreature),
 			),
-		)
-	})
-
-	// Goblin Instigator {1}{R}
-	// Creature — Goblin Rogue
-	// 1/1
-	// When this creature enters, create a 1/1 red Goblin creature token.
-	Register("Goblin Instigator", func() *Card {
-		return NewCreature("Goblin Instigator", "{1}{R}", 1, 1,
-			WithSubTypes("Goblin", "Rogue"),
-			WithAbility(EntersBattlefieldTrigger(
-				CreateToken("Goblin", 1, 1, []CardType{TypeCreature}, []string{"Goblin"}),
-				false,
-			)),
 		)
 	})
 
@@ -4072,19 +3826,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Rapacious Dragon {4}{R}
-	// Creature — Dragon
-	// 3/3
-	// Flying
-	// When this creature enters, create two Treasure tokens. (They're artifacts with "{T}, Sacrifice this token: Add one mana of any color.")
-	Register("Rapacious Dragon", func() *Card {
-		return NewCreature("Rapacious Dragon", "{4}{R}", 3, 3,
-			WithSubTypes("Dragon"),
-			WithKeyword(Flying),
-			WithAbility(EntersBattlefieldTrigger(CreateTreasureTokens(2), false)),
-		)
-	})
-
 	// Seismic Elemental {3}{R}{R}
 	// Creature — Elemental
 	// 4/4
@@ -4323,21 +4064,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Young Pyromancer {1}{R}
-	// Creature — Human Shaman
-	// 2/1
-	// Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token.
-	Register("Young Pyromancer", func() *Card {
-		return NewCreature("Young Pyromancer", "{1}{R}", 2, 1,
-			WithSubTypes("Human", "Shaman"),
-			WithAbility(WheneverYouCastSpellTrigger(
-				CreateToken("Elemental", 1, 1, []CardType{TypeCreature}, []string{"Elemental"}),
-				false,
-				IsInstantOrSorceryCard,
-			)),
-		)
-	})
-
 	// Zurzoth, Chaos Rider {2}{R}
 	// Legendary Creature — Devil
 	// 2/3
@@ -4540,20 +4266,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Ambassador Oak {3}{G}
-	// Creature — Treefolk Warrior
-	// 3/3
-	// When this creature enters, create a 1/1 green Elf Warrior creature token.
-	Register("Ambassador Oak", func() *Card {
-		return NewCreature("Ambassador Oak", "{3}{G}", 3, 3,
-			WithSubTypes("Treefolk", "Warrior"),
-			WithAbility(EntersBattlefieldTrigger(
-				CreateToken("Elf Warrior", 1, 1, []CardType{TypeCreature}, []string{"Elf", "Warrior"}),
-				false,
-			)),
-		)
-	})
-
 	// Armorcraft Judge {3}{G}
 	// Creature — Elf Artificer
 	// 3/3
@@ -4614,20 +4326,6 @@ func registerCreatures() {
 					}),
 				false,
 			).AddTarget(TargetPermanent(IsLand, HasSubType("Forest")))),
-		)
-	})
-
-	// Brindle Shoat {1}{G}
-	// Creature — Boar
-	// 1/1
-	// When this creature dies, create a 3/3 green Boar creature token.
-	Register("Brindle Shoat", func() *Card {
-		return NewCreature("Brindle Shoat", "{1}{G}", 1, 1,
-			WithSubTypes("Boar"),
-			WithAbility(DiesTrigger(
-				CreateToken("Boar", 3, 3, []CardType{TypeCreature}, []string{"Boar"}),
-				false,
-			)),
 		)
 	})
 
@@ -4913,20 +4611,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Ironshell Beetle {1}{G}
-	// Creature — Insect
-	// 1/1
-	// When this creature enters, put a +1/+1 counter on target creature.
-	Register("Ironshell Beetle", func() *Card {
-		return NewCreature("Ironshell Beetle", "{1}{G}", 1, 1,
-			WithSubTypes("Insect"),
-			WithAbility(EntersBattlefieldTrigger(
-				AddCounters(P1P1, Fixed(1)),
-				false,
-			).AddTarget(TargetCreature())),
-		)
-	})
-
 	// Keeper of Fables {3}{G}{G}
 	// Creature — Cat
 	// 4/5
@@ -5112,20 +4796,6 @@ func registerCreatures() {
 				),
 				Tap(),
 			),
-		)
-	})
-
-	// Penumbra Bobcat {2}{G}
-	// Creature — Cat
-	// 2/1
-	// When this creature dies, create a 2/1 black Cat creature token.
-	Register("Penumbra Bobcat", func() *Card {
-		return NewCreature("Penumbra Bobcat", "{2}{G}", 2, 1,
-			WithSubTypes("Cat"),
-			WithAbility(PutIntoGraveyardFromBattlefieldTrigger(
-				CreateColoredToken("Cat", 2, 1, []Color{Black}, []CardType{TypeCreature}, []string{"Cat"}),
-				false,
-			)),
 		)
 	})
 
@@ -5399,23 +5069,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Sporemound {3}{G}{G}
-	// Creature — Fungus
-	// 3/3
-	// Landfall — Whenever a land you control enters, create a 1/1 green Saproling creature token.
-	Register("Sporemound", func() *Card {
-		return NewCreature("Sporemound", "{3}{G}{G}", 3, 3,
-			WithSubTypes("Fungus"),
-			WithAbility(NewTriggered(EvtZoneChange, false,
-				CreateColoredToken("Saproling", 1, 1, []Color{Green}, []CardType{TypeCreature}, []string{"Saproling"}),
-			).SetConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
-				EventZoneChangeMatches{From: ZoneAny, To: ZoneBattlefield},
-				EventSourceMatchesObjectFilter{Filter: IsLand},
-				EventSourceControlledByController{},
-			}})),
-		)
-	})
-
 	// Sylvan Ranger {1}{G}
 	// Creature — Elf Scout Ranger
 	// 1/1
@@ -5447,22 +5100,6 @@ func registerCreatures() {
 				CreateColoredToken("Beast", 3, 3, []Color{Green}, []CardType{TypeCreature}, []string{"Beast"}),
 				false,
 			)),
-		)
-	})
-
-	// Thundering Spineback {5}{G}{G}
-	// Creature — Dinosaur
-	// 5/5
-	// Other Dinosaurs you control get +1/+1.
-	// {5}{G}: Create a 3/3 green Dinosaur creature token with trample. (It can deal excess combat damage to the player or planeswalker it's attacking.)
-	Register("Thundering Spineback", func() *Card {
-		return NewCreature("Thundering Spineback", "{5}{G}{G}", 5, 5,
-			WithSubTypes("Dinosaur"),
-			WithStaticAbility(BoostOtherControlledCreatures(1, 1, HasSubType("Dinosaur"))),
-			WithActivatedAbility(
-				CreateColoredToken("Dinosaur", 3, 3, []Color{Green}, []CardType{TypeCreature}, []string{"Dinosaur"}, Trample),
-				ManaCostOf("{5}{G}"),
-			),
 		)
 	})
 
@@ -5878,21 +5515,6 @@ func registerCreatures() {
 			WithCardType(TypeArtifact),
 			WithAbility(EntersBattlefieldTrigger(DestroyTarget(), false).
 				AddTarget(TargetPermanentOpponentControls(Not(IsLand)))),
-		)
-	})
-
-	// Myr Sire {2}
-	// Artifact Creature — Phyrexian Myr
-	// 1/1
-	// When this creature dies, create a 1/1 colorless Phyrexian Myr artifact creature token.
-	Register("Myr Sire", func() *Card {
-		return NewCreature("Myr Sire", "{2}", 1, 1,
-			WithSubTypes("Phyrexian", "Myr"),
-			WithCardType(TypeArtifact),
-			WithAbility(PutIntoGraveyardFromBattlefieldTrigger(
-				CreateToken("Myr", 1, 1, []CardType{TypeArtifact, TypeCreature}, []string{"Phyrexian", "Myr"}),
-				false,
-			)),
 		)
 	})
 

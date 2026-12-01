@@ -18,6 +18,7 @@ type Ability interface {
 type AbilityContext struct {
 	SourceID, Controller uuid.UUID
 	AbilityIndex         int
+	sourceIncarnation    uuid.UUID
 }
 
 // BaseAbility provides common ability fields.

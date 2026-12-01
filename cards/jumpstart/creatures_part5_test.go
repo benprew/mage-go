@@ -119,7 +119,7 @@ func TestSoulOfTheHarvest_TokenETBDoesNotDraw(t *testing.T) {
 	g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Sporemound")
 	g.StopAt(1, core.PostcombatMain)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Saproling", 1)
+	g.AssertPermanentCount(gametest.PlayerA, "Saproling Token", 1)
 	// Exactly one library top card drawn (Sporemound's nontoken ETB triggers Soul).
 	// The Saproling token must NOT trigger a second draw.
 	g.AssertHandCount(gametest.PlayerA, "Hill Giant", 1)
@@ -157,7 +157,7 @@ func TestSporemound_SaprolingOnLandETB(t *testing.T) {
 	g.AddCard(core.ZoneHand, gametest.PlayerA, "Forest")
 	g.StopAt(1, core.EndStep)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Saproling", 1)
+	g.AssertPermanentCount(gametest.PlayerA, "Saproling Token", 1)
 }
 func TestSteelPlumeMarshal(t *testing.T) {
 	g := gametest.NewTestGame(t)
@@ -256,7 +256,7 @@ func TestTalrandSkySummoner_CreatesDrakeOnInstant(t *testing.T) {
 	g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Lightning Bolt", "PlayerB")
 	g.StopAt(1, core.EndStep)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Drake", 1)
+	g.AssertPermanentCount(gametest.PlayerA, "Drake Token", 1)
 }
 func TestTemptingWitch_CreatesFoodOnETB(t *testing.T) {
 	g := gametest.NewTestGame(t)
@@ -453,7 +453,7 @@ func TestVoiceOfTheProvinces(t *testing.T) {
 	g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Voice of the Provinces")
 	g.StopAt(1, core.PostcombatMain)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Human", 1)
+	g.AssertPermanentCount(gametest.PlayerA, "Human Token", 1)
 }
 func TestVolleyVeteran_DealsDamageEqualToGoblins(t *testing.T) {
 	g := gametest.NewTestGame(t)
@@ -591,5 +591,5 @@ func TestYoungPyromancer_CreatesElementalOnInstant(t *testing.T) {
 	g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Lightning Bolt", "Grizzly Bears")
 	g.StopAt(1, core.PostcombatMain)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Elemental", 1)
+	g.AssertPermanentCount(gametest.PlayerA, "Elemental Token", 1)
 }

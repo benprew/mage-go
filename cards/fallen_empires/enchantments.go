@@ -49,19 +49,6 @@ func registerEnchantments() {
 		return NewAura("Farrel's Mantle", "{2}{W}")
 	}))
 
-	// Fungal Bloom {G}{G}
-	// Enchantment
-	// {G}{G}: Put a spore counter on target Fungus.
-	Register("Fungal Bloom", withExpansion(func() *Card {
-		return NewEnchantment("Fungal Bloom", "{G}{G}",
-			WithActivatedAbility(
-				AddCounters(Spore, Fixed(1)),
-				ManaCostOf("{G}{G}"),
-				WithTarget(TargetCreature(HasSubType("Fungus"))),
-			),
-		)
-	}))
-
 	// Goblin Kites {1}{R}
 	// Enchantment
 	// {R}: Target creature you control with toughness 2 or less gains flying until end of turn. Flip a coin at the beginning of the next end step. If you lose the flip, sacrifice that creature.

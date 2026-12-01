@@ -528,7 +528,7 @@ func TestMyrSire_CreatesTokenOnDeath(t *testing.T) {
 	g.Block(1, gametest.PlayerB, "Craw Wurm", "Myr Sire")
 	g.StopAt(1, core.PostcombatMain)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Myr", 1)
+	g.AssertPermanentCount(gametest.PlayerA, "Phyrexian Myr Token", 1)
 }
 func TestMysticArchaeologist(t *testing.T) {
 	g := gametest.NewTestGame(t)

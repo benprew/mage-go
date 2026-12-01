@@ -353,12 +353,6 @@ func registerSpells() {
 		)
 	})
 
-	Register("Fog", func() *Card {
-		return NewInstant("Fog", "{G}",
-			NewSpellAbility(FogEffect()),
-		)
-	})
-
 	Register("Channel", func() *Card {
 		// TODO: convert to pipeline — needs SetChannelActive primitive
 		return NewSorcery("Channel", "{G}{G}",

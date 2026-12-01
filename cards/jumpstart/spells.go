@@ -153,19 +153,6 @@ func registerSpells() {
 		)
 	})
 
-	// Arbor Armament {G}
-	// Instant
-	// Put a +1/+1 counter on target creature. That creature gains reach until end of turn.
-	Register("Arbor Armament", func() *Card {
-		return NewInstant("Arbor Armament", "{G}",
-			NewTargetedSpell(TargetCreature(), CompositeEffects(
-				"+1/+1 counter and reach",
-				AddCounters(P1P1, Fixed(1)),
-				GrantKeyword(Reach),
-			)),
-		)
-	})
-
 	// Assassin's Strike {4}{B}{B}
 	// Sorcery
 	// Destroy target creature. Its controller discards a card.
@@ -198,15 +185,6 @@ func registerSpells() {
 		)
 	})
 
-	// Bake into a Pie {2}{B}{B}
-	// Instant
-	// Destroy target creature. Create a Food token.
-	Register("Bake into a Pie", func() *Card {
-		return NewInstant("Bake into a Pie", "{2}{B}{B}",
-			NewTargetedSpell(TargetCreature(), DestroyTarget(), CreateFoodToken()),
-		)
-	})
-
 	// Barter in Blood {2}{B}{B}
 	// Sorcery
 	// Each player sacrifices two creatures of their choice.
@@ -222,20 +200,6 @@ func registerSpells() {
 	Register("Bathe in Dragonfire", func() *Card {
 		return NewSorcery("Bathe in Dragonfire", "{2}{R}",
 			NewTargetedSpell(TargetCreature(), DealDamage(Fixed(4))),
-		)
-	})
-
-	// Battlefield Promotion {1}{W}
-	// Instant
-	// Put a +1/+1 counter on target creature. That creature gains first strike until end of turn. You gain 2 life.
-	Register("Battlefield Promotion", func() *Card {
-		return NewInstant("Battlefield Promotion", "{1}{W}",
-			NewTargetedSpell(TargetCreature(), CompositeEffects(
-				"+1/+1 counter, first strike, gain 2 life",
-				AddCounters(P1P1, Fixed(1)),
-				GrantKeyword(FirstStrike),
-				GainLife(2),
-			)),
 		)
 	})
 
@@ -542,15 +506,6 @@ func registerSpells() {
 		)
 	})
 
-	// Dragon Fodder {1}{R}
-	// Sorcery
-	// Create two 1/1 red Goblin creature tokens.
-	Register("Dragon Fodder", func() *Card {
-		return NewSorcery("Dragon Fodder", "{1}{R}",
-			NewSpellAbility(CreateTokens(2, "Goblin", 1, 1, []CardType{TypeCreature}, []string{"Goblin"})),
-		)
-	})
-
 	// Elemental Uprising {1}{G}
 	// Instant
 	// Target land you control becomes a 4/4 Elemental creature with haste until end of turn. It's still a land. It must be blocked this turn if able.
@@ -769,15 +724,6 @@ func registerSpells() {
 		)
 	})
 
-	// Flurry of Horns {4}{R}
-	// Sorcery
-	// Create two 2/3 red Minotaur creature tokens with haste.
-	Register("Flurry of Horns", func() *Card {
-		return NewSorcery("Flurry of Horns", "{4}{R}",
-			NewSpellAbility(CreateTokens(2, "Minotaur", 2, 3, []CardType{TypeCreature}, []string{"Minotaur"}, Haste)),
-		)
-	})
-
 	// Fortify {2}{W}
 	// Instant
 	// Choose one —
@@ -851,15 +797,6 @@ func registerSpells() {
 						return nil
 					}),
 			),
-		)
-	})
-
-	// Goblin Rally {3}{R}{R}
-	// Sorcery
-	// Create four 1/1 red Goblin creature tokens.
-	Register("Goblin Rally", func() *Card {
-		return NewSorcery("Goblin Rally", "{3}{R}{R}",
-			NewSpellAbility(CreateTokens(4, "Goblin", 1, 1, []CardType{TypeCreature}, []string{"Goblin"})),
 		)
 	})
 
@@ -1123,37 +1060,6 @@ func registerSpells() {
 				"bounce nonland permanent and draw a card",
 				ReturnToHandTarget(),
 				drawSelfCard(1),
-			)),
-		)
-	})
-
-	// Lifecrafter's Gift {3}{G}
-	// Instant
-	// Put a +1/+1 counter on target creature, then put a +1/+1 counter on each creature you control with a +1/+1 counter on it.
-	Register("Lifecrafter's Gift", func() *Card {
-		return NewInstant("Lifecrafter's Gift", "{3}{G}",
-			NewTargetedSpell(TargetCreature(), FuncEffect(
-				"+1/+1 on target then +1/+1 on each of yours with a counter",
-				EffectProperties{Outcome: OutcomeBenefit},
-				func(g *Game, sourceID, controller uuid.UUID, targets []uuid.UUID) error {
-					if len(targets) == 0 {
-						return nil
-					}
-					if perm := g.FindPermanent(targets[0]); perm != nil {
-						perm.AddCounter(P1P1, 1)
-					}
-					for _, perm := range g.FilterBattlefield(And(ControlledBy(controller), IsCreature)) {
-						if int(perm.Counters[P1P1]) > 0 {
-							perm = g.MutablePermanent(perm.ID())
-							if perm == nil {
-								continue
-							}
-							perm.AddCounter(P1P1, 1)
-						}
-					}
-					g.ApplyContinuousEffects()
-					return nil
-				},
 			)),
 		)
 	})
@@ -1438,15 +1344,6 @@ func registerSpells() {
 		)
 	})
 
-	// Raise the Alarm {1}{W}
-	// Instant
-	// Create two 1/1 white Soldier creature tokens.
-	Register("Raise the Alarm", func() *Card {
-		return NewInstant("Raise the Alarm", "{1}{W}",
-			NewSpellAbility(CreateTokens(2, "Soldier", 1, 1, []CardType{TypeCreature}, []string{"Soldier"})),
-		)
-	})
-
 	// Read the Runes {X}{U}
 	// Instant
 	// Draw X cards. For each card drawn this way, discard a card unless you sacrifice a permanent.
@@ -1523,15 +1420,6 @@ func registerSpells() {
 					return nil
 				},
 			)),
-		)
-	})
-
-	// Release the Dogs {3}{W}
-	// Sorcery
-	// Create four 1/1 white Dog creature tokens.
-	Register("Release the Dogs", func() *Card {
-		return NewSorcery("Release the Dogs", "{3}{W}",
-			NewSpellAbility(CreateTokens(4, "Dog", 1, 1, []CardType{TypeCreature}, []string{"Dog"})),
 		)
 	})
 
@@ -1752,15 +1640,6 @@ func registerSpells() {
 				Boost(Fixed(2), Fixed(2)),
 				GainLifeAmount(CountBattlefield(SelectController(), And(IsCreature, IsAttacking))),
 			)),
-		)
-	})
-
-	// Talrand's Invocation {2}{U}{U}
-	// Sorcery
-	// Create two 2/2 blue Drake creature tokens with flying.
-	Register("Talrand's Invocation", func() *Card {
-		return NewSorcery("Talrand's Invocation", "{2}{U}{U}",
-			NewSpellAbility(CreateTokens(2, "Drake", 2, 2, []CardType{TypeCreature}, []string{"Drake"}, Flying)),
 		)
 	})
 

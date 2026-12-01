@@ -237,25 +237,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Eager Glyphmage {3}{W}
-	// Creature — Cat Cleric
-	// 3/3
-	// When this creature enters, create a 1/1 white and black Inkling creature token with flying.
-	Register("Eager Glyphmage", func() *Card {
-		return NewCreature("Eager Glyphmage", "{3}{W}", 3, 3,
-			WithSubTypes("Cat", "Cleric"),
-			WithAbility(EntersBattlefieldTrigger(
-				CreateColoredToken("Inkling Token", 1, 1,
-					[]Color{White, Black},
-					[]CardType{TypeCreature},
-					[]string{"Inkling"},
-					Flying,
-				),
-				false,
-			)),
-		)
-	})
-
 	// Elite Interceptor // Rejoinder {W} // {1}{W}
 	// Creature — Human Wizard // Sorcery
 	// 1/2
@@ -4514,21 +4495,6 @@ func registerCreatures() {
 			// XXX: "Instant and sorcery spells you cast have storm." The engine has no Storm
 			// keyword or a mechanism to grant Storm to spells cast while this creature is on
 			// the battlefield. Cannot be implemented without an engine change.
-		)
-	})
-
-	// Pterafractyl {X}{G}{U}
-	// Creature — Dinosaur Fractal
-	// 1/0
-	// Flying
-	// This creature enters with X +1/+1 counters on it.
-	// When this creature enters, you gain 2 life.
-	Register("Pterafractyl", func() *Card {
-		return NewCreature("Pterafractyl", "{X}{G}{U}", 1, 0,
-			WithSubTypes("Dinosaur", "Fractal"),
-			WithKeyword(Flying),
-			WithAbility(EntersWithXCounters(P1P1)),
-			WithAbility(ETBEffect(GainLife(2))),
 		)
 	})
 

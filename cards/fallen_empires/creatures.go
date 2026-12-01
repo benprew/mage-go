@@ -122,26 +122,6 @@ func registerCreatures() {
 		)
 	}))
 
-	// Icatian Javelineers {W}
-	// Creature — Human Soldier
-	// 1/1
-	// This creature enters with a javelin counter on it.
-	// {T}, Remove a javelin counter from this creature: It deals 1 damage to any target.
-	Register("Icatian Javelineers", withExpansion(func() *Card {
-		return NewCreature("Icatian Javelineers", "{W}", 1, 1,
-			WithSubTypes("Human", "Soldier"),
-			// Enters with a javelin counter
-			WithAbility(ETBEffect(AddCounters(Javelin, Fixed(1)).Targeting(ToSource()))),
-			// {T}, Remove a javelin counter: deals 1 damage to any target
-			WithActivatedAbility(
-				DealDamage(Fixed(1)),
-				Tap(),
-				WithCost(RemoveCountersCost(Javelin, 1)),
-				WithTarget(TargetDamageAnyTarget()),
-			),
-		)
-	}))
-
 	// Icatian Lieutenant {W}{W}
 	// Creature — Human Soldier
 	// 1/2
@@ -424,22 +404,6 @@ func registerCreatures() {
 	}))
 
 	// ===== BLACK CREATURES =====
-
-	// Armor Thrull {2}{B}
-	// Creature — Thrull
-	// 1/3
-	// {T}, Sacrifice this creature: Put a +1/+2 counter on target creature.
-	Register("Armor Thrull", withExpansion(func() *Card {
-		return NewCreature("Armor Thrull", "{2}{B}", 1, 3,
-			WithSubTypes("Thrull"),
-			WithActivatedAbility(
-				AddCounters(P1P2, Fixed(1)),
-				Tap(),
-				WithCost(SacrificeSourceCost()),
-				WithTarget(TargetCreature()),
-			),
-		)
-	}))
 
 	// Derelor {3}{B}
 	// Creature — Thrull
@@ -789,60 +753,6 @@ func registerCreatures() {
 		)
 	}))
 
-	// Feral Thallid {3}{G}{G}{G}
-	// Creature — Fungus
-	// 6/3
-	// At the beginning of your upkeep, put a spore counter on this creature.
-	// Remove three spore counters from this creature: Regenerate this creature.
-	Register("Feral Thallid", withExpansion(func() *Card {
-		return NewCreature("Feral Thallid", "{3}{G}{G}{G}", 6, 3,
-			WithSubTypes("Fungus"),
-			WithAbility(BeginningOfUpkeepTrigger(
-				AddCounters(Spore, Fixed(1)).Targeting(ToSource()), false,
-			)),
-			WithActivatedAbility(
-				RegenerateSource(),
-				RemoveCountersCost(Spore, 3),
-			),
-		)
-	}))
-
-	// Spore Flower {G}{G}
-	// Creature — Fungus
-	// 0/1
-	// At the beginning of your upkeep, put a spore counter on this creature.
-	// Remove three spore counters from this creature: Prevent all combat damage that would be dealt this turn.
-	Register("Spore Flower", withExpansion(func() *Card {
-		return NewCreature("Spore Flower", "{G}{G}", 0, 1,
-			WithSubTypes("Fungus"),
-			WithAbility(BeginningOfUpkeepTrigger(
-				AddCounters(Spore, Fixed(1)).Targeting(ToSource()), false,
-			)),
-			WithActivatedAbility(
-				PreventAllCombatDamage(),
-				RemoveCountersCost(Spore, 3),
-			),
-		)
-	}))
-
-	// Thallid {G}
-	// Creature — Fungus
-	// 1/1
-	// At the beginning of your upkeep, put a spore counter on this creature.
-	// Remove three spore counters from this creature: Create a 1/1 green Saproling creature token.
-	Register("Thallid", withExpansion(func() *Card {
-		return NewCreature("Thallid", "{G}", 1, 1,
-			WithSubTypes("Fungus"),
-			WithAbility(BeginningOfUpkeepTrigger(
-				AddCounters(Spore, Fixed(1)).Targeting(ToSource()), false,
-			)),
-			WithActivatedAbility(
-				CreateToken("Saproling", 1, 1, []CardType{TypeCreature}, []string{"Saproling"}),
-				RemoveCountersCost(Spore, 3),
-			),
-		)
-	}))
-
 	// Thallid Devourer {1}{G}{G}
 	// Creature — Fungus
 	// 2/2
@@ -901,22 +811,4 @@ func registerCreatures() {
 		)
 	}))
 
-	// Thorn Thallid {1}{G}{G}
-	// Creature — Fungus
-	// 2/2
-	// At the beginning of your upkeep, put a spore counter on this creature.
-	// Remove three spore counters from this creature: It deals 1 damage to any target.
-	Register("Thorn Thallid", withExpansion(func() *Card {
-		return NewCreature("Thorn Thallid", "{1}{G}{G}", 2, 2,
-			WithSubTypes("Fungus"),
-			WithAbility(BeginningOfUpkeepTrigger(
-				AddCounters(Spore, Fixed(1)).Targeting(ToSource()), false,
-			)),
-			WithActivatedAbility(
-				DealDamage(Fixed(1)),
-				RemoveCountersCost(Spore, 3),
-				WithTarget(TargetDamageAnyTarget()),
-			),
-		)
-	}))
 }

@@ -62,12 +62,12 @@ func decodeTaggedNode(raw json.RawMessage, family, path string) (taggedNode, err
 		return taggedNode{}, err
 	}
 	node := taggedNode{Family: family, Args: fields["args"], path: path}
-	_ = json.Unmarshal(fields[family], &node.Tag)
+	tagErr := decodeValue(fields[family], pointerPath(path, family), &node.Tag)
 	if err := checkFields(fields, path, family, "args"); err != nil {
 		return taggedNode{}, withNode(err, node)
 	}
-	if err := decodeValue(fields[family], pointerPath(path, family), &node.Tag); err != nil {
-		return taggedNode{}, withNode(err, node)
+	if tagErr != nil {
+		return taggedNode{}, withNode(tagErr, node)
 	}
 	if node.Tag == "" {
 		return taggedNode{}, diagnostic(pointerPath(path, family), InvalidInput, family, "", "expected a nonempty tag")
@@ -86,6 +86,10 @@ func withNode(err error, node taggedNode) error {
 
 func (n taggedNode) argsPath() string {
 	return pointerPath(n.path, "args")
+}
+
+func (n taggedNode) argPath(index int) string {
+	return indexPath(n.argsPath(), index)
 }
 
 func (n taggedNode) errorAt(path string, code DiagnosticCode, message string) error {
@@ -128,6 +132,23 @@ func (n taggedNode) stringArg() (string, error) {
 	return value, nil
 }
 
+func (n taggedNode) integerArg() (int, error) {
+	var value int32
+	err := n.decodeArgs(&value)
+	return int(value), err
+}
+
+func (n taggedNode) nonemptyArgs(message string) ([]json.RawMessage, error) {
+	var args []json.RawMessage
+	if err := n.decodeArgs(&args); err != nil {
+		return nil, err
+	}
+	if len(args) == 0 {
+		return nil, n.errorAt(n.argsPath(), InvalidInput, message)
+	}
+	return args, nil
+}
+
 func (n taggedNode) tuple(size int) ([]json.RawMessage, error) {
 	var args []json.RawMessage
 	if err := n.decodeArgs(&args); err != nil {
@@ -137,6 +158,25 @@ func (n taggedNode) tuple(size int) ([]json.RawMessage, error) {
 		return nil, n.errorAt(n.argsPath(), InvalidInput, fmt.Sprintf("expected %d arguments, got %d", size, len(args)))
 	}
 	return args, nil
+}
+
+func (n taggedNode) singleChild(family string) (taggedNode, error) {
+	args, err := n.tuple(1)
+	if err != nil {
+		return taggedNode{}, err
+	}
+	return decodeTaggedNode(args[0], family, n.argPath(0))
+}
+
+func (n taggedNode) singleListItem(raw json.RawMessage, path, message string) (json.RawMessage, error) {
+	var items []json.RawMessage
+	if err := decodeValue(raw, path, &items); err != nil {
+		return nil, err
+	}
+	if len(items) != 1 {
+		return nil, n.errorAt(path, UnsupportedConstruct, message)
+	}
+	return items[0], nil
 }
 
 func expectTag(raw json.RawMessage, family, tag, path string) (taggedNode, error) {
@@ -183,22 +223,24 @@ func compileRule(raw json.RawMessage, path string, hasSpellActions bool, spec *m
 	case "Protection":
 		return compileProtection(node.Args, node.argsPath())
 	case "Rampage":
-		var amount int32
-		if err := node.decodeArgs(&amount); err != nil {
+		amount, err := node.integerArg()
+		if err != nil {
 			return nil, err
 		}
 		if amount <= 0 {
 			return nil, node.errorAt(node.argsPath(), InvalidInput, "rampage requires a positive amount")
 		}
-		return mage.RampageTrigger(int(amount)), nil
+		return mage.RampageTrigger(amount), nil
 	case "EachPermanentRuleEffect":
 		return compileLandwalkWaiver(node)
 	case "TriggerA":
 		return compileTriggerRule(node)
 	case "EnchantPermanent":
 		return nil, compileEnchant(node, spec)
-	case "PermanentLayerEffect", "EachPermanentLayerEffect":
-		return compileStaticLayers(node, spec)
+	case "PermanentLayerEffect":
+		return compileStaticLayers(node, spec, true)
+	case "EachPermanentLayerEffect":
+		return compileStaticLayers(node, spec, false)
 	case "SpellActions":
 		if hasSpellActions {
 			return nil, node.errorAt(path, UnsupportedConstruct, "multiple SpellActions sections")
@@ -212,13 +254,13 @@ func compileRule(raw json.RawMessage, path string, hasSpellActions bool, spec *m
 		if err != nil {
 			return nil, err
 		}
-		costs, err := compileCosts(args[0], indexPath(node.argsPath(), 0))
+		costs, err := compileCosts(args[0], node.argPath(0))
 		if err != nil {
 			return nil, err
 		}
-		return compileActionDefinition(args[1], indexPath(node.argsPath(), 1), mage.ActionActivated, costs)
+		return compileActionDefinition(args[1], node.argPath(1), mage.ActionActivated, costs)
 	case "AsPermanentEnters":
-		return compileEntersTapped(node)
+		return compileEntryReplacement(node, spec.ManaCost.HasX)
 	default:
 		return nil, node.errorAt(path, UnsupportedConstruct, fmt.Sprintf("unsupported rule %q", node.Tag))
 	}

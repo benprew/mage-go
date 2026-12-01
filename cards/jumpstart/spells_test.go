@@ -99,7 +99,7 @@ func TestDragonFodderTokens(t *testing.T) {
 	g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Dragon Fodder")
 	g.StopAt(1, core.BeginCombat)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Goblin", 2)
+	g.AssertPermanentCount(gametest.PlayerA, "Goblin Token", 2)
 }
 
 func TestRaiseTheAlarmTokens(t *testing.T) {
@@ -109,7 +109,7 @@ func TestRaiseTheAlarmTokens(t *testing.T) {
 	g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Raise the Alarm")
 	g.StopAt(1, core.BeginCombat)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Soldier", 2)
+	g.AssertPermanentCount(gametest.PlayerA, "Soldier Token", 2)
 }
 
 func TestBatheInDragonfire(t *testing.T) {
@@ -481,7 +481,7 @@ func TestFlurryOfHornsTokens(t *testing.T) {
 	g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Flurry of Horns")
 	g.StopAt(1, core.BeginCombat)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Minotaur", 2)
+	g.AssertPermanentCount(gametest.PlayerA, "Minotaur Token", 2)
 }
 
 func TestFuneralRites(t *testing.T) {
@@ -505,7 +505,7 @@ func TestGoblinRallyTokens(t *testing.T) {
 	g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Goblin Rally")
 	g.StopAt(1, core.BeginCombat)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Goblin", 4)
+	g.AssertPermanentCount(gametest.PlayerA, "Goblin Token", 4)
 }
 
 func TestHeartfire(t *testing.T) {
@@ -648,7 +648,7 @@ func TestReleaseTheDogsTokens(t *testing.T) {
 	g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Release the Dogs")
 	g.StopAt(1, core.BeginCombat)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Dog", 4)
+	g.AssertPermanentCount(gametest.PlayerA, "Dog Token", 4)
 }
 
 func TestRiseOfTheDarkRealms(t *testing.T) {
@@ -696,7 +696,7 @@ func TestTalrandsInvocationTokens(t *testing.T) {
 	g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Talrand's Invocation")
 	g.StopAt(1, core.BeginCombat)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Drake", 2)
+	g.AssertPermanentCount(gametest.PlayerA, "Drake Token", 2)
 }
 
 func TestThoughtCollapse(t *testing.T) {

@@ -1,63 +1,49 @@
 package mtgish
 
 import (
+	"encoding/json"
+
 	"github.com/benprew/mage-go/pkg/mage"
 	"github.com/benprew/mage-go/pkg/mage/core"
 )
 
 func compileEffect(node taggedNode, scope compileScope) (mage.Effect, error) {
 	switch node.Tag {
-	case "SpellDealsDamage", "PermanentDealsDamage":
-		return compileDamage(node, scope)
-	case "RegeneratePermanent", "SacrificePermanent":
-		if scope.spell {
-			return nil, node.unsupported()
-		}
-		if err := requireNullaryTag(node.Args, "_Permanent", "ThisPermanent", node.argsPath()); err != nil {
-			return nil, err
-		}
-		if node.Tag == "RegeneratePermanent" {
-			return mage.RegenerateSource(), nil
-		}
-		return mage.SacrificeSource(), nil
-	case "PutPermanentIntoItsOwnersHand", "DestroyPermanent", "DestroyPermanentNoRegen":
+	case "PutCounters":
+		return compileCounterPlacement(node, scope)
+	case "CreateTokens":
+		return compileCreateTokens(node)
+	case "CreatePreventDamageUntil":
+		return compileCombatPrevention(node)
+	case "SpellDealsDamage":
+		return compileDamage(node, scope, true)
+	case "PermanentDealsDamage":
+		return compileDamage(node, scope, false)
+	case "RegeneratePermanent":
+		return compileSourceEffect(node, scope, mage.RegenerateSource)
+	case "SacrificePermanent":
+		return compileSourceEffect(node, scope, mage.SacrificeSource)
+	case "PutPermanentIntoItsOwnersHand":
 		objects, err := compilePermanent(node.Args, node.argsPath(), scope)
 		if err != nil {
 			return nil, err
 		}
-		switch node.Tag {
-		case "PutPermanentIntoItsOwnersHand":
-			return mage.MoveObjects(objects, core.ZoneHand), nil
-		case "DestroyPermanentNoRegen":
-			return mage.Destroy(objects, mage.WithoutRegeneration()), nil
-		default:
-			return mage.Destroy(objects), nil
-		}
-	case "DestroyEachPermanent", "DestroyEachPermanentNoRegen":
-		filter, err := compileObjectFilter(node.Args, "_Permanents", node.argsPath(), scope)
-		if err != nil {
-			return nil, err
-		}
-		objects := mage.BattlefieldObjects(filter)
-		if node.Tag == "DestroyEachPermanentNoRegen" {
-			return mage.Destroy(objects, mage.WithoutRegeneration()), nil
-		}
-		return mage.Destroy(objects), nil
+		return mage.MoveObjects(objects, core.ZoneHand), nil
+	case "DestroyPermanent":
+		return compileDestroy(node, scope, compilePermanent)
+	case "DestroyPermanentNoRegen":
+		return compileDestroy(node, scope, compilePermanent, mage.WithoutRegeneration())
+	case "DestroyEachPermanent":
+		return compileDestroy(node, scope, compileBattlefieldObjects)
+	case "DestroyEachPermanentNoRegen":
+		return compileDestroy(node, scope, compileBattlefieldObjects, mage.WithoutRegeneration())
 	case "CounterSpell":
-		ref, err := expectTag(node.Args, "_Spell", "Ref_TargetSpell", node.argsPath())
-		if err != nil {
-			return nil, err
-		}
-		if err := scope.requireTarget(ref, "TargetSpell"); err != nil {
+		if err := scope.requireTargetArgument(node, "_Spell", "TargetSpell"); err != nil {
 			return nil, err
 		}
 		return mage.CounterSpell(), nil
 	case "PutGraveyardCardIntoHand":
-		ref, err := expectTag(node.Args, "_CardInGraveyards", "Ref_TargetGraveyardCard", node.argsPath())
-		if err != nil {
-			return nil, err
-		}
-		if err := scope.requireTarget(ref, "TargetGraveyardCard"); err != nil {
+		if err := scope.requireTargetArgument(node, "_CardInGraveyards", "TargetGraveyardCard"); err != nil {
 			return nil, err
 		}
 		return mage.ReturnFromGraveyardToHandTarget(), nil
@@ -68,11 +54,11 @@ func compileEffect(node taggedNode, scope compileScope) (mage.Effect, error) {
 		if err != nil {
 			return nil, err
 		}
-		player, err := compilePlayer(args[0], indexPath(node.argsPath(), 0), scope)
+		player, err := compilePlayer(args[0], node.argPath(0), scope)
 		if err != nil {
 			return nil, err
 		}
-		action, err := decodeTaggedNode(args[1], "_Action", indexPath(node.argsPath(), 1))
+		action, err := decodeTaggedNode(args[1], "_Action", node.argPath(1))
 		if err != nil {
 			return nil, err
 		}
@@ -82,15 +68,15 @@ func compileEffect(node taggedNode, scope compileScope) (mage.Effect, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := requireNullaryTag(args[0], "_ManaProduce", "AnyManaColor", indexPath(node.argsPath(), 0)); err != nil {
+		if err := requireNullaryTag(args[0], "_ManaProduce", "AnyManaColor", node.argPath(0)); err != nil {
 			return nil, err
 		}
-		amount, err := compileInteger(args[1], indexPath(node.argsPath(), 1))
+		amount, err := compileInteger(args[1], node.argPath(1))
 		if err != nil {
 			return nil, err
 		}
 		if amount <= 0 {
-			return nil, node.errorAt(indexPath(node.argsPath(), 1), InvalidInput, "mana amount must be positive")
+			return nil, node.errorAt(node.argPath(1), InvalidInput, "mana amount must be positive")
 		}
 		return mage.AddAnyMana(amount, core.AnyColor), nil
 	default:
@@ -98,44 +84,61 @@ func compileEffect(node taggedNode, scope compileScope) (mage.Effect, error) {
 	}
 }
 
+func compileSourceEffect(node taggedNode, scope compileScope, build func() mage.Effect) (mage.Effect, error) {
+	if scope.spell {
+		return nil, node.unsupported()
+	}
+	if err := requireNullaryTag(node.Args, "_Permanent", "ThisPermanent", node.argsPath()); err != nil {
+		return nil, err
+	}
+	return build(), nil
+}
+
+func compileDestroy(node taggedNode, scope compileScope, selectObjects func(json.RawMessage, string, compileScope) (mage.ObjectSelector, error), options ...mage.DestroyOpt) (mage.Effect, error) {
+	objects, err := selectObjects(node.Args, node.argsPath(), scope)
+	if err != nil {
+		return nil, err
+	}
+	return mage.Destroy(objects, options...), nil
+}
+
 func compilePlayerEffect(node taggedNode, player mage.PlayerSelector) (mage.Effect, error) {
-	if node.Tag == "DrawACard" {
+	switch node.Tag {
+	case "DrawACard":
 		if err := node.rejectArgs(); err != nil {
 			return nil, err
 		}
 		return mage.DrawForPlayers(player, mage.Fixed(1)), nil
+	case "DrawNumberCards":
+		return compilePlayerAmount(node, player, mage.DrawForPlayers)
+	case "GainLife":
+		return compilePlayerAmount(node, player, mage.GainLifeForPlayers)
+	case "LoseLife":
+		return compilePlayerAmount(node, player, mage.LoseLifeForPlayers)
+	default:
+		return nil, node.unsupported()
 	}
-	switch node.Tag {
-	case "DrawNumberCards", "GainLife", "LoseLife":
-		amount, err := compileInteger(node.Args, node.argsPath())
-		if err != nil {
-			return nil, err
-		}
-		if amount < 0 {
-			return nil, node.errorAt(node.argsPath(), InvalidInput, "amount must be nonnegative")
-		}
-		value := mage.Fixed(amount)
-		switch node.Tag {
-		case "DrawNumberCards":
-			return mage.DrawForPlayers(player, value), nil
-		case "GainLife":
-			return mage.GainLifeForPlayers(player, value), nil
-		default:
-			return mage.LoseLifeForPlayers(player, value), nil
-		}
-	}
-	return nil, node.unsupported()
 }
 
-func compileDamage(node taggedNode, scope compileScope) (mage.Effect, error) {
+func compilePlayerAmount[E mage.Effect](node taggedNode, player mage.PlayerSelector, build func(mage.PlayerSelector, mage.ValueSource) E) (mage.Effect, error) {
+	amount, err := compileInteger(node.Args, node.argsPath())
+	if err != nil {
+		return nil, err
+	}
+	if amount < 0 {
+		return nil, node.errorAt(node.argsPath(), InvalidInput, "amount must be nonnegative")
+	}
+	return build(player, mage.Fixed(amount)), nil
+}
+
+func compileDamage(node taggedNode, scope compileScope, fromSpell bool) (mage.Effect, error) {
 	args, err := node.tuple(3)
 	if err != nil {
 		return nil, err
 	}
-	sourcePath := indexPath(node.argsPath(), 0)
+	sourcePath := node.argPath(0)
 	var source mage.ObjectSelector
-	switch node.Tag {
-	case "SpellDealsDamage":
+	if fromSpell {
 		if err := requireNullaryTag(args[0], "_Spell", "ThisSpell", sourcePath); err != nil {
 			return nil, err
 		}
@@ -143,13 +146,13 @@ func compileDamage(node taggedNode, scope compileScope) (mage.Effect, error) {
 			return nil, diagnostic(sourcePath, InvalidInput, "_Spell", "ThisSpell", "source reference does not match the enclosing ability")
 		}
 		source = mage.SourceObject()
-	case "PermanentDealsDamage":
+	} else {
 		source, err = compilePermanent(args[0], sourcePath, scope)
 		if err != nil {
 			return nil, err
 		}
 	}
-	amountPath := indexPath(node.argsPath(), 1)
+	amountPath := node.argPath(1)
 	amount, err := compileInteger(args[1], amountPath)
 	if err != nil {
 		return nil, err
@@ -157,7 +160,7 @@ func compileDamage(node taggedNode, scope compileScope) (mage.Effect, error) {
 	if amount < 0 {
 		return nil, node.errorAt(amountPath, InvalidInput, "damage must be nonnegative")
 	}
-	path := indexPath(node.argsPath(), 2)
+	path := node.argPath(2)
 	ref, err := decodeTaggedNode(args[2], "_DamageRecipient", path)
 	if err != nil {
 		return nil, err
@@ -165,9 +168,7 @@ func compileDamage(node taggedNode, scope compileScope) (mage.Effect, error) {
 	var recipient mage.DamageRecipientSelector
 	switch ref.Tag {
 	case "Ref_AnyTarget":
-		if err := scope.requireTarget(ref, "AnyTarget"); err != nil {
-			return nil, err
-		}
+		err = scope.requireTarget(ref, "AnyTarget")
 		recipient = mage.TargetGroup(0)
 	case "Permanent":
 		recipient, err = compilePermanent(ref.Args, ref.argsPath(), scope)

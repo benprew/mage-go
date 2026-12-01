@@ -15,6 +15,8 @@ func TestRegisteredMtgishDefinitions(t *testing.T) {
 		"Sisters of the Flame", "Windseeker Centaur", "Flame Lash", "Noxious Newt",
 		"White Knight", "Frozen Shade", "Giant Growth", "Disenchant", "Black Lotus",
 		"Affa Guard Hound", "Holy Strength", "Circle of Protection: Red", "Last Gasp",
+		"Triskelion", "Icatian Javelineers", "Thallid", "Boris Devilboon", "The Hive", "Pterafractyl",
+		"Dragon Fodder", "Lifecrafter's Gift", "Mirrodin's Core", "Cathars' Crusade",
 	} {
 		t.Run(name, func(t *testing.T) {
 			owner := uuid.New()

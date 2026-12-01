@@ -12,6 +12,7 @@ type battlefieldEntryOptions struct {
 	tapped    bool
 	from      Zone
 	worldTime *uint64
+	castX     int
 }
 
 type moveOptions struct {

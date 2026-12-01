@@ -12,11 +12,11 @@ func compileTriggerRule(node taggedNode) (mage.Ability, error) {
 	if err != nil {
 		return nil, err
 	}
-	spec, selfEntry, err := compileTrigger(args[0], indexPath(node.argsPath(), 0))
+	spec, selfEntry, err := compileTrigger(args[0], node.argPath(0))
 	if err != nil {
 		return nil, err
 	}
-	target, effects, err := compileActions(args[1], indexPath(node.argsPath(), 1), compileScope{selfEntry: selfEntry})
+	target, effects, err := compileActions(args[1], node.argPath(1), compileScope{selfEntry: selfEntry})
 	if err != nil {
 		return nil, err
 	}
@@ -33,24 +33,27 @@ func compileTrigger(raw json.RawMessage, path string) (mage.TriggerSpec, bool, e
 		return nil, false, err
 	}
 	switch node.Tag {
-	case "WhenAPermanentEntersTheBattlefield":
-		filter, err := compileObjectFilter(node.Args, "_Permanents", node.argsPath(), compileScope{})
+	case "WhenAPermanentEntersTheBattlefield", "WhenAPermanentDies":
+		subject, err := decodeTaggedNode(node.Args, "_Permanents", node.argsPath())
 		if err != nil {
 			return nil, false, err
 		}
-		return mage.WhenPermanentEntersBattlefield(filter), isSelfPermanentFilter(node.Args), nil
-	case "WhenAPermanentDies":
-		filter, err := compileObjectFilter(node.Args, "_Permanents", node.argsPath(), compileScope{})
+		filter, err := compileFilterNode(subject, compileScope{})
 		if err != nil {
 			return nil, false, err
 		}
-		return mage.WhenPermanentDies(filter), false, nil
+		if node.Tag == "WhenAPermanentDies" {
+			return mage.WhenPermanentDies(filter), false, nil
+		}
+		selfEntry := subject.Tag == "SinglePermanent" &&
+			requireNullaryTag(subject.Args, "_Permanent", "ThisPermanent", subject.argsPath()) == nil
+		return mage.WhenPermanentEntersBattlefield(filter), selfEntry, nil
 	case "WhenAPlayerCastsASpell":
 		args, err := node.tuple(2)
 		if err != nil {
 			return nil, false, err
 		}
-		who, err := decodeTaggedNode(args[0], "_Players", indexPath(node.argsPath(), 0))
+		who, err := decodeTaggedNode(args[0], "_Players", node.argPath(0))
 		if err != nil {
 			return nil, false, err
 		}
@@ -69,7 +72,7 @@ func compileTrigger(raw json.RawMessage, path string) (mage.TriggerSpec, bool, e
 		default:
 			return nil, false, who.unsupported()
 		}
-		filter, err := compileObjectFilter(args[1], "_Spells", indexPath(node.argsPath(), 1), compileScope{})
+		filter, err := compileObjectFilter(args[1], "_Spells", node.argPath(1), compileScope{})
 		if err != nil {
 			return nil, false, err
 		}
@@ -80,17 +83,14 @@ func compileTrigger(raw json.RawMessage, path string) (mage.TriggerSpec, bool, e
 		}
 		return mage.AtBeginningOfUpkeep(mage.SelectController()), false, nil
 	case "Or":
-		var children []json.RawMessage
-		if err := node.decodeArgs(&children); err != nil {
+		children, err := node.nonemptyArgs("expected at least one trigger")
+		if err != nil {
 			return nil, false, err
-		}
-		if len(children) == 0 {
-			return nil, false, node.errorAt(node.argsPath(), InvalidInput, "expected at least one trigger")
 		}
 		specs := make([]mage.TriggerSpec, len(children))
 		selfEntry := true
 		for i, child := range children {
-			spec, entry, err := compileTrigger(child, indexPath(node.argsPath(), i))
+			spec, entry, err := compileTrigger(child, node.argPath(i))
 			if err != nil {
 				return nil, false, err
 			}
@@ -101,14 +101,6 @@ func compileTrigger(raw json.RawMessage, path string) (mage.TriggerSpec, bool, e
 	default:
 		return nil, false, node.unsupported()
 	}
-}
-
-func isSelfPermanentFilter(raw json.RawMessage) bool {
-	subject, err := expectTag(raw, "_Permanents", "SinglePermanent", "")
-	if err != nil {
-		return false
-	}
-	return requireNullaryTag(subject.Args, "_Permanent", "ThisPermanent", "") == nil
 }
 
 func compileOptionalPaymentCost(payment taggedNode) (*mage.ManaCostPayment, error) {
@@ -124,10 +116,10 @@ func compilePaymentBranch(branch taggedNode, scope compileScope) (mage.Effect, e
 	if err != nil {
 		return nil, err
 	}
-	if err := requireNullaryTag(args[0], "_Condition", "CostWasPaid", indexPath(branch.argsPath(), 0)); err != nil {
+	if err := requireNullaryTag(args[0], "_Condition", "CostWasPaid", branch.argPath(0)); err != nil {
 		return nil, err
 	}
-	actionsPath := indexPath(branch.argsPath(), 1)
+	actionsPath := branch.argPath(1)
 	effects, err := compileActionList(args[1], actionsPath, scope)
 	if err != nil {
 		return nil, err

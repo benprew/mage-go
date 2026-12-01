@@ -137,34 +137,6 @@ func registerEnchantments() {
 		)
 	})
 
-	// Cathars' Crusade {3}{W}{W}
-	// Enchantment
-	// Whenever a creature you control enters, put a +1/+1 counter on each creature you control.
-	Register("Cathars' Crusade", func() *Card {
-		return NewEnchantment("Cathars' Crusade", "{3}{W}{W}",
-			WithAbility(
-				NewTriggered(EvtZoneChange, false,
-					FuncEffect("put a +1/+1 counter on each creature you control",
-						EffectProperties{Outcome: OutcomeBenefit, Mass: true},
-						func(g *Game, sourceID, controller uuid.UUID, _ []uuid.UUID) error {
-							for _, p := range g.FilterBattlefield(And(IsCreature, ControlledBy(controller))) {
-								p = g.MutablePermanent(p.ID())
-								if p == nil {
-									continue
-								}
-								p.AddCounter(P1P1, 1)
-							}
-							return nil
-						}),
-				).SetConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
-					EventZoneChangeMatches{From: ZoneAny, To: ZoneBattlefield},
-					EventSourceControlledByController{},
-					EventSourceMatchesObjectFilter{Filter: IsCreature},
-				}}),
-			),
-		)
-	})
-
 	// Celestial Mantle {3}{W}{W}{W}
 	// Enchantment — Aura
 	// Enchant creature
@@ -418,24 +390,6 @@ func registerEnchantments() {
 						return nil
 					}),
 				ManaCostOf("{2}{W}"),
-			),
-		)
-	})
-
-	// Knightly Valor {4}{W}
-	// Enchantment — Aura
-	// Enchant creature
-	// When this Aura enters, create a 2/2 white Knight creature token with vigilance. (Attacking doesn't cause it to tap.)
-	// Enchanted creature gets +2/+2 and has vigilance.
-	Register("Knightly Valor", func() *Card {
-		return NewAura("Knightly Valor", "{4}{W}",
-			WithAbility(EntersBattlefieldTrigger(
-				CreateToken("Knight", 2, 2, []CardType{TypeCreature}, []string{"Knight"}, Vigilance),
-				false,
-			)),
-			WithStaticAbility(
-				BoostAttached(2, 2, AttachAura),
-				GrantAbilityToAttached(Vigilance, AttachAura),
 			),
 		)
 	})
@@ -886,23 +840,6 @@ func registerEnchantments() {
 			WithAbility(EntersBattlefieldTrigger(TapAttachedCreature(), false)),
 			WithStaticAbility(
 				PreventAttachedFromUntapping(AttachAura),
-			),
-		)
-	})
-
-	// Zendikar's Roil {3}{G}{G}
-	// Enchantment
-	// Landfall — Whenever a land you control enters, create a 2/2 green Elemental creature token.
-	Register("Zendikar's Roil", func() *Card {
-		return NewEnchantment("Zendikar's Roil", "{3}{G}{G}",
-			WithAbility(
-				NewTriggered(EvtZoneChange, false,
-					CreateColoredToken("Elemental", 2, 2, []Color{Green}, []CardType{TypeCreature}, []string{"Elemental"}),
-				).SetConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
-					EventZoneChangeMatches{From: ZoneAny, To: ZoneBattlefield},
-					EventSourceControlledByController{},
-					EventSourceMatchesObjectFilter{Filter: IsLand},
-				}}),
 			),
 		)
 	})

@@ -34,13 +34,15 @@ Fear. It also supports landwalk, protection from colors and creature subtypes,
 rampage, and static effects that waive a landwalk blocking restriction.
 
 The compiler lowers one `SpellActions` section per card and activated abilities
-with fixed mana, self-tap, and self-sacrifice costs. Each action list can declare
-one target group. Supported actions include fixed damage, life changes, draw,
+with fixed mana, self-tap, self-sacrifice, and fixed counter removal costs. Each
+action list can declare one target group. Supported actions include fixed damage, life changes, draw,
 destruction, countering, returning cards to hand, temporary P/T and keyword
-changes, regeneration, mana production, and choosing a source for prevention.
+changes, regeneration, mana production, counter placement, token creation,
+combat damage prevention, and choosing a source for prevention.
 The compiler supports self-entry, death, spell-cast, and upkeep triggers,
 including optional fixed mana payments. It also lowers entry tapped,
-enchant restrictions, and static P/T and keyword effects.
+enchant restrictions, entry with counters, and static P/T and keyword effects.
+Token creation supports creature tokens with fixed characteristics, Food, and Treasure.
 
 Instances expose keywords through `card.Abilities()` and the normal engine
 keyword attributes. Basic land subtypes supply their intrinsic mana abilities.
@@ -72,7 +74,7 @@ and card forms with multiple faces also return an error.
 
 The fixtures come from top-level `Card` records in
 `~/src/mtgish/data/mtgish.lines.json` at revision
-`153451e44d88baabfeb9902092032c328f4d5416`. The source snapshot has SHA-256
+`da793be0568aadfdf6e2a7c3154229c8f80406b4`. The source snapshot has SHA-256
 `f2513283c1ffd32ab954bdc10a4bd78a495f297f532c68b8c69d6f05f1e95d06`.
 The set-owned `cards/<set>/mtgish.jsonl` files contain original records from
 the same snapshot. Tests use the checked fixtures.
@@ -107,20 +109,21 @@ go test ./pkg/mage/mtgish
 ## Corpus audit
 
 The [compiled-card list](../../../../mtgish-compiled-cards.json) includes the
-input checksums and test results. To regenerate it from the mage-go root, point
-the audit at the mtgish data directory containing `mtgish.lines.json` and
-`oracle.json`.
+input checksums and test results. To regenerate it from the mage-go root, use
+both data files from the fixture revision.
 
 ```sh
-MTGISH_AUDIT_DATA="$HOME/src/mtgish/data" \
+audit_data=$(mktemp -d)
+revision=da793be0568aadfdf6e2a7c3154229c8f80406b4
+git -C "$HOME/src/mtgish" show "$revision:data/mtgish.lines.json" > "$audit_data/mtgish.lines.json"
+git -C "$HOME/src/mtgish" show "$revision:data/oracle.json" > "$audit_data/oracle.json"
+MTGISH_AUDIT_DATA="$audit_data" \
 MTGISH_AUDIT_REPORT="$PWD/mtgish-compiled-cards.json" \
   go test ./pkg/mage/mtgish -run '^TestMtgishCorpus$' -count=1
 ```
 
 The audit checks printed characteristics, costs, and abilities against the
 Oracle snapshot. It exercises mana production, fixed damage to any target,
-and upkeep payments through the game API. The report lists successful audits
-in `cards`, failed audits in `failed_cards`, and compiled cards whose Oracle
-text needs more audit support in `not_audited`.
-
-Validated against mtgish revision `153451e44d88baabfeb9902092032c328f4d5416`.
+token creation, and upkeep payments through the game API. The report lists
+successful audits in `cards`, failed audits in `failed_cards`, and compiled
+cards whose Oracle text needs more audit support in `not_audited`.

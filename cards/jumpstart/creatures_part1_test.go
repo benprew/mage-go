@@ -84,7 +84,7 @@ func TestAmbassadorOak_CreatesElfWarrior(t *testing.T) {
 	g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Ambassador Oak")
 	g.StopAt(1, core.EndStep)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Elf Warrior", 1)
+	g.AssertPermanentCount(gametest.PlayerA, "Elf Warrior Token", 1)
 }
 func TestAncestralStatue_BouncesPermanent(t *testing.T) {
 	g := gametest.NewTestGame(t)
@@ -326,7 +326,7 @@ func TestBeetleback_CreatesTwoGoblins(t *testing.T) {
 	g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Beetleback Chief")
 	g.StopAt(1, core.EndStep)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Goblin", 2)
+	g.AssertPermanentCount(gametest.PlayerA, "Goblin Token", 2)
 }
 func TestBelltowerSphinx_DamagerControllerMills(t *testing.T) {
 	g := gametest.NewTestGame(t)
@@ -471,7 +471,7 @@ func TestBrindleShoat_CreatesBoarOnDeath(t *testing.T) {
 	g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Lightning Bolt", "Brindle Shoat")
 	g.StopAt(1, core.EndStep)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Boar", 1)
+	g.AssertPermanentCount(gametest.PlayerA, "Boar Token", 1)
 }
 func TestBulwarkGiant(t *testing.T) {
 	g := gametest.NewTestGame(t)

@@ -82,17 +82,6 @@ func registerArtifacts() {
 		)
 	})
 
-	Register("The Hive", func() *Card {
-		return NewArtifact("The Hive", "{5}",
-			// {5}, {T}: Create a 1/1 colorless Insect artifact creature token with flying named Wasp.
-			WithActivatedAbility(
-				TheHiveEffect(),
-				GenericCost(5),
-				WithCost(Tap()),
-			),
-		)
-	})
-
 	Register("Winter Orb", func() *Card {
 		return NewArtifact("Winter Orb", "{2}",
 			WithStaticAbility(LimitLandUntaps(1)),

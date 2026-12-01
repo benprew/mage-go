@@ -58,18 +58,14 @@ func compileOwnGraveyardFilter(target taggedNode, scope compileScope) (mage.Obje
 		}
 		return mage.ObjectFilter{}, nil
 	case "And":
-		var parts []json.RawMessage
-		if err := node.decodeArgs(&parts); err != nil {
+		parts, err := node.nonemptyArgs("expected at least one filter")
+		if err != nil {
 			return mage.ObjectFilter{}, err
-		}
-		if len(parts) == 0 {
-			return mage.ObjectFilter{}, node.errorAt(node.argsPath(), InvalidInput, "expected at least one filter")
 		}
 		var filters []mage.ObjectFilter
 		ownGraveyard := false
 		for i, part := range parts {
-			partPath := indexPath(node.argsPath(), i)
-			child, err := decodeTaggedNode(part, family, partPath)
+			child, err := decodeTaggedNode(part, family, node.argPath(i))
 			if err != nil {
 				return mage.ObjectFilter{}, err
 			}
@@ -80,7 +76,7 @@ func compileOwnGraveyardFilter(target taggedNode, scope compileScope) (mage.Obje
 				ownGraveyard = true
 				continue
 			}
-			filter, err := compileObjectFilter(part, family, partPath, scope)
+			filter, err := compileFilterNode(child, scope)
 			if err != nil {
 				return mage.ObjectFilter{}, err
 			}
@@ -115,22 +111,28 @@ func compileObjectFilter(raw json.RawMessage, family, path string, scope compile
 	if err != nil {
 		return mage.ObjectFilter{}, err
 	}
+	return compileFilterNode(node, scope)
+}
+
+func compileFilterNode(node taggedNode, scope compileScope) (mage.ObjectFilter, error) {
+	family := node.Family
 	switch node.Tag {
-	case "AnyPermanent", "AnySpell":
-		if family == "_Permanents" && node.Tag == "AnyPermanent" || family == "_Spells" && node.Tag == "AnySpell" {
+	case "AnyPermanent":
+		if family == "_Permanents" {
+			return mage.ObjectFilter{}, node.rejectArgs()
+		}
+	case "AnySpell":
+		if family == "_Spells" {
 			return mage.ObjectFilter{}, node.rejectArgs()
 		}
 	case "And", "Or":
-		var parts []json.RawMessage
-		if err := node.decodeArgs(&parts); err != nil {
+		parts, err := node.nonemptyArgs("expected at least one filter")
+		if err != nil {
 			return mage.ObjectFilter{}, err
-		}
-		if len(parts) == 0 {
-			return mage.ObjectFilter{}, node.errorAt(node.argsPath(), InvalidInput, "expected at least one filter")
 		}
 		filters := make([]mage.ObjectFilter, len(parts))
 		for i, part := range parts {
-			filter, err := compileObjectFilter(part, family, indexPath(node.argsPath(), i), scope)
+			filter, err := compileObjectFilter(part, family, node.argPath(i), scope)
 			if err != nil {
 				return mage.ObjectFilter{}, err
 			}
@@ -178,14 +180,24 @@ func compileObjectFilter(raw json.RawMessage, family, path string, scope compile
 		if family != "_Permanents" || scope.spell {
 			return mage.ObjectFilter{}, node.unsupported()
 		}
-		if err := requireNullaryTag(node.Args, "_Permanent", "ThisPermanent", node.argsPath()); err != nil {
+		object, err := compilePermanent(node.Args, node.argsPath(), compileScope{selfEntry: scope.selfEntry})
+		if err != nil {
 			return mage.ObjectFilter{}, err
 		}
-		other := mage.OtherThan(mage.SourceObject())
+		other := mage.OtherThan(object)
 		if node.Tag == "SinglePermanent" {
 			return mage.ObjectNot(other), nil
 		}
 		return other, nil
+	case "HasACounterOfType":
+		if family != "_Permanents" {
+			return mage.ObjectFilter{}, node.unsupported()
+		}
+		counter, err := compileCounterType(node.Args, node.argsPath())
+		if err != nil {
+			return mage.ObjectFilter{}, err
+		}
+		return mage.ObjectHasCounter(counter), nil
 	case "IsUntapped":
 		if family != "_Permanents" {
 			return mage.ObjectFilter{}, node.unsupported()
@@ -196,6 +208,14 @@ func compileObjectFilter(raw json.RawMessage, family, path string, scope compile
 		return mage.ObjectIsUntapped(), nil
 	}
 	return mage.ObjectFilter{}, node.unsupported()
+}
+
+func compileBattlefieldObjects(raw json.RawMessage, path string, scope compileScope) (mage.ObjectSelector, error) {
+	filter, err := compileObjectFilter(raw, "_Permanents", path, scope)
+	if err != nil {
+		return nil, err
+	}
+	return mage.BattlefieldObjects(filter), nil
 }
 
 func compilePermanent(raw json.RawMessage, path string, scope compileScope) (mage.ObjectSelector, error) {

@@ -52,6 +52,8 @@ func (e *addCountersEffect) Text() string {
 	switch {
 	case isSourceSelector(e.selector):
 		return fmt.Sprintf("put %s %s counter(s) on it", n, e.ct)
+	case isMassSelector(e.selector):
+		return fmt.Sprintf("put %s %s counter(s) on each matching permanent", n, e.ct)
 	case isAttachedSelector(e.selector):
 		return "add counter to enchanted permanent"
 	default:

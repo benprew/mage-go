@@ -38,7 +38,11 @@ type EffectContext struct {
 }
 
 func (ctx *EffectContext) abilityContext() AbilityContext {
-	return AbilityContext{SourceID: ctx.SourceID, Controller: ctx.Controller}
+	ability := AbilityContext{SourceID: ctx.SourceID, Controller: ctx.Controller}
+	if ctx.SourcePerm != nil {
+		ability.sourceIncarnation = ctx.SourcePerm.incarnationID
+	}
+	return ability
 }
 
 // SetInt stores an integer variable in the context.

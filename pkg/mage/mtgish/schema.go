@@ -43,20 +43,17 @@ func decodeManaSymbol(data []byte, path string) (MtgishManaSymbol, error) {
 		return MtgishManaSymbol{}, err
 	}
 	symbol := MtgishManaSymbol{Kind: node.Tag}
-	if node.Tag == "ManaCostGeneric" {
-		if err := decodeValue(node.Args, pointerPath(path, "args"), &symbol.Amount); err != nil {
-			return MtgishManaSymbol{}, withNode(err, node)
-		}
-	} else {
-		if err := symbol.validate(path); err != nil {
+	generic := symbol.Kind == "ManaCostGeneric"
+	if generic {
+		if err := node.decodeArgs(&symbol.Amount); err != nil {
 			return MtgishManaSymbol{}, err
-		}
-		if len(node.Args) != 0 {
-			return MtgishManaSymbol{}, diagnostic(pointerPath(path, "args"), InvalidInput, node.Family, node.Tag, "mana symbol does not accept args")
 		}
 	}
 	if err := symbol.validate(path); err != nil {
 		return MtgishManaSymbol{}, err
+	}
+	if !generic && len(node.Args) != 0 {
+		return MtgishManaSymbol{}, node.errorAt(node.argsPath(), InvalidInput, "mana symbol does not accept args")
 	}
 	return symbol, nil
 }
@@ -74,18 +71,18 @@ func (m MtgishManaSymbol) validate(path string) error {
 		"ManaCostWP", "ManaCostUP", "ManaCostBP", "ManaCostRP", "ManaCostGP",
 		"ManaCostRWP", "ManaCostRGP", "ManaCostGWP", "ManaCostGUP",
 		"ManaCost2W", "ManaCost2U", "ManaCost2B", "ManaCost2R", "ManaCost2G",
-		"ManaCostCW", "ManaCostCU", "ManaCostCB", "ManaCostCR", "ManaCostCG",
-		"ManaCostWU", "ManaCostUB", "ManaCostBR", "ManaCostRG", "ManaCostGW",
-		"ManaCostWB", "ManaCostUR", "ManaCostBG", "ManaCostRW", "ManaCostGU":
-		if m.Amount != nil {
-			return diagnostic(pointerPath(path, "args"), InvalidInput, "_ManaSymbol", m.Kind, "mana symbol does not accept args")
-		}
-		return nil
+		"ManaCostCW", "ManaCostCU", "ManaCostCB", "ManaCostCR", "ManaCostCG":
 	case "":
 		return diagnostic(pointerPath(path, "_ManaSymbol"), InvalidInput, "_ManaSymbol", "", "expected a nonempty mana symbol tag")
 	default:
-		return diagnostic(path, UnsupportedConstruct, "_ManaSymbol", m.Kind, "unsupported mana symbol")
+		if _, ok := hybridManaSymbols[m.Kind]; !ok {
+			return diagnostic(path, UnsupportedConstruct, "_ManaSymbol", m.Kind, "unsupported mana symbol")
+		}
 	}
+	if m.Amount != nil {
+		return diagnostic(pointerPath(path, "args"), InvalidInput, "_ManaSymbol", m.Kind, "mana symbol does not accept args")
+	}
+	return nil
 }
 
 // MtgishCard contains card data from mtgish JSON.
@@ -202,17 +199,8 @@ func (c MtgishCard) ToCardDefinitionSpec() (spec mage.CardDefinitionSpec, err er
 		spec.TypeLine.CardTypes = append(spec.TypeLine.CardTypes, kind)
 	}
 	for i, name := range c.Typeline.Supertypes {
-		var kind core.SuperType
-		switch name {
-		case "Legendary":
-			kind = core.SuperLegendary
-		case "Basic":
-			kind = core.SuperBasic
-		case "Snow":
-			kind = core.SuperSnow
-		case "World":
-			kind = core.SuperWorld
-		default:
+		kind, ok := namedSupertypes[name]
+		if !ok {
 			return spec, diagnostic(indexPath("/Typeline/Supertypes", i), UnsupportedConstruct, "", "", fmt.Sprintf("unsupported supertype %q", name))
 		}
 		spec.TypeLine.SuperTypes = append(spec.TypeLine.SuperTypes, kind)
@@ -235,8 +223,8 @@ func (c MtgishCard) ToCardDefinitionSpec() (spec mage.CardDefinitionSpec, err er
 		spec.Colors = make([]core.Color, 0, len(c.ColorIndicator))
 	}
 	for i, name := range c.ColorIndicator {
-		color, err := core.ColorString(name)
-		if err != nil || color.String() != name || color == core.Colorless || color == core.AnyColor {
+		color, ok := namedColors[name]
+		if !ok {
 			return spec, diagnostic(indexPath("/ColorIndicator", i), UnsupportedConstruct, "", "", fmt.Sprintf("unsupported color indicator %q", name))
 		}
 		spec.Colors = append(spec.Colors, color)
@@ -250,20 +238,26 @@ func (c MtgishCard) ToCardDefinitionSpec() (spec mage.CardDefinitionSpec, err er
 	return spec, nil
 }
 
+var namedSupertypes = map[string]core.SuperType{
+	"Legendary": core.SuperLegendary, "Basic": core.SuperBasic,
+	"Snow": core.SuperSnow, "World": core.SuperWorld,
+}
+
+var hybridManaSymbols = map[string]core.HybridSymbol{
+	"ManaCostWU": {A: core.White, B: core.Blue},
+	"ManaCostUB": {A: core.Blue, B: core.Black},
+	"ManaCostBR": {A: core.Black, B: core.Red},
+	"ManaCostRG": {A: core.Red, B: core.Green},
+	"ManaCostGW": {A: core.Green, B: core.White},
+	"ManaCostWB": {A: core.White, B: core.Black},
+	"ManaCostUR": {A: core.Blue, B: core.Red},
+	"ManaCostBG": {A: core.Black, B: core.Green},
+	"ManaCostRW": {A: core.Red, B: core.White},
+	"ManaCostGU": {A: core.Green, B: core.Blue},
+}
+
 func mtgishBaseManaCost(symbols []MtgishManaSymbol, path string) (core.ManaCost, error) {
 	var cost core.ManaCost
-	hybrids := map[string]core.HybridSymbol{
-		"ManaCostWU": {A: core.White, B: core.Blue},
-		"ManaCostUB": {A: core.Blue, B: core.Black},
-		"ManaCostBR": {A: core.Black, B: core.Red},
-		"ManaCostRG": {A: core.Red, B: core.Green},
-		"ManaCostGW": {A: core.Green, B: core.White},
-		"ManaCostWB": {A: core.White, B: core.Black},
-		"ManaCostUR": {A: core.Blue, B: core.Red},
-		"ManaCostBG": {A: core.Black, B: core.Green},
-		"ManaCostRW": {A: core.Red, B: core.White},
-		"ManaCostGU": {A: core.Green, B: core.Blue},
-	}
 	var total int64
 	for i, symbol := range symbols {
 		path := indexPath(path, i)
@@ -297,7 +291,7 @@ func mtgishBaseManaCost(symbols []MtgishManaSymbol, path string) (core.ManaCost,
 			cost.HasX = true
 			cost.XCount++
 		default:
-			if hybrid, ok := hybrids[symbol.Kind]; ok {
+			if hybrid, ok := hybridManaSymbols[symbol.Kind]; ok {
 				cost.Hybrid = append(cost.Hybrid, hybrid)
 			} else {
 				return core.ManaCost{}, diagnostic(path, EngineGap, "_ManaSymbol", symbol.Kind, "the engine cannot represent this mana symbol")

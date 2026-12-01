@@ -76,15 +76,7 @@ func CreateFoodTokens(count int) Effect {
 }
 
 func (e *createPredefinedTokenEffect) Apply(ctx *EffectContext) error {
-	count := e.count
-	if count <= 0 {
-		count = 1
-	}
-	for i := 0; i < count; i++ {
-		tok := e.build()
-		tok.SetOwner(ctx.Controller)
-		ctx.Game.PutTokenOnBattlefield(tok, ctx.Controller)
-	}
+	ctx.Game.putTokensOnBattlefield(max(1, e.count), e.build, ctx.Controller)
 	return nil
 }
 

@@ -41,11 +41,16 @@ func compileColor(raw json.RawMessage, path string) (core.Color, error) {
 	if err := node.rejectArgs(); err != nil {
 		return 0, err
 	}
-	color, err := core.ColorString(node.Tag)
-	if err != nil || color.String() != node.Tag || color < core.White || color > core.Green {
+	color, ok := namedColors[node.Tag]
+	if !ok {
 		return 0, node.unsupported()
 	}
 	return color, nil
+}
+
+var namedColors = map[string]core.Color{
+	"White": core.White, "Blue": core.Blue, "Black": core.Black,
+	"Red": core.Red, "Green": core.Green,
 }
 
 func compileProtection(raw json.RawMessage, path string) (*mage.ProtectionAbility, error) {
@@ -59,16 +64,13 @@ func compileProtection(raw json.RawMessage, path string) (*mage.ProtectionAbilit
 		if err != nil {
 			return nil, err
 		}
-		var args []json.RawMessage
-		if err := list.decodeArgs(&args); err != nil {
+		args, err := list.nonemptyArgs("expected at least one color")
+		if err != nil {
 			return nil, err
-		}
-		if len(args) == 0 {
-			return nil, list.errorAt(list.argsPath(), InvalidInput, "expected at least one color")
 		}
 		colors := make([]core.Color, len(args))
 		for i, arg := range args {
-			color, err := compileColor(arg, indexPath(list.argsPath(), i))
+			color, err := compileColor(arg, list.argPath(i))
 			if err != nil {
 				return nil, err
 			}
@@ -95,7 +97,7 @@ func compileLandwalkWaiver(node taggedNode) (mage.Ability, error) {
 	if err != nil {
 		return nil, err
 	}
-	filter, err := expectTag(args[0], "_Permanents", "And", indexPath(node.argsPath(), 0))
+	filter, err := expectTag(args[0], "_Permanents", "And", node.argPath(0))
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +105,7 @@ func compileLandwalkWaiver(node taggedNode) (mage.Ability, error) {
 	if err != nil {
 		return nil, err
 	}
-	creature, err := expectTag(predicates[0], "_Permanents", "IsCardtype", indexPath(filter.argsPath(), 0))
+	creature, err := expectTag(predicates[0], "_Permanents", "IsCardtype", filter.argPath(0))
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +116,7 @@ func compileLandwalkWaiver(node taggedNode) (mage.Ability, error) {
 	if kind != "Creature" {
 		return nil, creature.errorAt(creature.argsPath(), UnsupportedConstruct, "the waiver must apply to every creature with the specified landwalk")
 	}
-	has, err := expectTag(predicates[1], "_Permanents", "HasAbility", indexPath(filter.argsPath(), 1))
+	has, err := expectTag(predicates[1], "_Permanents", "HasAbility", filter.argPath(1))
 	if err != nil {
 		return nil, err
 	}
@@ -126,15 +128,12 @@ func compileLandwalkWaiver(node taggedNode) (mage.Ability, error) {
 	if err != nil {
 		return nil, err
 	}
-	rulesPath := indexPath(node.argsPath(), 1)
-	var rules []json.RawMessage
-	if err := decodeValue(args[1], rulesPath, &rules); err != nil {
+	rulesPath := node.argPath(1)
+	raw, err := node.singleListItem(args[1], rulesPath, "expected one blocking rule")
+	if err != nil {
 		return nil, err
 	}
-	if len(rules) != 1 {
-		return nil, node.errorAt(rulesPath, UnsupportedConstruct, "expected one blocking rule")
-	}
-	rule, err := expectTag(rules[0], "_PermanentRule", "CanBeBlockedAsThoughItDidntHave", indexPath(rulesPath, 0))
+	rule, err := expectTag(raw, "_PermanentRule", "CanBeBlockedAsThoughItDidntHave", indexPath(rulesPath, 0))
 	if err != nil {
 		return nil, err
 	}

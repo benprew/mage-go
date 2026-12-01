@@ -240,6 +240,9 @@ func TestCompileExecutableRuleDiagnostics(t *testing.T) {
 		{"unpaired optional payment", spell(list(`{"_Action":"MayCost","args":{"_Cost":"PayMana","args":[{"_ManaSymbol":"ManaCostW"}]}}`, addMana)), UnsupportedConstruct, "/0/args/args/0", "_Action", "MayCost"},
 		{"unpaired damage source choice", spell(list(`{"_Action":"ChooseADamageSource","args":{"_DamageSources":"IsColor","args":{"_Color":"Red"}}}`, addMana)), UnsupportedConstruct, "/0/args/args/0", "_Action", "ChooseADamageSource"},
 		{"empty temporary layers", spell(targeted(`[{"_Target":"TargetPermanent","args":{"_Permanents":"IsCardtype","args":"Creature"}}]`, list(`{"_Action":"CreatePermanentLayerEffectUntil","args":[{"_Permanent":"Ref_TargetPermanent"},[],{"_Expiration":"UntilEndOfTurn"}]}`))), InvalidInput, "/0/args/args/1/args/0/args/1", "_Action", "CreatePermanentLayerEffectUntil"},
+		{"unsupported entry flag on a token", spell(list(`{"_Action":"CreateTokens","args":[[{"_CreatableToken":"FoodToken"}],[{"_TokenFlag":"EntersTapped"}]]}`)), UnsupportedConstruct, "/0/args/args/0/args/1/0", "_TokenFlag", "EntersTapped"},
+		{"remove counters from another permanent", activated(`{"_Cost":"RemoveCounters","args":[{"_RemoveCountersCost":"ACounterOfTypeFromPermanent","args":[{"_CounterType":"ChargeCounter"},{"_Permanent":"Ref_TargetPermanent"}]}]}`, list(addMana)), UnsupportedConstruct, "/0/args/0/args/0/args/1", "_Permanent", "Ref_TargetPermanent"},
+		{"oversized counter count", activated(selfTap, list(`{"_Action":"PutCounters","args":[{"_PutCountersAction":"NumberCountersOfTypeOnPermanent","args":[{"_GameNumber":"Integer","args":256},{"_CounterType":"ChargeCounter"},{"_Permanent":"ThisPermanent"}]}]}`)), EngineGap, "/0/args/1/args/0/args/0/args/0", "_GameNumber", "Integer"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			card := sourceCard(t, "["+test.rules+"]")

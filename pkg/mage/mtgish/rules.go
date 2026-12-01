@@ -23,6 +23,14 @@ func (s compileScope) requireTarget(node taggedNode, kind string) error {
 	return nil
 }
 
+func (s compileScope) requireTargetArgument(node taggedNode, family, kind string) error {
+	ref, err := expectTag(node.Args, family, "Ref_"+kind, node.argsPath())
+	if err != nil {
+		return err
+	}
+	return s.requireTarget(ref, kind)
+}
+
 func compileActionDefinition(raw json.RawMessage, path string, kind mage.ActionKind, costs []mage.Cost) (*mage.ActionDefinition, error) {
 	target, effects, err := compileActions(raw, path, compileScope{spell: kind == mage.ActionSpell})
 	if err != nil {
@@ -55,7 +63,7 @@ func compileActions(raw json.RawMessage, path string, scope compileScope) (mage.
 		if err != nil {
 			return nil, nil, err
 		}
-		targetPath := indexPath(node.argsPath(), 0)
+		targetPath := node.argPath(0)
 		var targets []json.RawMessage
 		if err := decodeValue(args[0], targetPath, &targets); err != nil {
 			return nil, nil, withNode(err, node)
@@ -75,7 +83,7 @@ func compileActions(raw json.RawMessage, path string, scope compileScope) (mage.
 			return nil, nil, err
 		}
 		scope.target = declaration.Tag
-		_, effects, err := compileActions(args[1], indexPath(node.argsPath(), 1), scope)
+		_, effects, err := compileActions(args[1], node.argPath(1), scope)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -162,17 +170,14 @@ func compileActionList(raw json.RawMessage, path string, scope compileScope) ([]
 			if err != nil {
 				return nil, err
 			}
-			if node.Tag == "If" {
-				if compiler.payment.ifPaid != nil {
-					return nil, node.unsupported()
-				}
-				compiler.payment.ifPaid = effect
-			} else {
-				if compiler.payment.ifNotPaid != nil {
-					return nil, node.unsupported()
-				}
-				compiler.payment.ifNotPaid = effect
+			branch := &compiler.payment.ifPaid
+			if node.Tag == "Unless" {
+				branch = &compiler.payment.ifNotPaid
 			}
+			if *branch != nil {
+				return nil, node.unsupported()
+			}
+			*branch = effect
 		case "ChooseADamageSource":
 			color, err := compileDamageSourceChoice(node)
 			if err != nil {
@@ -214,26 +219,37 @@ func compileActionList(raw json.RawMessage, path string, scope compileScope) ([]
 	return compiler.effects, nil
 }
 
-func compileEntersTapped(node taggedNode) (mage.Ability, error) {
+func compileEntryReplacement(node taggedNode, hasCastX bool) (mage.Ability, error) {
 	args, err := node.tuple(2)
 	if err != nil {
 		return nil, err
 	}
-	if err := requireNullaryTag(args[0], "_Permanent", "ThisPermanent", indexPath(node.argsPath(), 0)); err != nil {
+	if err := requireNullaryTag(args[0], "_Permanent", "ThisPermanent", node.argPath(0)); err != nil {
 		return nil, err
 	}
-	path := indexPath(node.argsPath(), 1)
-	var replacements []json.RawMessage
-	if err := decodeValue(args[1], path, &replacements); err != nil {
+	path := node.argPath(1)
+	raw, err := node.singleListItem(args[1], path, "expected one entry replacement")
+	if err != nil {
 		return nil, err
 	}
-	if len(replacements) != 1 {
-		return nil, node.errorAt(path, UnsupportedConstruct, "expected one entry replacement")
-	}
-	if err := requireNullaryTag(replacements[0], "_ReplacementActionWouldEnter", "EntersTapped", indexPath(path, 0)); err != nil {
+	replacement, err := decodeTaggedNode(raw, "_ReplacementActionWouldEnter", indexPath(path, 0))
+	if err != nil {
 		return nil, err
 	}
-	return mage.NewAttributeAbility(core.AttrEntersTapped), nil
+	switch replacement.Tag {
+	case "EntersTapped":
+		return mage.NewAttributeAbility(core.AttrEntersTapped), replacement.rejectArgs()
+	case "EntersWithACounter":
+		counter, err := compileCounterType(replacement.Args, replacement.argsPath())
+		if err != nil {
+			return nil, err
+		}
+		return mage.EntersWithNCounters(counter, 1), nil
+	case "EntersWithNumberCounters":
+		return compileNumberedEntryCounters(replacement, hasCastX)
+	default:
+		return nil, replacement.unsupported()
+	}
 }
 
 func compileInteger(raw json.RawMessage, path string) (int, error) {
@@ -241,11 +257,7 @@ func compileInteger(raw json.RawMessage, path string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var amount int32
-	if err := node.decodeArgs(&amount); err != nil {
-		return 0, err
-	}
-	return int(amount), nil
+	return node.integerArg()
 }
 
 func compileAddMana(raw json.RawMessage, path string) ([]mage.Effect, error) {
@@ -282,7 +294,7 @@ func compileFixedMana(node taggedNode, productions []mage.ManaProduction) ([]mag
 			return nil, err
 		}
 		for i, symbol := range symbols {
-			part, err := decodeTaggedNode(symbol, "_ManaProduce", indexPath(node.argsPath(), i))
+			part, err := decodeTaggedNode(symbol, "_ManaProduce", node.argPath(i))
 			if err != nil {
 				return nil, err
 			}

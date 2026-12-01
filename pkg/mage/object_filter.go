@@ -127,6 +127,14 @@ func ObjectIsUntapped() ObjectFilter {
 	return IsUntapped
 }
 
+// ObjectHasCounter tests whether a permanent has a counter of the given type.
+func ObjectHasCounter(counter CounterType) ObjectFilter {
+	return CharacteristicFilter("with a "+counter.String()+" counter", func(o ObjectView, _ GameReader) bool {
+		permanent := permanentState(o)
+		return permanent != nil && permanent.Counters[counter] > 0
+	})
+}
+
 // ObjectHasColor tests the current color.
 func ObjectHasColor(color Color) ObjectFilter {
 	return CharacteristicFilter(color.String(), func(o ObjectView, _ GameReader) bool { return slices.Contains(o.ViewColors(), color) })
@@ -224,6 +232,10 @@ func IsCardType(t CardType) ObjectFilter { return ObjectHasType(t) }
 // OtherThan excludes objects selected in the ability context.
 func OtherThan(sel ObjectSelector) ObjectFilter {
 	return ContextObjectFilter("other", func(o ObjectView, ctx AbilityContext, g GameReader) bool {
+		if isSourceSelector(sel) && ctx.sourceIncarnation != uuid.Nil() {
+			permanent := permanentState(o)
+			return permanent == nil || permanent.ID() != ctx.SourceID || permanent.incarnationID != ctx.sourceIncarnation
+		}
 		return !slices.Contains(sel.Select(filterEffectContext(ctx, g)), o.ViewID())
 	})
 }
