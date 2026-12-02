@@ -7,7 +7,7 @@ import (
 	"github.com/benprew/mage-go/pkg/mage"
 )
 
-func compileTriggerRule(node taggedNode) (mage.Ability, error) {
+func compileTriggerRule(node taggedNode, aura bool) (mage.Ability, error) {
 	count := 2
 	if node.Tag == "TriggerI" {
 		count = 3
@@ -16,7 +16,7 @@ func compileTriggerRule(node taggedNode) (mage.Ability, error) {
 	if err != nil {
 		return nil, err
 	}
-	spec, scope, err := compileTrigger(args[0], node.argPath(0))
+	spec, scope, err := compileTrigger(args[0], node.argPath(0), aura)
 	if err != nil {
 		return nil, err
 	}
@@ -27,15 +27,28 @@ func compileTriggerRule(node taggedNode) (mage.Ability, error) {
 			return nil, err
 		}
 	}
-	target, effects, err := compileActions(args[count-1], node.argPath(count-1), scope)
+	actionsNode, err := decodeTaggedNode(args[count-1], "_Actions", node.argPath(count-1))
 	if err != nil {
 		return nil, err
 	}
-	parts := []any{mage.WithEffects(effects...)}
-	if target != nil {
-		parts = append(parts, mage.WithTarget(target))
+	var trigger *mage.GenericTriggered
+	if actionsNode.Tag == "Modal_ChooseOne" {
+		modes, err := compileModalActions(actionsNode, scope)
+		if err != nil {
+			return nil, err
+		}
+		trigger = mage.NewTriggeredAbility(spec).WithModes(modes...)
+	} else {
+		target, effects, err := compileActionsNode(actionsNode, scope)
+		if err != nil {
+			return nil, err
+		}
+		parts := []any{mage.WithEffects(effects...)}
+		if target != nil {
+			parts = append(parts, mage.WithTarget(target))
+		}
+		trigger = mage.NewTriggeredAbility(spec, parts...)
 	}
-	trigger := mage.NewTriggeredAbility(spec, parts...)
 	if count == 3 {
 		trigger.WithInterveningSourceFilter(condition)
 	}
@@ -50,8 +63,8 @@ func compileInterveningSourceFilter(raw json.RawMessage, path string, scope comp
 	return compileThisPermanentFilter(node, scope)
 }
 
-func compileTrigger(raw json.RawMessage, path string) (mage.TriggerSpec, compileScope, error) {
-	var scope compileScope
+func compileTrigger(raw json.RawMessage, path string, aura bool) (mage.TriggerSpec, compileScope, error) {
+	scope := compileScope{aura: aura}
 	node, err := decodeTaggedNode(raw, "_Trigger", path)
 	if err != nil {
 		return nil, scope, err
@@ -62,7 +75,7 @@ func compileTrigger(raw json.RawMessage, path string) (mage.TriggerSpec, compile
 		if err != nil {
 			return nil, scope, err
 		}
-		filter, err := compileFilterNode(subject, compileScope{})
+		filter, err := compileFilterNode(subject, compileScope{aura: aura})
 		if err != nil {
 			return nil, scope, err
 		}
@@ -72,6 +85,29 @@ func compileTrigger(raw json.RawMessage, path string) (mage.TriggerSpec, compile
 		scope.selfEntry = subject.Tag == "SinglePermanent" &&
 			requireNullaryTag(subject.Args, "_Permanent", "ThisPermanent", subject.argsPath()) == nil
 		return mage.WhenPermanentEntersBattlefield(filter), scope, nil
+	case "WhenACreatureAttacks":
+		filter, err := compileObjectFilter(node.Args, "_Permanents", node.argsPath(), compileScope{aura: aura})
+		if err != nil {
+			return nil, scope, err
+		}
+		scope.eventCreature = true
+		return mage.WhenCreatureAttacks(filter), scope, nil
+	case "WhenAPermanentDealsDamageToAPlayer", "WhenAPermanentDealsCombatDamageToAPlayer":
+		args, err := node.tuple(2)
+		if err != nil {
+			return nil, scope, err
+		}
+		filter, err := compileObjectFilter(args[0], "_Permanents", node.argPath(0), compileScope{aura: aura})
+		if err != nil {
+			return nil, scope, err
+		}
+		players, err := compileTriggerPlayers(args[1], node.argPath(1))
+		if err != nil {
+			return nil, scope, err
+		}
+		scope.eventDamagePlayer = true
+		combatOnly := node.Tag == "WhenAPermanentDealsCombatDamageToAPlayer"
+		return mage.WhenPermanentDealsDamageToPlayer(filter, players, combatOnly), scope, nil
 	case "WhenAPlayerCastsASpell":
 		args, err := node.tuple(2)
 		if err != nil {
@@ -81,11 +117,11 @@ func compileTrigger(raw json.RawMessage, path string) (mage.TriggerSpec, compile
 		if err != nil {
 			return nil, scope, err
 		}
-		filter, err := compileObjectFilter(args[1], "_Spells", node.argPath(1), compileScope{})
+		filter, err := compileObjectFilter(args[1], "_Spells", node.argPath(1), compileScope{aura: aura})
 		if err != nil {
 			return nil, scope, err
 		}
-		return mage.WhenPlayerCastsSpell(players, filter), compileScope{eventPlayer: true, eventSpell: true}, nil
+		return mage.WhenPlayerCastsSpell(players, filter), compileScope{aura: aura, eventPlayer: true, eventSpell: true}, nil
 	case "AtTheBeginningOfAPlayersUpkeep", "AtTheBeginningOfAPlayersDrawStep", "AtTheBeginningOfAPlayersEndStep":
 		players, err := compileTriggerPlayers(node.Args, node.argsPath())
 		if err != nil {
@@ -106,15 +142,17 @@ func compileTrigger(raw json.RawMessage, path string) (mage.TriggerSpec, compile
 			return nil, scope, err
 		}
 		specs := make([]mage.TriggerSpec, len(children))
-		scope = compileScope{selfEntry: true, eventPlayer: true, eventSpell: true}
+		scope = compileScope{aura: aura, selfEntry: true, eventPlayer: true, eventDamagePlayer: true, eventCreature: true, eventSpell: true}
 		for i, child := range children {
-			spec, childScope, err := compileTrigger(child, node.argPath(i))
+			spec, childScope, err := compileTrigger(child, node.argPath(i), aura)
 			if err != nil {
 				return nil, scope, err
 			}
 			specs[i] = spec
 			scope.selfEntry = scope.selfEntry && childScope.selfEntry
 			scope.eventPlayer = scope.eventPlayer && childScope.eventPlayer
+			scope.eventDamagePlayer = scope.eventDamagePlayer && childScope.eventDamagePlayer
+			scope.eventCreature = scope.eventCreature && childScope.eventCreature
 			scope.eventSpell = scope.eventSpell && childScope.eventSpell
 		}
 		return mage.TriggerOr(specs...), scope, nil

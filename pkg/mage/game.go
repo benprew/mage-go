@@ -2215,6 +2215,17 @@ func (g *Game) ResolveStackObject(obj *StackObject) {
 			return
 		}
 
+		if obj.BuybackPaid {
+			owner := obj.Card.Owner()
+			if owner == uuid.Nil() {
+				owner = obj.Controller
+			}
+			if p := g.GetPlayer(owner); p != nil {
+				p.AddToHand(obj.Card)
+				return
+			}
+		}
+
 		g.cleanupSpell(obj)
 	}
 }
@@ -2416,6 +2427,7 @@ func (g *Game) castSpellCard(playerID uuid.UUID, card *Card, targets []uuid.UUID
 		announcement.XValue = g.resolution.X()
 		g.resolution.SetX(0)
 	}
+	announcement.BuybackPaid = payment.buybackPaid
 
 	_, err = g.pushCastSpellObject(announcement)
 	return err
@@ -3036,6 +3048,18 @@ func (g *Game) doDeclareBlockers() {
 		// Landwalk: if attacker has landwalk and defender controls matching land, can't be blocked
 		if HasLandwalkEvasion(attacker, nonActive.PlayerID(), g) {
 			continue
+		}
+		if attacker.HasAttr(AttrCantBeBlockedByMoreThanOne) {
+			alreadyBlocked := false
+			for _, group := range g.combat.Groups {
+				if group.AttackerID == attackerID && len(group.BlockerIDs) >= 1 {
+					alreadyBlocked = true
+					break
+				}
+			}
+			if alreadyBlocked {
+				continue
+			}
 		}
 		// Check multi-block limit: normally a creature can only block one attacker
 		maxBlocks := 1
@@ -3887,6 +3911,10 @@ func tappedForManaAmount(ability ActivatedAbility, effects []Effect, targets []T
 	for _, effect := range effects {
 		if producer, ok := effect.(ManaProductionEffect); ok {
 			for _, production := range producer.ManaProductions() {
+				amount += max(production.Amount, 0)
+			}
+		} else if choice, ok := effect.(*addManaChoiceEffect); ok && len(choice.options) > 0 {
+			for _, production := range choice.options[0] {
 				amount += max(production.Amount, 0)
 			}
 		}

@@ -54,6 +54,16 @@ func FixedAmount(n int) SpellAmount {
 	return func(_ *Game, _ uuid.UUID, _ *Card, _ uuid.UUID) int { return n }
 }
 
+// SpellMatchesFilter returns a SpellPredicate that tests the spell card against filter.
+func SpellMatchesFilter(filter ObjectFilter) SpellPredicate {
+	return func(g *Game, controller uuid.UUID, card *Card, sourceID uuid.UUID) bool {
+		if card == nil {
+			return false
+		}
+		return filter.Match(card, g, AbilityContext{SourceID: sourceID, Controller: controller})
+	}
+}
+
 // SpellCostReducer is a registered cost-reduction entry on GameRules. It is
 // installed by ReduceSpellCostStatic while the source permanent is on the
 // battlefield, and consulted at cast time.

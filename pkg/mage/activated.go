@@ -83,6 +83,16 @@ func WithEffects(effects ...Effect) ActionOption {
 	}
 }
 
+// WithActionModes sets the modal options on a spell or activated action definition.
+func WithActionModes(modes ...Mode) ActionOption {
+	return func(a *ActionDefinition) {
+		if len(modes) < 2 {
+			panic("WithActionModes: a modal action needs at least two modes (CR 700.2)")
+		}
+		a.modes = cloneModes(modes)
+	}
+}
+
 // WithAIHint attaches explicit strategy metadata to a spell or activated ability.
 func WithAIHint(hint AIHint) ActionOption {
 	return func(a *ActionDefinition) {
@@ -416,17 +426,21 @@ func (a *ActionDefinition) Type() AbilityType {
 			return AbilityActivated
 		}
 	}
-	for _, effect := range a.effects {
-		if _, ok := effect.(ManaProductionEffect); ok {
+	if slices.ContainsFunc(a.effects, isManaAddingEffect) {
+		return AbilityMana
+	}
+	for _, mode := range a.modes {
+		if slices.ContainsFunc(mode.Effects, isManaAddingEffect) {
 			return AbilityMana
 		}
 	}
-	for _, mode := range a.modes {
-		for _, effect := range mode.Effects {
-			if _, ok := effect.(ManaProductionEffect); ok {
-				return AbilityMana
-			}
-		}
-	}
 	return AbilityActivated
+}
+
+func isManaAddingEffect(effect Effect) bool {
+	if _, ok := effect.(ManaProductionEffect); ok {
+		return true
+	}
+	_, ok := effect.(*addManaChoiceEffect)
+	return ok
 }

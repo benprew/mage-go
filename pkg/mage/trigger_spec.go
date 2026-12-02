@@ -62,6 +62,34 @@ func WhenCreatureAttacks(filter ObjectFilter) TriggerSpec {
 	return eventTriggerSpec{event: EvtDeclaredAttacker, objects: ObjectAnd(IsCardType(TypeCreature), filter)}
 }
 
+type damageToPlayerTriggerSpec struct {
+	objects    ObjectFilter
+	players    PlayerSelector
+	combatOnly bool
+}
+
+func (s damageToPlayerTriggerSpec) MatchesEventType(t EventType) bool { return t == EvtDamageDealt }
+func (s damageToPlayerTriggerSpec) MatchesEvent(evt *GameEvent, ctx AbilityContext, g GameReader) bool {
+	if evt == nil || evt.Type != EvtDamageDealt || evt.Amount <= 0 {
+		return false
+	}
+	if s.combatOnly && !evt.Flag {
+		return false
+	}
+	if g.GetPlayer(evt.TargetID) == nil {
+		return false
+	}
+	if s.players != nil && !slices.Contains(s.players.Select(filterEffectContext(ctx, g)), evt.TargetID) {
+		return false
+	}
+	return s.objects.Match(g.LookupObject(evt.SourceID), g, ctx)
+}
+
+// WhenPermanentDealsDamageToPlayer tests damage dealt by a matching permanent to a matching player.
+func WhenPermanentDealsDamageToPlayer(filter ObjectFilter, player PlayerSelector, combatOnly bool) TriggerSpec {
+	return damageToPlayerTriggerSpec{objects: filter, players: player, combatOnly: combatOnly}
+}
+
 // WhenPlayerCastsSpell tests the caster and the spell.
 func WhenPlayerCastsSpell(player PlayerSelector, spell ObjectFilter) TriggerSpec {
 	return eventTriggerSpec{event: EvtSpellCast, players: player, objects: spell, spell: true}

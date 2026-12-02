@@ -205,6 +205,7 @@ func (g *Game) castCardFromZoneOptsWithCosts(playerID, cardID uuid.UUID, zone Zo
 		announcement.XValue = g.resolution.X()
 		g.resolution.SetX(0)
 	}
+	announcement.BuybackPaid = payment.buybackPaid
 
 	_, err = g.pushCastSpellObject(announcement)
 	return err

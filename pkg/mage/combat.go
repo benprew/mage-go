@@ -296,6 +296,15 @@ func CanBlock(blocker, attacker *Permanent, g *Game) bool {
 	if attacker.HasProtectionFromInGame(blocker.Card, g) {
 		return false
 	}
+	// Shadow (CR 702.28b): creatures with shadow can block or be blocked only by creatures with shadow.
+	attackerShadow := attacker.HasKeyword(Shadow)
+	blockerShadow := blocker.HasKeyword(Shadow)
+	if attackerShadow && !blockerShadow && !blocker.HasKeyword(CanBlockShadow) {
+		return false
+	}
+	if !attackerShadow && blockerShadow {
+		return false
+	}
 	// Flying: can only be blocked by creatures with flying or reach
 	if attacker.HasKeyword(Flying) {
 		if !blocker.HasKeyword(Flying) && !blocker.HasKeyword(Reach) {

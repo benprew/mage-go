@@ -186,6 +186,12 @@ var IsToken = CharacteristicFilter("token", func(o ObjectView, _ GameReader) boo
 	return ok && view.ViewIsToken()
 })
 
+// WasDealtDamageThisTurn tests whether a permanent received damage this turn.
+var WasDealtDamageThisTurn = LivePermanentFilter("dealt damage this turn", func(p *Permanent, g GameReader) bool {
+	game, ok := g.(*Game)
+	return ok && game.PermanentDamageReceivedThisTurn(p.ID()) > 0
+})
+
 // CreatedByFilter tests the permanent ID that created the token.
 func CreatedByFilter(id uuid.UUID) ObjectFilter {
 	return CharacteristicFilter("created by source", func(o ObjectView, _ GameReader) bool {

@@ -112,6 +112,57 @@ func (e *addAnyManaEffect) Text() string {
 }
 func (e *addAnyManaEffect) Properties() EffectProperties { return EffectProperties{} }
 
+// addManaChoiceEffect lets the controller choose one mana production bundle.
+type addManaChoiceEffect struct {
+	options [][]ManaProduction
+}
+
+// AddManaChoice creates an effect that adds one player-chosen mana bundle to the controller's pool.
+func AddManaChoice(options ...[]ManaProduction) Effect {
+	cloned := make([][]ManaProduction, len(options))
+	for i, option := range options {
+		cloned[i] = append([]ManaProduction(nil), option...)
+	}
+	return &addManaChoiceEffect{options: cloned}
+}
+
+func manaColorSymbol(c Color) string {
+	switch c {
+	case White:
+		return "{W}"
+	case Blue:
+		return "{U}"
+	case Black:
+		return "{B}"
+	case Red:
+		return "{R}"
+	case Green:
+		return "{G}"
+	default:
+		return "{C}"
+	}
+}
+
+func (e *addManaChoiceEffect) optionLabels() []string {
+	labels := make([]string, len(e.options))
+	for i, option := range e.options {
+		var b strings.Builder
+		for _, prod := range option {
+			sym := manaColorSymbol(prod.Color)
+			for range max(prod.Amount, 0) {
+				b.WriteString(sym)
+			}
+		}
+		labels[i] = b.String()
+	}
+	return labels
+}
+
+func (e *addManaChoiceEffect) Text() string {
+	return "add " + strings.Join(e.optionLabels(), " or ")
+}
+func (e *addManaChoiceEffect) Properties() EffectProperties { return EffectProperties{} }
+
 type tokenEntryMode int
 
 const (
@@ -440,6 +491,24 @@ func (e *addAnyManaEffect) Apply(ctx *EffectContext) error {
 	}
 	color := p.ChooseManaColor("add mana")
 	p.ManaPool().Add(color, e.amount)
+	return nil
+}
+
+func (e *addManaChoiceEffect) Apply(ctx *EffectContext) error {
+	if len(e.options) == 0 {
+		return nil
+	}
+	p := ctx.Game.GetPlayer(ctx.Controller)
+	if p == nil {
+		return ErrPlayerNotFound
+	}
+	choice := p.ChooseMode(e.optionLabels(), "choose mana to add")
+	if choice < 0 || choice >= len(e.options) {
+		choice = 0
+	}
+	for _, prod := range e.options[choice] {
+		p.ManaPool().Add(prod.Color, prod.Amount)
+	}
 	return nil
 }
 

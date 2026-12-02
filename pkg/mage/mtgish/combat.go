@@ -150,3 +150,177 @@ func compileLandwalkWaiver(node taggedNode) (mage.Ability, error) {
 	}
 	return mage.StaticAbility(mage.NullifyLandwalkEffect(waived)), nil
 }
+
+func compilePermanentRuleEffect(node taggedNode, spec *mage.CardDefinitionSpec) (mage.Ability, error) {
+	args, err := node.tuple(2)
+	if err != nil {
+		return nil, err
+	}
+	subjectPath := node.argPath(0)
+	subject, err := decodeTaggedNode(args[0], "_Permanent", subjectPath)
+	if err != nil {
+		return nil, err
+	}
+	var host bool
+	switch subject.Tag {
+	case "ThisPermanent":
+		if err := subject.rejectArgs(); err != nil {
+			return nil, err
+		}
+	case "HostPermanent":
+		if err := subject.rejectArgs(); err != nil {
+			return nil, err
+		}
+		if !isAura(spec) {
+			return nil, subject.errorAt(subjectPath, UnsupportedConstruct, "host effects require an Aura")
+		}
+		host = true
+	default:
+		return nil, subject.unsupported()
+	}
+
+	rulesPath := node.argPath(1)
+	var rawRules []json.RawMessage
+	if err := decodeValue(args[1], rulesPath, &rawRules); err != nil {
+		return nil, withNode(err, node)
+	}
+	if len(rawRules) == 0 {
+		return nil, node.errorAt(rulesPath, InvalidInput, "expected at least one permanent rule")
+	}
+
+	scope := compileScope{aura: isAura(spec)}
+	var effects []mage.ContinuousEffect
+	var singleAttr core.Attr
+	for i, raw := range rawRules {
+		rule, err := decodeTaggedNode(raw, "_PermanentRule", indexPath(rulesPath, i))
+		if err != nil {
+			return nil, err
+		}
+		effect, attr, err := compilePermanentRule(rule, host, scope)
+		if err != nil {
+			return nil, err
+		}
+		if len(rawRules) == 1 && !host && attr != 0 {
+			singleAttr = attr
+		}
+		effects = append(effects, effect)
+	}
+	if singleAttr != 0 {
+		return mage.NewAttributeAbility(singleAttr), nil
+	}
+	return mage.StaticAbility(effects...), nil
+}
+
+var grantedPermanentRuleAttrs = map[string]core.Attr{
+	"MustAttack":                                     core.AttrMustAttack,
+	"DoesntUntapDuringControllersUntap":              core.AttrDoesNotUntap,
+	"MayChooseNotToUntapDuringUntap":                 core.AttrMayNotUntap,
+	"CantBeBlocked":                                  core.UnblockableKW,
+	"CantBeBlockedByMoreThanOne":                     core.AttrCantBeBlockedByMoreThanOne,
+	"CanBlockCreaturesWithShadowAsThoughItHadShadow": core.CanBlockShadow,
+}
+
+func compilePermanentRule(rule taggedNode, host bool, scope compileScope) (mage.ContinuousEffect, core.Attr, error) {
+	if attr, ok := grantedPermanentRuleAttrs[rule.Tag]; ok {
+		if err := rule.rejectArgs(); err != nil {
+			return nil, 0, err
+		}
+		if host {
+			return mage.GrantAbilityToAttached(attr, core.AttachAura), 0, nil
+		}
+		return mage.SourceGrantAttr(attr), attr, nil
+	}
+
+	switch rule.Tag {
+	case "CantBlock":
+		if err := rule.rejectArgs(); err != nil {
+			return nil, 0, err
+		}
+		if host {
+			return mage.AttachedRevokeAttr(core.AttrCanBlock, core.AttachAura), 0, nil
+		}
+		return mage.SourceRevokeAttr(core.AttrCanBlock), 0, nil
+	case "CantAttack":
+		if err := rule.rejectArgs(); err != nil {
+			return nil, 0, err
+		}
+		if host {
+			return mage.AttachedRevokeAttr(core.AttrCanAttack, core.AttachAura), 0, nil
+		}
+		return mage.SourceRevokeAttr(core.AttrCanAttack), 0, nil
+	case "CanBlockOnly":
+		if host {
+			return nil, 0, rule.unsupported()
+		}
+		filter, err := compileObjectFilter(rule.Args, "_Permanents", rule.argsPath(), scope)
+		if err != nil {
+			return nil, 0, err
+		}
+		return mage.SourceCanBlockOnly(filter), 0, nil
+	case "CantBlockAttackers":
+		if host {
+			return nil, 0, rule.unsupported()
+		}
+		filter, err := compileObjectFilter(rule.Args, "_Permanents", rule.argsPath(), scope)
+		if err != nil {
+			return nil, 0, err
+		}
+		return mage.SourceCanBlockOnly(mage.ObjectNot(filter)), 0, nil
+	case "CantBeBlockedByDefenders":
+		if host {
+			return nil, 0, rule.unsupported()
+		}
+		filter, err := compileObjectFilter(rule.Args, "_Permanents", rule.argsPath(), scope)
+		if err != nil {
+			return nil, 0, err
+		}
+		return mage.SourceCantBeBlockedExceptBy(mage.ObjectNot(filter)), 0, nil
+	case "CantBeBlockedExceptByDefenders":
+		if host {
+			return nil, 0, rule.unsupported()
+		}
+		filter, err := compileObjectFilter(rule.Args, "_Permanents", rule.argsPath(), scope)
+		if err != nil {
+			return nil, 0, err
+		}
+		return mage.SourceCantBeBlockedExceptBy(filter), 0, nil
+	case "CantAttackUnlessCost":
+		costs, err := compileCosts(rule.Args, rule.argsPath(), scope)
+		if err != nil {
+			return nil, 0, err
+		}
+		if len(costs) != 1 {
+			return nil, 0, rule.errorAt(rule.argsPath(), UnsupportedConstruct, "attack cost supports a single cost")
+		}
+		if host {
+			return mage.AttachedCantAttackUnlessPays(costs[0]), 0, nil
+		}
+		return mage.SourceCantAttackUnlessPays(costs[0]), 0, nil
+	case "CantAttackUnlessDefendingPlayer":
+		if host {
+			return nil, 0, rule.unsupported()
+		}
+		cond, err := expectTag(rule.Args, "_Condition", "PlayerPassesFilter", rule.argsPath())
+		if err != nil {
+			return nil, 0, err
+		}
+		condArgs, err := cond.tuple(2)
+		if err != nil {
+			return nil, 0, err
+		}
+		if err := requireNullaryTag(condArgs[0], "_Player", "DefendingPlayer", cond.argPath(0)); err != nil {
+			return nil, 0, err
+		}
+		controls, err := expectTag(condArgs[1], "_Players", "ControlsA", cond.argPath(1))
+		if err != nil {
+			return nil, 0, err
+		}
+		filter, err := compileObjectFilter(controls.Args, "_Permanents", controls.argsPath(), scope)
+		if err != nil {
+			return nil, 0, err
+		}
+		return mage.SourceCantAttackUnlessDefenderControls(filter), 0, nil
+	default:
+		return nil, 0, rule.unsupported()
+	}
+}

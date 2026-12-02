@@ -70,6 +70,39 @@ func (ts *TriggerSystem) Delayed() []*DelayedTrigger {
 	return ts.delayed
 }
 
+type createDelayedTriggerEffect struct {
+	eventType       EventType
+	effects         []Effect
+	matchController bool
+}
+
+// CreateDelayedTrigger creates an effect that registers a one-shot delayed trigger.
+func CreateDelayedTrigger(eventType EventType, effects []Effect, matchController bool) Effect {
+	return &createDelayedTriggerEffect{
+		eventType:       eventType,
+		effects:         append([]Effect(nil), effects...),
+		matchController: matchController,
+	}
+}
+
+func (e *createDelayedTriggerEffect) Text() string { return "create delayed trigger" }
+func (e *createDelayedTriggerEffect) Properties() EffectProperties {
+	return EffectProperties{}
+}
+func (e *createDelayedTriggerEffect) Apply(ctx *EffectContext) error {
+	dt := &DelayedTrigger{
+		EventType:  e.eventType,
+		Effects:    e.effects,
+		SourceID:   ctx.SourceID,
+		Controller: ctx.Controller,
+	}
+	if e.matchController {
+		dt.MatchPlayerID = ctx.Controller
+	}
+	ctx.Game.RegisterDelayedTrigger(dt)
+	return nil
+}
+
 // SetDelayed replaces the delayed triggers slice.
 func (ts *TriggerSystem) SetDelayed(delayed []*DelayedTrigger) {
 	ts.delayed = delayed

@@ -147,6 +147,12 @@ func SacrificeNMatchingCost(n int, filter ObjectFilter, text string) Cost {
 	return &sacrificeMatchingCost{filter: filter, text: text, count: n}
 }
 
+// SacrificeNMatchingIncludingSourceCost creates a cost that sacrifices n
+// matching permanents that the controller controls, including the source.
+func SacrificeNMatchingIncludingSourceCost(n int, filter ObjectFilter, text string) Cost {
+	return &sacrificeMatchingCost{filter: filter, text: text, count: n, includeSource: true}
+}
+
 // SacrificeArtifactCost creates a cost that sacrifices another artifact.
 func SacrificeArtifactCost() Cost {
 	return SacrificeMatchingCost(IsArtifact, "Sacrifice an artifact")
@@ -217,3 +223,47 @@ func SacrificeGathered(name string) Effect {
 
 // SacrificeSourceStep provides the source sacrifice effect for a pipeline.
 func SacrificeSourceStep() Effect { return SacrificeSource() }
+
+type sacrificeMatchingEffect struct {
+	players PlayerSelector
+	filter  ObjectFilter
+	count   int
+}
+
+// SacrificeMatchingEffect makes each selected player sacrifice count matching permanents they control.
+func SacrificeMatchingEffect(players PlayerSelector, filter ObjectFilter, count int) Effect {
+	return &sacrificeMatchingEffect{players: players, filter: filter, count: count}
+}
+
+func (e *sacrificeMatchingEffect) Text() string {
+	return fmt.Sprintf("%s sacrifices %d %s", e.players.Text(), e.count, e.filter.Text())
+}
+func (e *sacrificeMatchingEffect) Properties() EffectProperties {
+	return EffectProperties{Outcome: OutcomeDetriment}
+}
+func (e *sacrificeMatchingEffect) Apply(ctx *EffectContext) error {
+	ability := AbilityContext{SourceID: ctx.SourceID, Controller: ctx.Controller}
+	for _, pid := range e.players.Select(ctx) {
+		player := ctx.Game.GetPlayer(pid)
+		if player == nil {
+			continue
+		}
+		for range e.count {
+			var candidates []*Permanent
+			for _, p := range ctx.Game.zones.battlefield {
+				if p.ControllerID() == pid && e.filter.Match(p, ctx.Game, ability) {
+					candidates = append(candidates, p)
+				}
+			}
+			if len(candidates) == 0 {
+				break
+			}
+			chosen := player.ChoosePermanent(candidates, "sacrifice a "+e.filter.Text(), ctx.Game)
+			if chosen == nil {
+				chosen = candidates[0]
+			}
+			ctx.Game.DoSacrifice(chosen)
+		}
+	}
+	return nil
+}

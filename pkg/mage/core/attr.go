@@ -26,6 +26,7 @@ const (
 	AttrAssignsDamageEqualToToughness // permanent assigns combat damage equal to its toughness rather than its power (Doran the Siege Tower / Assault Formation)
 	AttrCantBeTargetedBySpellsUnlessAttackedOrBlocked
 	AttrDamageCantBePreventedOrRedirected
+	AttrCantBeBlockedByMoreThanOne // permanent can't be blocked by more than one creature
 
 	// Type-identity attrs (battlefield) — replaces TypesAdded []CardType on Permanent.
 	AttrIsCreature
@@ -68,6 +69,9 @@ const (
 	LegendaryLandwalk
 	Flash
 	Ward // CR 702.21 — "Whenever this becomes the target of a spell or ability an opponent controls, counter it unless that player pays the ward cost." WardTrigger supplies this attribute and the ward cost.
+	Shadow
+	CanBlockShadow
+	Flanking
 
 	// AttrPrepared marks a permanent as "prepared" (Secrets of Strixhaven custom
 	// keyword). A creature that "enters prepared" gains a sorcery-speed activated
@@ -122,7 +126,8 @@ func IsAbilityAttr(a Attr) bool {
 		AttrCantActivate,
 		AttrAssignsDamageEqualToToughness,
 		AttrCantBeTargetedBySpellsUnlessAttackedOrBlocked,
-		AttrDamageCantBePreventedOrRedirected:
+		AttrDamageCantBePreventedOrRedirected,
+		AttrCantBeBlockedByMoreThanOne:
 		return true
 	default:
 		return false
@@ -167,6 +172,8 @@ func (a Attr) String() string {
 		return "Can't Be Targeted by Spells Unless Attacked or Blocked"
 	case AttrDamageCantBePreventedOrRedirected:
 		return "Damage Can't Be Prevented or Redirected"
+	case AttrCantBeBlockedByMoreThanOne:
+		return "Can't Be Blocked by More Than One Creature"
 	case AttrIsCreature:
 		return "IsCreature"
 	case AttrIsLand:
@@ -239,6 +246,12 @@ func (a Attr) String() string {
 		return "Flash"
 	case Ward:
 		return "Ward"
+	case Shadow:
+		return "Shadow"
+	case CanBlockShadow:
+		return "Can Block Shadow"
+	case Flanking:
+		return "Flanking"
 	case AttrPrepared:
 		return "Prepared"
 	default:

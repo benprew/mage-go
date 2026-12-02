@@ -141,6 +141,53 @@ func SourceCantBeBlockedByFewerThan(n int) ContinuousEffect {
 	})
 }
 
+// SourceGrantAttr creates a continuous effect that grants attr to the source permanent.
+func SourceGrantAttr(attr Attr) ContinuousEffect {
+	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		g.effects.GrantAttr(sourceID, attr)
+		return nil
+	})
+}
+
+// SourceRevokeAttr creates a continuous effect that revokes attr from the source permanent.
+func SourceRevokeAttr(attr Attr) ContinuousEffect {
+	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		g.effects.RevokeAttr(sourceID, attr)
+		return nil
+	})
+}
+
+// AttachedRevokeAttr creates a continuous effect that revokes attr from the attached permanent.
+func AttachedRevokeAttr(attr Attr, _ AttachType) ContinuousEffect {
+	return AttachedEffect(LayerAbility, func(g *Game, _, target *Permanent) error {
+		g.effects.RevokeAttr(target.ID(), attr)
+		return nil
+	})
+}
+
+// SourceCantAttackUnlessDefenderControls creates a continuous effect that stops
+// the source from attacking unless the defending player controls a matching permanent.
+func SourceCantAttackUnlessDefenderControls(filter ObjectFilter) ContinuousEffect {
+	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		src := g.FindPermanent(sourceID)
+		if src == nil {
+			return nil
+		}
+		ability := AbilityContext{SourceID: sourceID, Controller: src.ControllerID()}
+		var defID uuid.UUID
+		for _, pl := range g.players {
+			if pl.PlayerID() != src.ControllerID() {
+				defID = pl.PlayerID()
+				break
+			}
+		}
+		if defID == uuid.Nil() || g.CountBattlefield(And(ControlledBy(defID), filter), ability) == 0 {
+			g.effects.RevokeAttr(sourceID, AttrCanAttack)
+		}
+		return nil
+	})
+}
+
 // SourceCantAttackUnlessPays creates a continuous effect registering an attack
 // cost on the source (CR 508.1e): the source can't attack unless its controller
 // pays cost as attackers are declared. E.g. Leviathan: "Leviathan can't attack

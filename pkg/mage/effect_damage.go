@@ -328,10 +328,11 @@ func (e *preventDamageToYouByCreaturesWithFlyingEffect) Apply(ctx *EffectContext
 }
 
 // PreventDamageEffect sets a damage prevention shield on selected permanents
-// or the targeted player.
+// or players.
 type PreventDamageEffect struct {
-	amount   ValueSource
-	selector ObjectSelector
+	amount    ValueSource
+	selector  ObjectSelector
+	recipient DamageRecipientSelector
 }
 
 // PreventDamageToTarget creates an effect that prevents damage to a target.
@@ -343,6 +344,15 @@ func PreventDamageToTarget(amount ValueSource) *PreventDamageEffect {
 	}
 }
 
+// PreventDamageToRecipient creates an effect that prevents the next amount of
+// damage that would be dealt this turn to the selected recipient.
+func PreventDamageToRecipient(recipient DamageRecipientSelector, amount ValueSource) *PreventDamageEffect {
+	return &PreventDamageEffect{
+		amount:    amount,
+		recipient: recipient,
+	}
+}
+
 func (e *PreventDamageEffect) Targeting(selector ObjectSelector) *PreventDamageEffect {
 	e.selector = selector
 	return e
@@ -350,7 +360,9 @@ func (e *PreventDamageEffect) Targeting(selector ObjectSelector) *PreventDamageE
 
 func (e *PreventDamageEffect) Text() string {
 	object := "target"
-	if isSourceSelector(e.selector) {
+	if e.recipient != nil {
+		object = e.recipient.Text()
+	} else if isSourceSelector(e.selector) {
 		object = "source"
 	}
 	if _, ok := e.amount.(xValue); ok {
@@ -364,7 +376,13 @@ func (e *PreventDamageEffect) Properties() EffectProperties {
 
 func (e *PreventDamageEffect) Apply(ctx *EffectContext) error {
 	amount := e.amount.Resolve(ctx)
-	for _, id := range currentObjectIDs(ctx, e.selector) {
+	var ids []uuid.UUID
+	if e.recipient != nil {
+		ids = e.recipient.Select(ctx)
+	} else {
+		ids = currentObjectIDs(ctx, e.selector)
+	}
+	for _, id := range ids {
 		if id == uuid.Nil() {
 			continue
 		}

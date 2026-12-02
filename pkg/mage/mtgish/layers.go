@@ -58,12 +58,26 @@ func compileStaticLayers(node taggedNode, spec *mage.CardDefinitionSpec, host bo
 		if err != nil {
 			return nil, err
 		}
-		if change.keywords != nil {
+		if change.setControl {
+			if !host {
+				return nil, node.errorAt(indexPath(path, i), UnsupportedConstruct, "SetController is only supported on Auras")
+			}
+			effects = append(effects, mage.ControlAttached())
+			continue
+		}
+		if change.keywords != nil || change.abilities != nil {
 			for _, attr := range change.keywords {
 				if host {
 					effects = append(effects, mage.GrantAbilityToAttached(attr, core.AttachAura))
 				} else {
 					effects = append(effects, mage.GrantKeywordToMatchingPermanents(attr, filter))
+				}
+			}
+			for _, ability := range change.abilities {
+				if host {
+					effects = append(effects, mage.GrantGrantedAbilityToAttached(ability, core.AttachAura))
+				} else {
+					effects = append(effects, mage.GrantGrantedAbilityToMatchingPermanents(ability, filter))
 				}
 			}
 			continue
@@ -82,12 +96,17 @@ func compileStaticLayers(node taggedNode, spec *mage.CardDefinitionSpec, host bo
 	return mage.StaticAbility(effects...), nil
 }
 
-func compileTemporaryLayers(node taggedNode, scope compileScope) ([]mage.Effect, error) {
+func compileTemporaryLayers(node taggedNode, scope compileScope, each bool) ([]mage.Effect, error) {
 	args, err := node.tuple(3)
 	if err != nil {
 		return nil, err
 	}
-	target, err := compilePermanent(args[0], node.argPath(0), scope)
+	var target mage.ObjectSelector
+	if each {
+		target, err = compileBattlefieldObjects(args[0], node.argPath(0), scope)
+	} else {
+		target, err = compilePermanent(args[0], node.argPath(0), scope)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -108,11 +127,76 @@ func compileTemporaryLayers(node taggedNode, scope compileScope) ([]mage.Effect,
 		if err != nil {
 			return nil, err
 		}
-		if change.keywords == nil {
+		if change.setControl {
+			return nil, node.errorAt(indexPath(path, i), UnsupportedConstruct, "temporary SetController is not supported")
+		}
+		if change.keywords == nil && change.abilities == nil && change.revokedKeywords == nil {
 			effects = append(effects, mage.Boost(mage.Fixed(change.power), mage.Fixed(change.toughness)).Targeting(target).Until(core.EndOfTurn))
 		}
 		for _, attr := range change.keywords {
 			effects = append(effects, mage.GrantKeyword(attr).Targeting(target).Until(core.EndOfTurn))
+		}
+		for _, attr := range change.revokedKeywords {
+			effects = append(effects, mage.RevokeAttrUntil(attr, target, core.EndOfTurn))
+		}
+		for _, ability := range change.abilities {
+			effects = append(effects, mage.GrantAbilityUntil(ability, target, core.EndOfTurn))
+		}
+	}
+	return effects, nil
+}
+
+func compileTemporaryRules(node taggedNode, scope compileScope) ([]mage.Effect, error) {
+	args, err := node.tuple(3)
+	if err != nil {
+		return nil, err
+	}
+	target, err := compilePermanent(args[0], node.argPath(0), scope)
+	if err != nil {
+		return nil, err
+	}
+	path := node.argPath(1)
+	var rawRules []json.RawMessage
+	if err := decodeValue(args[1], path, &rawRules); err != nil {
+		return nil, err
+	}
+	if len(rawRules) == 0 {
+		return nil, node.errorAt(path, InvalidInput, "expected at least one temporary permanent rule")
+	}
+	if err := requireNullaryTag(args[2], "_Expiration", "UntilEndOfTurn", node.argPath(2)); err != nil {
+		return nil, err
+	}
+	effects := make([]mage.Effect, 0, len(rawRules))
+	for i, raw := range rawRules {
+		rule, err := decodeTaggedNode(raw, "_PermanentRule", indexPath(path, i))
+		if err != nil {
+			return nil, err
+		}
+		if attr, ok := grantedPermanentRuleAttrs[rule.Tag]; ok {
+			if err := rule.rejectArgs(); err != nil {
+				return nil, err
+			}
+			effects = append(effects, mage.GrantKeyword(attr).Targeting(target).Until(core.EndOfTurn))
+			continue
+		}
+		switch rule.Tag {
+		case "CantBlock":
+			if err := rule.rejectArgs(); err != nil {
+				return nil, err
+			}
+			effects = append(effects, mage.RevokeAttrUntil(core.AttrCanBlock, target, core.EndOfTurn))
+		case "CantAttack":
+			if err := rule.rejectArgs(); err != nil {
+				return nil, err
+			}
+			effects = append(effects, mage.RevokeAttrUntil(core.AttrCanAttack, target, core.EndOfTurn))
+		case "CantBeRegenerated":
+			if err := rule.rejectArgs(); err != nil {
+				return nil, err
+			}
+			effects = append(effects, mage.GrantKeyword(core.CantRegenerate).Targeting(target).Until(core.EndOfTurn))
+		default:
+			return nil, rule.unsupported()
 		}
 	}
 	return effects, nil
@@ -121,6 +205,9 @@ func compileTemporaryLayers(node taggedNode, scope compileScope) ([]mage.Effect,
 type layerChange struct {
 	power, toughness int
 	keywords         []core.Attr
+	revokedKeywords  []core.Attr
+	abilities        []mage.Ability
+	setControl       bool
 }
 
 func decodeLayerChange(raw json.RawMessage, family, path string) (layerChange, error) {
@@ -133,8 +220,22 @@ func decodeLayerChange(raw json.RawMessage, family, path string) (layerChange, e
 		power, toughness, err := compilePTValues(layer)
 		return layerChange{power: power, toughness: toughness}, err
 	case "AddAbility":
-		keywords, err := compileKeywordGrants(layer)
-		return layerChange{keywords: keywords}, err
+		keywords, abilities, err := compileGrantedAbilities(layer)
+		return layerChange{keywords: keywords, abilities: abilities}, err
+	case "LosesAbility":
+		if family != "_LayerEffect" {
+			return layerChange{}, layer.unsupported()
+		}
+		attr, err := compileCheckHasable(layer.Args, layer.argsPath())
+		if err != nil {
+			return layerChange{}, err
+		}
+		return layerChange{revokedKeywords: []core.Attr{attr}}, nil
+	case "SetController":
+		if err := requireNullaryTag(layer.Args, "_Player", "You", layer.argsPath()); err != nil {
+			return layerChange{}, err
+		}
+		return layerChange{setControl: true}, nil
 	default:
 		return layerChange{}, layer.unsupported()
 	}
@@ -155,12 +256,54 @@ func compilePTValues(node taggedNode) (power, toughness int, err error) {
 	return int(rawPower), int(rawToughness), nil
 }
 
-func compileKeywordGrants(node taggedNode) ([]core.Attr, error) {
+func compileGrantedAbilities(node taggedNode) ([]core.Attr, []mage.Ability, error) {
 	args, err := node.nonemptyArgs("expected at least one granted ability")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return compileKeywordList(args, node.argsPath())
+	var attrs []core.Attr
+	var abilities []mage.Ability
+	for i, raw := range args {
+		rule, err := decodeTaggedNode(raw, "_Rule", indexPath(node.argsPath(), i))
+		if err != nil {
+			return nil, nil, err
+		}
+		switch rule.Tag {
+		case "Landwalk":
+			attr, err := compileLandwalk(rule.Args, rule.argsPath())
+			if err != nil {
+				return nil, nil, err
+			}
+			attrs = append(attrs, attr)
+		case "Flanking":
+			if err := rule.rejectArgs(); err != nil {
+				return nil, nil, err
+			}
+			abilities = append(abilities, mage.FlankingTrigger())
+		case "Protection":
+			prot, err := compileProtection(rule.Args, rule.argsPath())
+			if err != nil {
+				return nil, nil, err
+			}
+			abilities = append(abilities, prot)
+		case "Activated", "ActivatedWithModifiers":
+			act, err := compileActivatedRule(rule, false)
+			if err != nil {
+				return nil, nil, err
+			}
+			abilities = append(abilities, act)
+		default:
+			attr, ok := keywords[rule.Tag]
+			if !ok {
+				return nil, nil, rule.unsupported()
+			}
+			if err := rule.rejectArgs(); err != nil {
+				return nil, nil, err
+			}
+			attrs = append(attrs, attr)
+		}
+	}
+	return attrs, abilities, nil
 }
 
 func compileKeywordList(args []json.RawMessage, path string) ([]core.Attr, error) {

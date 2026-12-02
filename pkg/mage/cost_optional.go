@@ -1,6 +1,8 @@
 package mage
 
 import (
+	"slices"
+	"strings"
 	"uuid"
 )
 
@@ -69,4 +71,35 @@ func (g *Game) LastCostOptionalPaid(sourceID uuid.UUID) bool {
 // not leak into a future cast.
 func (g *Game) ClearOptionalCostPaid(sourceID uuid.UUID) {
 	g.trackers.Turn.ClearOptionalCostPaid(sourceID)
+}
+
+type buybackCost struct {
+	costs  []Cost
+	prompt string
+}
+
+// BuybackCost creates an optional additional cost for Buyback (CR 702.27).
+// When paid during casting, the resolving spell returns to its owner's hand.
+func BuybackCost(costs ...Cost) Cost {
+	parts := make([]string, len(costs))
+	for i, c := range costs {
+		parts[i] = c.Text()
+	}
+	text := strings.Join(parts, ", ")
+	return &buybackCost{
+		costs:  slices.Clone(costs),
+		prompt: "Pay buyback cost (" + text + ")?",
+	}
+}
+
+func (c *buybackCost) CanPay(uuid.UUID, uuid.UUID, *Game) bool { return true }
+
+func (c *buybackCost) Pay(uuid.UUID, uuid.UUID, *Game) error { return nil }
+
+func (c *buybackCost) Text() string {
+	parts := make([]string, len(c.costs))
+	for i, cost := range c.costs {
+		parts[i] = cost.Text()
+	}
+	return "Buyback " + strings.Join(parts, ", ")
 }

@@ -152,3 +152,27 @@ func (e *ifPlayerPaysEffect) Apply(ctx *EffectContext) error {
 	}
 	return e.ifNotPaid.Apply(ctx)
 }
+
+type mayEffect struct {
+	inner Effect
+}
+
+// MayEffect prompts the controller before resolving inner.
+func MayEffect(inner Effect) Effect {
+	return &mayEffect{inner: inner}
+}
+
+func (e *mayEffect) Text() string { return "you may " + e.inner.Text() }
+func (e *mayEffect) Properties() EffectProperties {
+	return e.inner.Properties()
+}
+func (e *mayEffect) Apply(ctx *EffectContext) error {
+	p := ctx.Game.GetPlayer(ctx.Controller)
+	if p == nil {
+		return ErrPlayerNotFound
+	}
+	if !p.ChooseMayAbility(e.Text()) {
+		return nil
+	}
+	return e.inner.Apply(ctx)
+}

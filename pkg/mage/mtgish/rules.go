@@ -2,17 +2,22 @@ package mtgish
 
 import (
 	"encoding/json"
+	"strings"
 
 	"github.com/benprew/mage-go/pkg/mage"
 	"github.com/benprew/mage-go/pkg/mage/core"
 )
 
 type compileScope struct {
-	spell       bool
-	target      string
-	selfEntry   bool
-	eventPlayer bool
-	eventSpell  bool
+	spell             bool
+	aura              bool
+	hasX              bool
+	target            string
+	selfEntry         bool
+	eventPlayer       bool
+	eventDamagePlayer bool
+	eventCreature     bool
+	eventSpell        bool
 }
 
 func (s compileScope) requireTarget(node taggedNode, kind string) error {
@@ -33,14 +38,28 @@ func (s compileScope) requireTargetArgument(node taggedNode, family, kind string
 	return s.requireTarget(ref, kind)
 }
 
-func compileActionDefinition(raw json.RawMessage, path string, kind mage.ActionKind, costs []mage.Cost, modifiers ...mage.ActionOption) (*mage.ActionDefinition, error) {
-	target, effects, err := compileActions(raw, path, compileScope{spell: kind == mage.ActionSpell})
+func compileActionDefinition(raw json.RawMessage, path string, kind mage.ActionKind, costs []mage.Cost, scope compileScope, modifiers ...mage.ActionOption) (*mage.ActionDefinition, error) {
+	scope.spell = kind == mage.ActionSpell
+	node, err := decodeTaggedNode(raw, "_Actions", path)
 	if err != nil {
 		return nil, err
 	}
-	options := []mage.ActionOption{mage.WithEffects(effects...)}
-	if target != nil {
-		options = append(options, mage.WithTarget(target))
+	var options []mage.ActionOption
+	if node.Tag == "Modal_ChooseOne" {
+		modes, err := compileModalActions(node, scope)
+		if err != nil {
+			return nil, err
+		}
+		options = append(options, mage.WithActionModes(modes...))
+	} else {
+		target, effects, err := compileActionsNode(node, scope)
+		if err != nil {
+			return nil, err
+		}
+		options = append(options, mage.WithEffects(effects...))
+		if target != nil {
+			options = append(options, mage.WithTarget(target))
+		}
 	}
 	for _, cost := range costs {
 		options = append(options, mage.WithCost(cost))
@@ -49,11 +68,47 @@ func compileActionDefinition(raw json.RawMessage, path string, kind mage.ActionK
 	return mage.NewAction(kind, options...), nil
 }
 
+func compileModalActions(node taggedNode, scope compileScope) ([]mage.Mode, error) {
+	rawModes, err := node.nonemptyArgs("expected modal choices")
+	if err != nil {
+		return nil, err
+	}
+	if len(rawModes) < 2 {
+		return nil, node.errorAt(node.argsPath(), InvalidInput, "modal choice requires at least two modes")
+	}
+	modes := make([]mage.Mode, len(rawModes))
+	for i, rawMode := range rawModes {
+		target, effects, err := compileActions(rawMode, node.argPath(i), scope)
+		if err != nil {
+			return nil, err
+		}
+		var targets []mage.Target
+		if target != nil {
+			targets = []mage.Target{target}
+		}
+		labels := make([]string, len(effects))
+		for j, eff := range effects {
+			labels[j] = eff.Text()
+		}
+		modes[i] = mage.Mode{
+			Label:   strings.Join(labels, "; "),
+			Targets: targets,
+			Effects: effects,
+		}
+	}
+	return modes, nil
+}
+
 func compileActions(raw json.RawMessage, path string, scope compileScope) (mage.Target, []mage.Effect, error) {
 	node, err := decodeTaggedNode(raw, "_Actions", path)
 	if err != nil {
 		return nil, nil, err
 	}
+	return compileActionsNode(node, scope)
+}
+
+func compileActionsNode(node taggedNode, scope compileScope) (mage.Target, []mage.Effect, error) {
+	path := node.path
 	switch node.Tag {
 	case "ActionList":
 		effects, err := compileActionList(node.Args, node.argsPath(), scope)
@@ -99,7 +154,7 @@ func compileActions(raw json.RawMessage, path string, scope compileScope) (mage.
 type pendingPayment struct {
 	node      taggedNode
 	payer     mage.PlayerSelector
-	cost      *mage.ManaCostPayment
+	cost      mage.Cost
 	ifPaid    mage.Effect
 	ifNotPaid mage.Effect
 }
@@ -183,14 +238,19 @@ func compileActionList(raw json.RawMessage, path string, scope compileScope) ([]
 			}
 			compiler.damageSource = &pendingDamageSource{node: node, color: color}
 		case "CreateFuturePreventDamage":
-			if compiler.damageSource == nil {
-				return nil, node.unsupported()
+			if compiler.damageSource != nil {
+				if err := validateSourcePrevention(node); err != nil {
+					return nil, err
+				}
+				compiler.effects = append(compiler.effects, mage.PreventNextDamageFromChosenSourceOfColor(compiler.damageSource.color))
+				compiler.damageSource = nil
+			} else {
+				effect, err := compileAmountPrevention(node, scope)
+				if err != nil {
+					return nil, err
+				}
+				compiler.effects = append(compiler.effects, effect)
 			}
-			if err := validateSourcePrevention(node); err != nil {
-				return nil, err
-			}
-			compiler.effects = append(compiler.effects, mage.PreventNextDamageFromChosenSourceOfColor(compiler.damageSource.color))
-			compiler.damageSource = nil
 		case "AddMana":
 			production, err := compileAddMana(node.Args, node.argsPath())
 			if err != nil {
@@ -198,11 +258,23 @@ func compileActionList(raw json.RawMessage, path string, scope compileScope) ([]
 			}
 			compiler.effects = append(compiler.effects, production...)
 		case "CreatePermanentLayerEffectUntil":
-			layers, err := compileTemporaryLayers(node, scope)
+			layers, err := compileTemporaryLayers(node, scope, false)
 			if err != nil {
 				return nil, err
 			}
 			compiler.effects = append(compiler.effects, layers...)
+		case "CreateEachPermanentLayerEffectUntil":
+			layers, err := compileTemporaryLayers(node, scope, true)
+			if err != nil {
+				return nil, err
+			}
+			compiler.effects = append(compiler.effects, layers...)
+		case "CreatePermanentRuleEffectUntil":
+			rules, err := compileTemporaryRules(node, scope)
+			if err != nil {
+				return nil, err
+			}
+			compiler.effects = append(compiler.effects, rules...)
 		default:
 			effect, err := compileEffect(node, scope)
 			if err != nil {
@@ -231,15 +303,14 @@ func compileOptionalPayment(node taggedNode, scope compileScope) (*pendingPaymen
 		}
 		raw, path = args[1], node.argPath(1)
 	}
-	costNode, err := expectTag(raw, "_Cost", "PayMana", path)
+	costs, err := compileCosts(raw, path, scope)
 	if err != nil {
 		return nil, err
 	}
-	cost, err := compileManaPayment(costNode)
-	if err != nil {
-		return nil, err
+	if len(costs) != 1 {
+		return nil, node.errorAt(path, UnsupportedConstruct, "optional payment supports a single cost")
 	}
-	return &pendingPayment{node: node, payer: payer, cost: cost}, nil
+	return &pendingPayment{node: node, payer: payer, cost: costs[0]}, nil
 }
 
 func compileEntryReplacement(node taggedNode, hasCastX bool) (mage.Ability, error) {
@@ -283,6 +354,34 @@ func compileInteger(raw json.RawMessage, path string) (int, error) {
 	return node.integerArg()
 }
 
+func compileValueSource(raw json.RawMessage, path string, scope compileScope) (mage.ValueSource, error) {
+	node, err := decodeTaggedNode(raw, "_GameNumber", path)
+	if err != nil {
+		return nil, err
+	}
+	switch node.Tag {
+	case "Integer":
+		amount, err := node.integerArg()
+		if err != nil {
+			return nil, err
+		}
+		if amount < 0 {
+			return nil, node.errorAt(node.argsPath(), InvalidInput, "amount must be nonnegative")
+		}
+		return mage.Fixed(amount), nil
+	case "ValueX":
+		if !scope.hasX {
+			return nil, node.errorAt(node.path, UnsupportedConstruct, "X value requires X in the cost")
+		}
+		if err := node.rejectArgs(); err != nil {
+			return nil, err
+		}
+		return mage.XValue(), nil
+	default:
+		return nil, node.unsupported()
+	}
+}
+
 func compileAddMana(raw json.RawMessage, path string) ([]mage.Effect, error) {
 	node, err := decodeTaggedNode(raw, "_ManaProduce", path)
 	if err != nil {
@@ -293,6 +392,25 @@ func compileAddMana(raw json.RawMessage, path string) ([]mage.Effect, error) {
 			return nil, err
 		}
 		return []mage.Effect{mage.AddAnyMana(1, core.AnyColor)}, nil
+	}
+	if node.Tag == "Or" {
+		parts, err := node.nonemptyArgs("expected at least one mana option")
+		if err != nil {
+			return nil, err
+		}
+		options := make([][]mage.ManaProduction, len(parts))
+		for i, part := range parts {
+			optionNode, err := decodeTaggedNode(part, "_ManaProduce", node.argPath(i))
+			if err != nil {
+				return nil, err
+			}
+			prods, err := compileFixedMana(optionNode, nil)
+			if err != nil {
+				return nil, err
+			}
+			options[i] = prods
+		}
+		return []mage.Effect{mage.AddManaChoice(options...)}, nil
 	}
 	productions, err := compileFixedMana(node, nil)
 	if err != nil {

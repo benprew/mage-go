@@ -249,6 +249,56 @@ func (e *regenerateTargetEffect) Properties() EffectProperties {
 	return EffectProperties{Outcome: OutcomeBenefit, Regenerates: true}
 }
 
+type regenerateObjectsEffect struct {
+	selector ObjectSelector
+}
+
+// RegenerateObjects adds a regeneration shield to each selected permanent.
+func RegenerateObjects(selector ObjectSelector) Effect {
+	return &regenerateObjectsEffect{selector: selector}
+}
+
+func (e *regenerateObjectsEffect) Text() string { return "Regenerate " + e.selector.Text() }
+func (e *regenerateObjectsEffect) Properties() EffectProperties {
+	return EffectProperties{Outcome: OutcomeBenefit, Regenerates: true}
+}
+func (e *regenerateObjectsEffect) Apply(ctx *EffectContext) error {
+	for _, perm := range resolvePermanents(ctx, e.selector) {
+		ctx.Game.AddRegenerationShield(perm.ID())
+	}
+	return nil
+}
+
+type tapOrUntapObjectsEffect struct {
+	selector ObjectSelector
+}
+
+// TapOrUntapObjects lets the controller tap or untap each selected permanent.
+func TapOrUntapObjects(selector ObjectSelector) Effect {
+	return &tapOrUntapObjectsEffect{selector: selector}
+}
+
+func (e *tapOrUntapObjectsEffect) Text() string { return "Tap or untap " + e.selector.Text() }
+func (e *tapOrUntapObjectsEffect) Properties() EffectProperties {
+	return EffectProperties{}
+}
+func (e *tapOrUntapObjectsEffect) Apply(ctx *EffectContext) error {
+	player := ctx.Game.GetPlayer(ctx.Controller)
+	if player == nil {
+		return ErrPlayerNotFound
+	}
+	perms := resolvePermanents(ctx, e.selector)
+	for _, perm := range perms {
+		choice := player.ChooseMode([]string{"Tap", "Untap"}, "tap or untap "+perm.Name())
+		if choice == 1 {
+			ctx.Game.UntapPermanent(perm)
+		} else {
+			ctx.Game.TapPermanent(perm)
+		}
+	}
+	return nil
+}
+
 // markDestroyAtEOTAfterNActivationsEffect tracks pump activations using Charge
 // counters. When the count reaches the threshold, sets DestroyAtEndOfTurn.
 type markDestroyAtEOTAfterNActivationsEffect struct {

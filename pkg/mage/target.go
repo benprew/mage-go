@@ -642,12 +642,21 @@ func (t *DamageAnyTarget) Possible(controller uuid.UUID, sourceCard *Card, g *Ga
 // player or planeswalker" damage).
 type PlayerOrPlaneswalkerTarget struct {
 	BaseTarget
+	opponentOnly bool
 }
 
 // TargetPlayerOrPlaneswalker creates a target that selects a player or planeswalker.
 func TargetPlayerOrPlaneswalker() Target {
 	return &PlayerOrPlaneswalkerTarget{
 		min: 1, max: 1,
+	}
+}
+
+// TargetOpponentOrPlaneswalker creates a target that selects an opponent or planeswalker.
+func TargetOpponentOrPlaneswalker() Target {
+	return &PlayerOrPlaneswalkerTarget{
+		min: 1, max: 1,
+		opponentOnly: true,
 	}
 }
 
@@ -659,6 +668,9 @@ func (t *PlayerOrPlaneswalkerTarget) Possible(controller uuid.UUID, sourceCard *
 		}
 	}
 	for _, p := range g.players {
+		if t.opponentOnly && p.PlayerID() == controller {
+			continue
+		}
 		result = append(result, p.PlayerID())
 	}
 	return result

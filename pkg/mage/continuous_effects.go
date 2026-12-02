@@ -29,6 +29,93 @@ func GrantAbilityToAttached(kw Keyword, at AttachType) ContinuousEffect {
 	})
 }
 
+func appendGrantedAbility(g *Game, target *Permanent, ability Ability) {
+	if attr := AbilityAttribute(ability); attr != 0 {
+		g.effects.GrantAttr(target.ID(), attr)
+		if _, isAttrOnly := UnwrapAbility(ability).(*AttributeAbility); isAttrOnly {
+			return
+		}
+	}
+	target.RuntimeAbilities = append(target.RuntimeAbilities, WrapGrantedAbility(ability))
+}
+
+// GrantGrantedAbilityToAttached grants an arbitrary compiled ability to the attached permanent.
+func GrantGrantedAbilityToAttached(ability Ability, _ AttachType) ContinuousEffect {
+	return AttachedEffect(LayerAbility, func(g *Game, _, target *Permanent) error {
+		appendGrantedAbility(g, target, ability)
+		return nil
+	})
+}
+
+// GrantGrantedAbilityToMatchingPermanents grants an arbitrary compiled ability to each matching permanent.
+func GrantGrantedAbilityToMatchingPermanents(ability Ability, filter ObjectFilter) ContinuousEffect {
+	return matchingPermanentsEffect(LayerAbility, filter, func(g *Game, p *Permanent) {
+		appendGrantedAbility(g, p, ability)
+	})
+}
+
+type grantAbilityUntilEffect struct {
+	ability  Ability
+	selector ObjectSelector
+	dur      Duration
+}
+
+// GrantAbilityUntil grants an ability to the selected permanents for the given duration.
+func GrantAbilityUntil(ability Ability, selector ObjectSelector, dur Duration) Effect {
+	return &grantAbilityUntilEffect{ability: ability, selector: selector, dur: dur}
+}
+
+func (e *grantAbilityUntilEffect) Text() string { return "gains ability" }
+func (e *grantAbilityUntilEffect) Properties() EffectProperties {
+	return EffectProperties{Outcome: OutcomeBenefit}
+}
+func (e *grantAbilityUntilEffect) Apply(ctx *EffectContext) error {
+	perms := resolvePermanents(ctx, e.selector)
+	for _, perm := range perms {
+		ability := e.ability
+		eff := TargetEffect(LayerAbility, e.dur, perm.ID(), func(g *Game, target *Permanent) error {
+			appendGrantedAbility(g, target, ability)
+			return nil
+		})
+		ctx.Game.AddContinuousEffect(eff, ctx.SourceID)
+	}
+	if len(perms) > 0 {
+		ctx.Game.ApplyContinuousEffects()
+	}
+	return nil
+}
+
+type revokeAttrUntilEffect struct {
+	attr     Attr
+	selector ObjectSelector
+	dur      Duration
+}
+
+// RevokeAttrUntil revokes an attribute from the selected permanents for the given duration.
+func RevokeAttrUntil(attr Attr, selector ObjectSelector, dur Duration) Effect {
+	return &revokeAttrUntilEffect{attr: attr, selector: selector, dur: dur}
+}
+
+func (e *revokeAttrUntilEffect) Text() string { return "loses " + e.attr.String() }
+func (e *revokeAttrUntilEffect) Properties() EffectProperties {
+	return EffectProperties{Outcome: OutcomeDetriment}
+}
+func (e *revokeAttrUntilEffect) Apply(ctx *EffectContext) error {
+	perms := resolvePermanents(ctx, e.selector)
+	for _, perm := range perms {
+		attr := e.attr
+		eff := TargetEffect(LayerAbility, e.dur, perm.ID(), func(g *Game, target *Permanent) error {
+			g.effects.RevokeAttr(target.ID(), attr)
+			return nil
+		})
+		ctx.Game.AddContinuousEffect(eff, ctx.SourceID)
+	}
+	if len(perms) > 0 {
+		ctx.Game.ApplyContinuousEffects()
+	}
+	return nil
+}
+
 // GrantProtectionToAttached creates a continuous effect granting protection from
 // a color to the attached creature (e.g. Black Ward, Blue Ward). The protection
 // never removes the Aura granting it, as every Ward's Oracle text requires.

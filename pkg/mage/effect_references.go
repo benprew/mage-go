@@ -33,6 +33,10 @@ func FirstTarget() Selector { return objectReference{kind: "first"} }
 // SourceObject selects the source of the resolving effect.
 func SourceObject() ObjectSelector { return objectReference{kind: "source"} }
 
+// AttachedObject selects the permanent that the resolving source is attached to.
+// It uses last-known information when the source already left the battlefield.
+func AttachedObject() ObjectSelector { return objectReference{kind: "attached"} }
+
 // EventSource selects the source recorded in the triggering event.
 func EventSource() ObjectSelector { return objectReference{kind: "event source"} }
 
@@ -44,8 +48,8 @@ func isEventSpellSelector(sel ObjectSelector) bool {
 	return ok && ref.kind == "event spell"
 }
 
-// EventTarget selects the object recorded as the event target.
-func EventTarget() ObjectSelector { return objectReference{kind: "event target"} }
+// EventTarget selects the object or player recorded as the event target.
+func EventTarget() Selector { return objectReference{kind: "event target"} }
 
 // EventPlayer selects the player recorded in the triggering event.
 func EventPlayer() PlayerSelector { return objectReference{kind: "event player"} }
@@ -75,6 +79,12 @@ func (r objectReference) Select(ctx *EffectContext) []uuid.UUID {
 		}
 	case "source":
 		id = ctx.SourceID
+	case "attached":
+		if ctx.Game != nil {
+			if view := ctx.Game.LookupObject(ctx.SourceID); view != nil {
+				id = view.ViewAttachedTo()
+			}
+		}
 	case "event source":
 		if ctx.TriggerEvent != nil {
 			id = ctx.TriggerEvent.SourceID

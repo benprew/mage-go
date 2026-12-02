@@ -656,11 +656,21 @@
 // properties. It does not resolve dynamic values during static inspection.
 //
 // ActionDefinition.Type applies CR 605.1a to activated actions. A targetless
-// action with a ManaProductionEffect is a mana ability, even with other effects.
-// WithLoyaltyAbility excludes a loyalty ability from this classification; it
-// does not implement loyalty costs or timing. Mana actions resolve immediately.
-// ManaProfile exposes only effects that the automatic payment planner can
-// execute in full. Other mana actions remain available for manual activation.
+// action with a ManaProductionEffect or [AddManaChoice] is a mana ability, even
+// with other effects. WithLoyaltyAbility excludes a loyalty ability from this
+// classification; it does not implement loyalty costs or timing. Mana actions
+// resolve immediately. ManaProfile exposes only effects that the automatic
+// payment planner can execute in full. Other mana actions remain available for
+// manual activation.
+//
+// [BuybackCost] models optional additional buyback costs (CR 702.27). When
+// paid, a non-copy resolving spell returns to its owner's hand instead of the
+// graveyard; countered or fizzled spells still go to the graveyard.
+// [FlankingTrigger] implements CR 702.25 with stacked independent triggers.
+// [CumulativeUpkeepTrigger] implements CR 702.24 for mana and life payments.
+// [AttachedObject] selects an Aura's attached permanent using live state or LKI.
+// [SearchLibrary] searches, moves matching cards, and shuffles in CR order.
+// [CreateDelayedTrigger] schedules one-shot delayed triggers for later steps.
 // TapForMana checks activation restrictions and records activation counts and
 // events for ActionDefinition mana abilities. Production metadata describes
 // potential output; it does not grant permission to activate an ability.

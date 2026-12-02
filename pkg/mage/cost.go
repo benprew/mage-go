@@ -329,8 +329,10 @@ func (c *lifePayCost) Text() string {
 
 // tapMatchingCost requires tapping an untapped permanent you control matching a filter.
 type tapMatchingCost struct {
-	filter ObjectFilter
-	text   string
+	filter           ObjectFilter
+	text             string
+	includeSource    bool
+	ignoreSummonSick bool
 }
 
 // TapMatchingCost creates a cost that requires tapping an untapped permanent you control
@@ -339,16 +341,35 @@ func TapMatchingCost(filter ObjectFilter, text string) Cost {
 	return &tapMatchingCost{filter: filter, text: text}
 }
 
+// TapMatchingIncludingSourceCost creates a cost that taps an untapped permanent
+// that the controller controls, including the source and summoning-sick creatures.
+func TapMatchingIncludingSourceCost(filter ObjectFilter, text string) Cost {
+	return &tapMatchingCost{filter: filter, text: text, includeSource: true, ignoreSummonSick: true}
+}
+
 // TapCreatureCost creates a cost that requires tapping an untapped creature you control
 // (other than the source). Used by convoke-like abilities and tap-creature costs.
 func TapCreatureCost() Cost {
 	return TapMatchingCost(IsCreature, "Tap an untapped creature you control")
 }
 
+func (c *tapMatchingCost) matches(p *Permanent, sourceID, controller uuid.UUID, g *Game, ability AbilityContext) bool {
+	if p.ControllerID() != controller || p.Tapped {
+		return false
+	}
+	if !c.includeSource && p.ID() == sourceID {
+		return false
+	}
+	if !c.ignoreSummonSick && !p.CanTapForEffect(g) {
+		return false
+	}
+	return c.filter.Match(p, g, ability)
+}
+
 func (c *tapMatchingCost) CanPay(sourceID, controller uuid.UUID, g *Game) bool {
 	ability := AbilityContext{SourceID: sourceID, Controller: controller}
 	for _, p := range g.zones.battlefield {
-		if p.ControllerID() == controller && p.ID() != sourceID && !p.Tapped && p.CanTapForEffect(g) && c.filter.Match(p, g, ability) {
+		if c.matches(p, sourceID, controller, g, ability) {
 			return true
 		}
 	}
@@ -359,7 +380,7 @@ func (c *tapMatchingCost) Pay(sourceID, controller uuid.UUID, g *Game) error {
 	ability := AbilityContext{SourceID: sourceID, Controller: controller}
 	var candidates []*Permanent
 	for _, p := range g.zones.battlefield {
-		if p.ControllerID() == controller && p.ID() != sourceID && !p.Tapped && p.CanTapForEffect(g) && c.filter.Match(p, g, ability) {
+		if c.matches(p, sourceID, controller, g, ability) {
 			candidates = append(candidates, p)
 		}
 	}
@@ -380,6 +401,8 @@ func (c *tapMatchingCost) Text() string { return c.text }
 // discardCost requires discarding cards from hand.
 type discardCost struct {
 	amount int
+	filter ObjectFilter
+	text   string
 	cards  []uuid.UUID
 }
 
@@ -388,13 +411,27 @@ func DiscardCost(n int) Cost {
 	return &discardCost{amount: n}
 }
 
+// DiscardMatchingCost creates a cost that discards n cards from hand that match filter.
+func DiscardMatchingCost(n int, filter ObjectFilter, text string) Cost {
+	return &discardCost{amount: n, filter: filter, text: text}
+}
+
 func (c *discardCost) CanPay(sourceID, controller uuid.UUID, g *Game) bool {
 	p := g.GetPlayer(controller)
-	if p == nil || len(p.Hand()) < c.amount {
+	if p == nil {
+		return false
+	}
+	matching := 0
+	for _, card := range p.Hand() {
+		if c.filter.IsZero() || c.filter.Match(card, g) {
+			matching++
+		}
+	}
+	if matching < c.amount {
 		return false
 	}
 	for _, id := range c.cards {
-		if !slices.ContainsFunc(p.Hand(), func(card *Card) bool { return card.ID() == id }) {
+		if !slices.ContainsFunc(p.Hand(), func(card *Card) bool { return card.ID() == id && (c.filter.IsZero() || c.filter.Match(card, g)) }) {
 			return false
 		}
 	}
@@ -434,7 +471,7 @@ func (c *discardCost) lock(chooser Player, g *Game, excluded map[uuid.UUID]bool)
 	hand := player.Hand()
 	available := make([]*Card, 0, len(hand))
 	for _, card := range hand {
-		if !excluded[card.ID()] {
+		if !excluded[card.ID()] && (c.filter.IsZero() || c.filter.Match(card, g)) {
 			available = append(available, card)
 		}
 	}
@@ -442,10 +479,10 @@ func (c *discardCost) lock(chooser Player, g *Game, excluded map[uuid.UUID]bool)
 		return nil, fmt.Errorf("not enough cards to discard")
 	}
 	var chosen []*Card
-	if sameCardSet(available, chooser.Hand()) {
+	if c.filter.IsZero() && sameCardSet(available, chooser.Hand()) {
 		chosen = chooser.ChooseCardsFromHand(c.amount, "discard cost", g)
 	} else {
-		// A spell leaves the hand or an earlier discard locks cards before this choice.
+		// A spell leaves hand, a filter restricts choices, or an earlier discard locks cards.
 		candidates := slices.Clone(available)
 		chosen = make([]*Card, 0, c.amount)
 		for range c.amount {
@@ -471,7 +508,7 @@ func (c *discardCost) lock(chooser Player, g *Game, excluded map[uuid.UUID]bool)
 		}
 		ids = append(ids, card.ID())
 	}
-	return &discardCost{amount: c.amount, cards: ids}, nil
+	return &discardCost{amount: c.amount, filter: c.filter, text: c.text, cards: ids}, nil
 }
 
 func sameCardSet(a, b []*Card) bool {
@@ -487,6 +524,9 @@ func sameCardSet(a, b []*Card) bool {
 }
 
 func (c *discardCost) Text() string {
+	if c.text != "" {
+		return c.text
+	}
 	if c.amount == 1 {
 		return "Discard a card"
 	}
@@ -832,13 +872,22 @@ func (c *exileMatchingCardFromGraveyardCost) Text() string {
 
 // returnToHandCost requires returning a permanent you control to its owner's hand.
 type returnToHandCost struct {
-	filter *ObjectFilter
+	filter        *ObjectFilter
+	includeSource bool
+	text          string
 }
 
 // ReturnToHandCost creates a cost that requires bouncing a permanent you control to hand.
 // Pass nil for filter to allow any permanent.
 func ReturnToHandCost(filter *ObjectFilter) Cost {
 	return &returnToHandCost{filter: filter}
+}
+
+// ReturnMatchingToHandCost creates a cost that returns a matching permanent that
+// the controller controls to its owner's hand, including the source.
+func ReturnMatchingToHandCost(filter ObjectFilter, text string) Cost {
+	f := filter
+	return &returnToHandCost{filter: &f, includeSource: true, text: text}
 }
 
 func (c *returnToHandCost) matchFilter(p *Permanent, g *Game, ability AbilityContext) bool {
@@ -848,7 +897,7 @@ func (c *returnToHandCost) matchFilter(p *Permanent, g *Game, ability AbilityCon
 func (c *returnToHandCost) CanPay(sourceID, controller uuid.UUID, g *Game) bool {
 	ability := AbilityContext{SourceID: sourceID, Controller: controller}
 	for _, p := range g.zones.battlefield {
-		if p.ControllerID() == controller && p.ID() != sourceID && c.matchFilter(p, g, ability) {
+		if p.ControllerID() == controller && (c.includeSource || p.ID() != sourceID) && c.matchFilter(p, g, ability) {
 			return true
 		}
 	}
@@ -859,7 +908,7 @@ func (c *returnToHandCost) Pay(sourceID, controller uuid.UUID, g *Game) error {
 	ability := AbilityContext{SourceID: sourceID, Controller: controller}
 	var candidates []*Permanent
 	for _, p := range g.zones.battlefield {
-		if p.ControllerID() == controller && p.ID() != sourceID && c.matchFilter(p, g, ability) {
+		if p.ControllerID() == controller && (c.includeSource || p.ID() != sourceID) && c.matchFilter(p, g, ability) {
 			candidates = append(candidates, p)
 		}
 	}
@@ -872,17 +921,32 @@ func (c *returnToHandCost) Pay(sourceID, controller uuid.UUID, g *Game) error {
 		return fmt.Errorf("no permanent chosen")
 	}
 	isToken := chosen.IsToken
+	chosenID := chosen.ID()
+	chosenController := chosen.ControllerID()
+	card := chosen.Card
 	g.RemoveFromBattlefield(chosen)
 	if !isToken {
-		owner := g.GetPlayer(chosen.Card.Owner())
+		owner := g.GetPlayer(card.Owner())
 		if owner != nil {
-			owner.AddToHand(chosen.Card)
+			owner.AddToHand(card)
 		}
 	}
+	g.FireEvent(GameEvent{
+		Type:     EvtZoneChange,
+		SourceID: chosenID,
+		PlayerID: chosenController,
+		FromZone: ZoneBattlefield,
+		ToZone:   ZoneHand,
+	})
 	return nil
 }
 
-func (c *returnToHandCost) Text() string { return "Return a permanent you control to its owner's hand" }
+func (c *returnToHandCost) Text() string {
+	if c.text != "" {
+		return c.text
+	}
+	return "Return a permanent you control to its owner's hand"
+}
 
 // exileSourceCost requires exiling the source permanent.
 type exileSourceCost struct{}

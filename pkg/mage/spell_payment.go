@@ -12,11 +12,12 @@ import (
 // component, and proves the complete payment on a game clone before Commit
 // mutates live state.
 type spellPaymentTransaction struct {
-	game       *Game
-	card       *Card
-	controller uuid.UUID
-	zone       Zone
-	payment    *costPaymentTransaction
+	game        *Game
+	card        *Card
+	controller  uuid.UUID
+	zone        Zone
+	payment     *costPaymentTransaction
+	buybackPaid bool
 }
 
 type spellPaymentSpec struct {
@@ -108,6 +109,7 @@ func (g *Game) prepareSpellPaymentTransaction(spec spellPaymentSpec) (*spellPaym
 	additionalMana, nonMana := splitSpellManaCosts(g.spellAdditionalCosts(spec), spec.XValue)
 	var validation *Game
 	var outcomes map[uuid.UUID]bool
+	var buybackPaid bool
 	if len(nonMana) > 0 {
 		validation = g.Clone()
 		validation.resolution.SetX(spec.XValue)
@@ -115,7 +117,24 @@ func (g *Game) prepareSpellPaymentTransaction(spec spellPaymentSpec) (*spellPaym
 			return nil, fmt.Errorf("could not move %s from %s while validating its total cost", spec.Card.Name(), spec.Zone)
 		}
 
-		lockedCosts, optionalOutcomes, err := lockPaymentCosts(nonMana, spec.Card.ID(), spec.Controller, spec.Targets, spec.XValue, validation, player)
+		canAffordBuyback := func(bb *buybackCost) bool {
+			bbMana, bbNonMana := splitSpellManaCosts(bb.costs, spec.XValue)
+			for _, sub := range bbNonMana {
+				if !sub.CanPay(spec.Card.ID(), spec.Controller, validation) {
+					return false
+				}
+			}
+			combinedAdditional := additionalMana
+			addActionManaCost(&combinedAdditional, bbMana)
+			bbLife := spellLifeCosts(nonMana) + spellLifeCosts(bbNonMana)
+			neededMana, lifeLoss := validation.spellManaPayment(spec, combinedAdditional, player.Life()-bbLife)
+			if totalLife := bbLife + lifeLoss; totalLife > 0 && player.Life() <= totalLife {
+				return false
+			}
+			return validation.CanAfford(spec.Controller, neededMana, SpellContextForCard(spec.Card))
+		}
+
+		lockedCosts, optionalOutcomes, paidBuyback, err := lockPaymentCosts(nonMana, spec.Card.ID(), spec.Controller, spec.Targets, spec.XValue, validation, player, canAffordBuyback)
 		if err != nil {
 			return nil, err
 		}
@@ -123,6 +142,7 @@ func (g *Game) prepareSpellPaymentTransaction(spec spellPaymentSpec) (*spellPaym
 		addActionManaCost(&additionalMana, lockedMana)
 		nonMana = lockedNonMana
 		outcomes = optionalOutcomes
+		buybackPaid = paidBuyback
 	}
 
 	totalMana, lifeLoss := g.spellManaPayment(spec, additionalMana, player.Life()-spellLifeCosts(nonMana))
@@ -142,11 +162,12 @@ func (g *Game) prepareSpellPaymentTransaction(spec spellPaymentSpec) (*spellPaym
 	}
 
 	return &spellPaymentTransaction{
-		game:       g,
-		card:       spec.Card,
-		controller: spec.Controller,
-		zone:       spec.Zone,
-		payment:    payment,
+		game:        g,
+		card:        spec.Card,
+		controller:  spec.Controller,
+		zone:        spec.Zone,
+		payment:     payment,
+		buybackPaid: buybackPaid,
 	}, nil
 }
 
@@ -187,9 +208,8 @@ func flattenManaCost(cost ManaCost) ManaCost {
 	return ManaCost{Generic: cost.CMC() - cost.Colorless, Colorless: cost.Colorless}
 }
 
-func lockPaymentCosts(costs []Cost, sourceID, controller uuid.UUID, targets []uuid.UUID, xValue int, validation *Game, chooser Player) ([]Cost, map[uuid.UUID]bool, error) {
-	var locked []Cost
-	outcomes := make(map[uuid.UUID]bool)
+func lockPaymentCosts(costs []Cost, sourceID, controller uuid.UUID, targets []uuid.UUID, xValue int, validation *Game, chooser Player, canAffordBuyback func(*buybackCost) bool) (locked []Cost, outcomes map[uuid.UUID]bool, buybackPaid bool, err error) {
+	outcomes = make(map[uuid.UUID]bool)
 	lockedDiscards := make(map[uuid.UUID]bool)
 	var lock func(Cost) error
 	lock = func(cost Cost) error {
@@ -221,6 +241,16 @@ func lockPaymentCosts(costs []Cost, sourceID, controller uuid.UUID, targets []uu
 				return lock(choice.inner)
 			}
 			return nil
+		case *buybackCost:
+			if canAffordBuyback != nil && canAffordBuyback(choice) && chooser.ChooseMayAbility(choice.prompt) {
+				for _, sub := range choice.costs {
+					if err := lock(sub); err != nil {
+						return err
+					}
+				}
+				buybackPaid = true
+			}
+			return nil
 		case *discardCost:
 			selection, err := choice.lock(chooser, validation, lockedDiscards)
 			if err != nil {
@@ -241,10 +271,10 @@ func lockPaymentCosts(costs []Cost, sourceID, controller uuid.UUID, targets []uu
 			cost = contextual.resolveActionCost(actionCostContext{Targets: targets, XValue: xValue})
 		}
 		if err := lock(cost); err != nil {
-			return nil, nil, err
+			return nil, nil, false, err
 		}
 	}
-	return locked, outcomes, nil
+	return locked, outcomes, buybackPaid, nil
 }
 
 // Commit moves the proposed card out of its source zone, activates the exact

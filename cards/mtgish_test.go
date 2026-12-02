@@ -21,6 +21,8 @@ func TestRegisteredMtgishDefinitions(t *testing.T) {
 		"Force Spike", "Disrupting Scepter", "Howling Mine", "Nether Void", "Ball Lightning",
 		"Charging Strifeknight", "Feral Hydra", "Library of Alexandria", "Onulet", "Svyelunite Priest",
 		"Jandor's Saddlebags", "Ley Druid",
+		"Capsize", "Dauthi Marauder", "Cadaverous Knight", "Adarkar Wastes",
+		"Acidic Sliver", "Enlightened Tutor", "Wasteland", "Emerald Medallion", "Chaos Charm",
 	} {
 		t.Run(name, func(t *testing.T) {
 			owner := uuid.New()

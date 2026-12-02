@@ -41,6 +41,58 @@ func validateSourcePrevention(prevention taggedNode) error {
 	return requirePreventThatDamage(prevention, args[1], prevention.argPath(1))
 }
 
+func compileAmountPrevention(prevention taggedNode, scope compileScope) (mage.Effect, error) {
+	args, err := prevention.tuple(2)
+	if err != nil {
+		return nil, err
+	}
+	future, err := expectTag(args[0], "_FutureEventPreventDamage", "NextAmountOfDamageThatWouldBeDealtThisTurnToRecipient", prevention.argPath(0))
+	if err != nil {
+		return nil, err
+	}
+	match, err := future.tuple(2)
+	if err != nil {
+		return nil, err
+	}
+	amount, err := compileValueSource(match[0], future.argPath(0), scope)
+	if err != nil {
+		return nil, err
+	}
+	recipient, err := compileSingleDamageRecipient(match[1], future.argPath(1), scope)
+	if err != nil {
+		return nil, err
+	}
+	if err := requirePreventThatDamage(prevention, args[1], prevention.argPath(1)); err != nil {
+		return nil, err
+	}
+	return mage.PreventDamageToRecipient(recipient, amount), nil
+}
+
+func compileSingleDamageRecipient(raw json.RawMessage, path string, scope compileScope) (mage.DamageRecipientSelector, error) {
+	ref, err := decodeTaggedNode(raw, "_SingleDamageRecipient", path)
+	if err != nil {
+		return nil, err
+	}
+	switch ref.Tag {
+	case "Ref_AnyTarget":
+		if err := scope.requireTarget(ref, "AnyTarget"); err != nil {
+			return nil, err
+		}
+		return mage.TargetGroup(0), nil
+	case "Ref_TargetPlayerOrPermanent":
+		if err := scope.requireTarget(ref, "TargetPlayerOrPermanent"); err != nil {
+			return nil, err
+		}
+		return mage.TargetGroup(0), nil
+	case "Permanent":
+		return compilePermanent(ref.Args, ref.argsPath(), scope)
+	case "Player":
+		return compilePlayer(ref.Args, ref.argsPath(), scope)
+	default:
+		return nil, ref.unsupported()
+	}
+}
+
 func compileCombatPrevention(node taggedNode) (mage.Effect, error) {
 	args, err := node.tuple(3)
 	if err != nil {

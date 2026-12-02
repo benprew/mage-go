@@ -145,7 +145,7 @@ func (g *Game) prepareActionPaymentTransaction(spec actionPaymentSpec) (*costPay
 		return nil, ErrPlayerNotFound
 	}
 	validation := g.Clone()
-	locked, outcomes, err := lockPaymentCosts(spec.Costs, spec.SourceID, spec.Controller, spec.Targets, spec.XValue, validation, player)
+	locked, outcomes, _, err := lockPaymentCosts(spec.Costs, spec.SourceID, spec.Controller, spec.Targets, spec.XValue, validation, player, nil)
 	if err != nil {
 		return nil, err
 	}

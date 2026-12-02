@@ -8,7 +8,7 @@ import (
 	"github.com/benprew/mage-go/pkg/mage/core"
 )
 
-func compileActivatedRule(node taggedNode) (mage.Ability, error) {
+func compileActivatedRule(node taggedNode, aura bool) (mage.Ability, error) {
 	count := 2
 	if node.Tag == "ActivatedWithModifiers" {
 		count = 3
@@ -17,7 +17,8 @@ func compileActivatedRule(node taggedNode) (mage.Ability, error) {
 	if err != nil {
 		return nil, err
 	}
-	costs, err := compileCosts(args[0], node.argPath(0))
+	scope := compileScope{aura: aura}
+	costs, err := compileCosts(args[0], node.argPath(0), scope)
 	if err != nil {
 		return nil, err
 	}
@@ -29,7 +30,7 @@ func compileActivatedRule(node taggedNode) (mage.Ability, error) {
 		}
 		modifiers = append(modifiers, modifier)
 	}
-	return compileActionDefinition(args[1], node.argPath(1), mage.ActionActivated, costs, modifiers...)
+	return compileActionDefinition(args[1], node.argPath(1), mage.ActionActivated, costs, scope, modifiers...)
 }
 
 func compileActivationModifier(raw json.RawMessage, path string) (mage.ActionOption, error) {

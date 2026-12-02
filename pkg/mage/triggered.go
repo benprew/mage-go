@@ -1,6 +1,7 @@
 package mage
 
 import (
+	"fmt"
 	"slices"
 	"uuid"
 
@@ -575,6 +576,68 @@ func RampageTrigger(n int) *GenericTriggered {
 	return NewTriggered(EvtBlockersDecl, false,
 		RampageEffect(n),
 	).SetConditionData(SourceIsBlockedAttacker{})
+}
+
+type flankingBlockSpec struct{}
+
+func (flankingBlockSpec) MatchesEventType(t EventType) bool { return t == EvtDeclaredBlocker }
+func (flankingBlockSpec) MatchesEvent(evt *GameEvent, ctx AbilityContext, g GameReader) bool {
+	if evt == nil || evt.Type != EvtDeclaredBlocker || evt.TargetID != ctx.SourceID {
+		return false
+	}
+	attacker := g.LookupObject(ctx.SourceID)
+	if attacker == nil || !attacker.ViewHasKeyword(Flanking) {
+		return false
+	}
+	blocker := g.LookupObject(evt.SourceID)
+	return blocker != nil && !blocker.ViewHasKeyword(Flanking)
+}
+
+// FlankingTrigger creates the triggered ability for Flanking (CR 702.25).
+// Each instance triggers separately when blocked by a creature without flanking.
+func FlankingTrigger() *GenericTriggered {
+	trigger := NewTriggeredAbility(flankingBlockSpec{},
+		Boost(Fixed(-1), Fixed(-1)).Targeting(EventSource()).Until(EndOfTurn),
+	)
+	trigger.attribute = Flanking
+	return trigger
+}
+
+// CumulativeUpkeepTrigger creates the triggered ability for Cumulative Upkeep (CR 702.24).
+// It supports fixed mana and fixed life payments per age counter.
+func CumulativeUpkeepTrigger(perAge Cost) *GenericTriggered {
+	effect := FuncEffect(
+		"cumulative upkeep "+perAge.Text(),
+		EffectProperties{Outcome: OutcomeDetriment},
+		func(g *Game, sourceID, controller uuid.UUID, _ []uuid.UUID) error {
+			perm := g.MutablePermanent(sourceID)
+			if perm == nil {
+				return nil
+			}
+			perm.AddCounter(Age, 1)
+			age := int(perm.Counters[Age])
+			var scaled Cost
+			switch c := perAge.(type) {
+			case *ManaCostPayment:
+				scaled = &ManaCostPayment{MC: multiplyManaCost(c.MC, age)}
+			case *lifePayCost:
+				scaled = LifePayCost(c.amount * age)
+			default:
+				return fmt.Errorf("unsupported cumulative upkeep cost: %T", perAge)
+			}
+			p := g.GetPlayer(controller)
+			if p != nil && scaled.CanPay(sourceID, controller, g) && p.ChooseMayAbility(fmt.Sprintf("Pay %s for %s cumulative upkeep?", scaled.Text(), perm.Name())) {
+				if err := scaled.Pay(sourceID, controller, g); err == nil {
+					return nil
+				}
+			}
+			if live := g.FindPermanent(sourceID); live != nil && live.ControllerID() == controller {
+				g.DoSacrifice(live)
+			}
+			return nil
+		},
+	)
+	return NewTriggeredAbility(AtBeginningOfUpkeep(SelectController()), effect)
 }
 
 // WheneverYouGainLifeTrigger fires whenever the controller gains life

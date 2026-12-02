@@ -388,6 +388,87 @@ func SearchLibraryToBattlefield(filter ObjectFilter) Effect {
 	return &searchLibraryToBattlefieldEffect{filter: filter}
 }
 
+// SearchLibraryOptions configures a library search effect.
+type SearchLibraryOptions struct {
+	Filter           ObjectFilter
+	Count            int
+	Destination      Zone
+	EntersTapped     bool
+	ShuffleBeforePut bool
+}
+
+type searchLibraryConfiguredEffect struct {
+	opts SearchLibraryOptions
+}
+
+// SearchLibrary creates an effect that searches the controller's library, moves
+// up to Count matching cards to Destination, and shuffles the library.
+func SearchLibrary(opts SearchLibraryOptions) Effect {
+	if opts.Count <= 0 {
+		opts.Count = 1
+	}
+	return &searchLibraryConfiguredEffect{opts: opts}
+}
+
+func (e *searchLibraryConfiguredEffect) Text() string {
+	return "search your library"
+}
+func (e *searchLibraryConfiguredEffect) Properties() EffectProperties {
+	return EffectProperties{Outcome: OutcomeBenefit}
+}
+func (e *searchLibraryConfiguredEffect) Apply(ctx *EffectContext) error {
+	p := ctx.Game.GetPlayer(ctx.Controller)
+	if p == nil {
+		return ErrPlayerNotFound
+	}
+	ability := AbilityContext{SourceID: ctx.SourceID, Controller: ctx.Controller}
+	var found []*Card
+	for range e.opts.Count {
+		var candidates []*Card
+		for _, card := range p.Library() {
+			if e.opts.Filter.IsZero() || e.opts.Filter.Match(card, ctx.Game, ability) {
+				candidates = append(candidates, card)
+			}
+		}
+		if len(candidates) == 0 {
+			break
+		}
+		chosen := p.ChooseCardFromLibrary(candidates, "search your library", ctx.Game)
+		if chosen == nil {
+			break
+		}
+		card, ok := p.RemoveFromLibrary(chosen.ID())
+		if !ok {
+			break
+		}
+		found = append(found, card)
+	}
+	if e.opts.ShuffleBeforePut {
+		p.ShuffleLibrary()
+		for _, f := range slices.Backward(found) {
+			p.SetLibrary(append([]*Card{f}, p.Library()...))
+		}
+		return nil
+	}
+	for _, card := range found {
+		switch e.opts.Destination {
+		case ZoneHand:
+			p.AddToHand(card)
+		case ZoneGraveyard:
+			p.AddToGraveyard(card)
+		case ZoneBattlefield:
+			ctx.Game.putOnBattlefield(card, ctx.Controller, nil, uuid.Nil(), false, battlefieldEntryOptions{
+				tapped: e.opts.EntersTapped,
+				from:   ZoneLibrary,
+			})
+		case ZoneLibrary:
+			p.SetLibrary(append([]*Card{card}, p.Library()...))
+		}
+	}
+	p.ShuffleLibrary()
+	return nil
+}
+
 func (e *searchLibraryToBattlefieldEffect) Text() string {
 	return "search your library for a card, put it onto the battlefield, then shuffle"
 }
