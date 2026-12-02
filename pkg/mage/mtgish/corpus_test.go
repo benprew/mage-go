@@ -308,7 +308,7 @@ func checkOracleCharacteristics(t *testing.T, card *mage.Card, oracle oracleFace
 
 var (
 	oracleReminder = regexp.MustCompile(`\([^()]*\)`)
-	oracleAddMana  = regexp.MustCompile(`^Add ((?:\{[WUBRGC]\})+)\.$`)
+	oracleAddMana  = regexp.MustCompile(`^(?:Add|add) ((?:\{[WUBRGC]\})+)\.$`)
 	oracleDamage   = regexp.MustCompile(`^(.+) deals ([0-9]+) damage to any target\.$`)
 	oracleKeywords = map[string]core.Attr{
 		"flying": core.Flying, "first strike": core.FirstStrike, "double strike": core.DoubleStrike,

@@ -4,9 +4,7 @@ import (
 	_ "embed"
 	"strings"
 
-	_ "github.com/benprew/mage-go/cards/internal/lastgasp" // Register Last Gasp.
 	"github.com/benprew/mage-go/pkg/catalog"
-	"github.com/benprew/mage-go/pkg/mage"
 	"github.com/benprew/mage-go/pkg/mage/mtgish"
 )
 
@@ -17,7 +15,7 @@ var catalogData []byte
 var mtgishData string
 
 func init() {
-	if err := mtgish.LoadJSONL(strings.NewReader(mtgishData), "cards/jumpstart/mtgish.jsonl", mage.DefaultRegistry); err != nil {
+	if err := mtgish.DefaultLoader.LoadJSONL(strings.NewReader(mtgishData), "cards/jumpstart/mtgish.jsonl"); err != nil {
 		panic(err)
 	}
 	catalog.RegisterSet("JMP", "Jumpstart", catalogData)

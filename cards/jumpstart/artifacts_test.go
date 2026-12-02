@@ -29,7 +29,7 @@ func TestDreamstoneHedron(t *testing.T) {
 		for range 5 {
 			g.AddCard(core.ZoneLibrary, gametest.PlayerA, "Grizzly Bears")
 		}
-		g.ActivateAbility(1, core.PrecombatMain, gametest.PlayerA, "Dreamstone Hedron")
+		g.ActivateAbilityIndex(1, core.PrecombatMain, gametest.PlayerA, "Dreamstone Hedron", 1)
 		g.StopAt(1, core.EndStep)
 		g.Execute()
 		g.AssertHandCount(gametest.PlayerA, "Grizzly Bears", 3)
@@ -41,7 +41,7 @@ func TestUnstableObelisk(t *testing.T) {
 	g := gametest.NewTestGame(t)
 	g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Unstable Obelisk")
 	g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Serra Angel")
-	g.ActivateAbility(1, core.PrecombatMain, gametest.PlayerA, "Unstable Obelisk", "Serra Angel")
+	g.ActivateAbilityIndex(1, core.PrecombatMain, gametest.PlayerA, "Unstable Obelisk", 1, "Serra Angel")
 	g.StopAt(1, core.EndStep)
 	g.Execute()
 	g.AssertGraveyardCount(gametest.PlayerB, "Serra Angel", 1)

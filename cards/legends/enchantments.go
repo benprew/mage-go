@@ -172,18 +172,6 @@ func registerEnchantments() {
 		)
 	})
 
-	// Concordant Crossroads {G}
-	// World Enchantment
-	// All creatures have haste.
-	Register("Concordant Crossroads", func() *Card {
-		return NewEnchantment("Concordant Crossroads", "{G}",
-			WithSuperTypes(SuperWorld),
-			WithStaticAbility(
-				GrantKeywordToAll(Haste, IsCreature),
-			),
-		)
-	})
-
 	// Demonic Torment {2}{B}
 	// Enchantment — Aura
 	// Enchant creature
@@ -270,18 +258,6 @@ func registerEnchantments() {
 		return NewEnchantment("Field of Dreams", "{U}",
 			WithSuperTypes(SuperWorld),
 			WithStaticAbility(RevealTopCardsOfAllLibraries()),
-		)
-	})
-
-	// Fortified Area {1}{W}{W}
-	// Enchantment
-	// Wall creatures you control get +1/+0 and have banding. (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)
-	Register("Fortified Area", func() *Card {
-		return NewEnchantment("Fortified Area", "{1}{W}{W}",
-			WithStaticAbility(
-				BoostControlledCreatures(1, 0, HasSubType("Wall")),
-				GrantKeywordToControlled(Banding, HasSubType("Wall")),
-			),
 		)
 	})
 
@@ -733,34 +709,6 @@ func registerEnchantments() {
 		return NewEnchantment("Moat", "{2}{W}{W}",
 			WithStaticAbility(
 				RevokeKeywordFromAll(AttrCanAttack, NotHasKeywordFilter(Flying)),
-			),
-		)
-	})
-
-	// Nether Void {3}{B}
-	// World Enchantment
-	// Whenever a player casts a spell, counter it unless that player pays {3}.
-	Register("Nether Void", func() *Card {
-		return NewEnchantment("Nether Void", "{3}{B}",
-			WithSuperTypes(SuperWorld),
-			WithAbility(
-				NewTriggered(EvtSpellCast, false,
-					CounterUnlessPay("{3}"),
-				),
-			),
-		)
-	})
-
-	// Presence of the Master {3}{W}
-	// Enchantment
-	// Whenever a player casts an enchantment spell, counter it.
-	Register("Presence of the Master", func() *Card {
-		return NewEnchantment("Presence of the Master", "{3}{W}",
-			WithAbility(
-				NewTriggered(EvtSpellCast, false,
-					CounterSpell(),
-				).
-					SetConditionData(SpellCastIsType{Type: TypeEnchantment}),
 			),
 		)
 	})

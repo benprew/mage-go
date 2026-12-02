@@ -198,3 +198,37 @@ func TestCastSpellColorsSpentExcludeManaAbilityActivationCosts(t *testing.T) {
 		t.Fatalf("red mana spent activating the filter leaked into cast metadata: %d", got)
 	}
 }
+
+func TestCastSpellWithMultipleDiscardCostsLocksDistinctCards(t *testing.T) {
+	g := newPriorityTestGame()
+	playerID := g.players[0].PlayerID()
+	g.SetStep(PrecombatMain)
+
+	spell := NewSorcery("Double Discard Spell", "{0}",
+		NewSpellAbility(GainLife(1)),
+		WithAdditionalCost(DiscardCost(1)),
+		WithAdditionalCost(DiscardCost(1)),
+	)
+	spell.SetOwner(playerID)
+	cardA := NewLand("Discard A")
+	cardA.SetOwner(playerID)
+	cardB := NewLand("Discard B")
+	cardB.SetOwner(playerID)
+
+	g.players[0].AddToHand(spell)
+	g.players[0].AddToHand(cardA)
+	if err := g.CastSpellByID(playerID, spell.ID(), nil, 0); err == nil {
+		t.Fatal("cast with only one discardable card succeeded")
+	}
+	if len(g.players[0].Hand()) != 2 {
+		t.Fatalf("failed cast changed hand size to %d, want 2", len(g.players[0].Hand()))
+	}
+
+	g.players[0].AddToHand(cardB)
+	if err := g.CastSpellByID(playerID, spell.ID(), nil, 0); err != nil {
+		t.Fatalf("cast with two discardable cards failed: %v", err)
+	}
+	if len(g.players[0].Hand()) != 0 || len(g.players[0].Graveyard()) != 2 {
+		t.Fatalf("hand=%d graveyard=%d, want 0 and 2", len(g.players[0].Hand()), len(g.players[0].Graveyard()))
+	}
+}

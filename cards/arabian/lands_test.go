@@ -37,7 +37,7 @@ func TestLibraryOfAlexandria(t *testing.T) {
 			g.AddCard(core.ZoneHand, gametest.PlayerA, "Grizzly Bears")
 		}
 		g.AddCard(core.ZoneLibrary, gametest.PlayerA, "Hill Giant")
-		g.ActivateAbility(1, core.PrecombatMain, gametest.PlayerA, "Library of Alexandria")
+		g.ActivateAbilityIndex(1, core.PrecombatMain, gametest.PlayerA, "Library of Alexandria", 1)
 		g.StopAt(1, core.BeginCombat)
 		g.Execute()
 		// Drew 1 Hill Giant
@@ -53,7 +53,7 @@ func TestLibraryOfAlexandria(t *testing.T) {
 		g.AddCard(core.ZoneHand, gametest.PlayerA, "Grizzly Bears")
 		g.AddCard(core.ZoneHand, gametest.PlayerA, "Grizzly Bears")
 		g.AddCard(core.ZoneLibrary, gametest.PlayerA, "Hill Giant")
-		g.ActivateAbility(1, core.PrecombatMain, gametest.PlayerA, "Library of Alexandria")
+		g.ActivateAbilityIndex(1, core.PrecombatMain, gametest.PlayerA, "Library of Alexandria", 1)
 		g.StopAt(1, core.BeginCombat)
 		g.Execute()
 		// Should not draw — only 3 in hand, not 7
@@ -204,7 +204,7 @@ func TestDesert(t *testing.T) {
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Savannah Lions")
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Desert")
 		g.Attack(2, gametest.PlayerB, "Savannah Lions")
-		g.ActivateAbility(2, core.EndCombat, gametest.PlayerA, "Desert", "Savannah Lions")
+		g.ActivateAbilityIndex(2, core.EndCombat, gametest.PlayerA, "Desert", 1, "Savannah Lions")
 		g.StopAt(2, core.EndStep)
 		g.Execute()
 		// Savannah Lions should die!
@@ -219,7 +219,7 @@ func TestDesert(t *testing.T) {
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Hill Giant") // 3/3
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Desert")
 		g.Attack(2, gametest.PlayerB, "Hill Giant")
-		g.ActivateAbility(2, core.EndCombat, gametest.PlayerA, "Desert", "Hill Giant")
+		g.ActivateAbilityIndex(2, core.EndCombat, gametest.PlayerA, "Desert", 1, "Hill Giant")
 		g.StopAt(2, core.EndStep)
 		g.Execute()
 		// 1 damage from Desert; Hill Giant survives.
@@ -236,7 +236,7 @@ func TestDesert(t *testing.T) {
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Desert")
 		g.Attack(2, gametest.PlayerB, "Savannah Lions")
 		// Try main phase before combat — wrong step.
-		g.ActivateAbility(2, core.PrecombatMain, gametest.PlayerA, "Desert", "Savannah Lions")
+		g.ActivateAbilityIndex(2, core.PrecombatMain, gametest.PlayerA, "Desert", 1, "Savannah Lions")
 		g.StopAt(2, core.EndStep)
 		g.Execute()
 		// Damage ability did not fire — Lions still alive (it dealt combat

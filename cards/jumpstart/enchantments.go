@@ -413,21 +413,6 @@ func registerEnchantments() {
 		)
 	})
 
-	// Lightning Diadem {5}{R}
-	// Enchantment — Aura
-	// Enchant creature
-	// When this Aura enters, it deals 2 damage to any target.
-	// Enchanted creature gets +2/+2.
-	Register("Lightning Diadem", func() *Card {
-		return NewAura("Lightning Diadem", "{5}{R}",
-			WithStaticAbility(BoostAttached(2, 2, AttachAura)),
-			WithAbility(
-				EntersBattlefieldTrigger(DealDamage(Fixed(2)), false).
-					AddTarget(TargetDamageAnyTarget()),
-			),
-		)
-	})
-
 	// Lurking Predators {4}{G}{G}
 	// Enchantment
 	// Whenever an opponent casts a spell, reveal the top card of your library. If it's a creature card, put it onto the battlefield. Otherwise, you may put that card on the bottom of your library.
@@ -475,19 +460,6 @@ func registerEnchantments() {
 				GenericCost(1),
 				WithCost(SacrificeMatchingCost(Or(IsArtifact, IsCreature), "Sacrifice an artifact or creature")),
 				WithTarget(TargetDamageAnyTarget()),
-			),
-		)
-	})
-
-	// Mark of the Vampire {3}{B}
-	// Enchantment — Aura
-	// Enchant creature
-	// Enchanted creature gets +2/+2 and has lifelink.
-	Register("Mark of the Vampire", func() *Card {
-		return NewAura("Mark of the Vampire", "{3}{B}",
-			WithStaticAbility(
-				BoostAttached(2, 2, AttachAura),
-				GrantAbilityToAttached(Lifelink, AttachAura),
 			),
 		)
 	})
@@ -840,18 +812,6 @@ func registerEnchantments() {
 			WithAbility(EntersBattlefieldTrigger(TapAttachedCreature(), false)),
 			WithStaticAbility(
 				PreventAttachedFromUntapping(AttachAura),
-			),
-		)
-	})
-
-	// Zombie Infestation {1}{B}
-	// Enchantment
-	// Discard two cards: Create a 2/2 black Zombie creature token.
-	Register("Zombie Infestation", func() *Card {
-		return NewEnchantment("Zombie Infestation", "{1}{B}",
-			WithActivatedAbility(
-				CreateToken("Zombie", 2, 2, []CardType{TypeCreature}, []string{"Zombie"}),
-				DiscardCost(2),
 			),
 		)
 	})

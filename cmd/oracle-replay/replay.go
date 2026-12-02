@@ -25,6 +25,9 @@ type replay struct {
 	events []eventLine
 	cursor int
 
+	// Keep a separate list to detect checkpoints skipped by a choice.
+	pendingCheckpoints []int
+
 	game       *mage.Game
 	playerByID map[string]*replayPlayer // recorder UUID -> Go player
 
@@ -67,9 +70,24 @@ func newReplay(meta metaLine, events []eventLine, loose bool) (*replay, error) {
 		return nil, fmt.Errorf("replay: expected 2 players in META, got %d", len(meta.Players))
 	}
 
-	// Determine the recording's last turn — meta.extras.maxTurns is set by
-	// BatchSelfPlayTest but not by SelfPlayRecorderTest, so fall back to
-	// scanning all PRIORITY snapshots for the largest turn number.
+	var checkpoints []int
+	lastTurn := 0
+	for i, ev := range events {
+		if ev.Type == "PRIORITY" {
+			if ev.Snapshot == nil {
+				return nil, fmt.Errorf("replay: PRIORITY seq=%d has no snapshot", ev.Seq)
+			}
+			checkpoints = append(checkpoints, i)
+		}
+		if ev.Snapshot != nil {
+			lastTurn = max(lastTurn, ev.Snapshot.Turn)
+		}
+	}
+	if len(checkpoints) == 0 {
+		return nil, fmt.Errorf("replay: recording has no PRIORITY checkpoints")
+	}
+
+	// Some recordings omit maxTurns. Use the last recorded turn in this case.
 	maxTurns := 0
 	if v, ok := meta.Extras["maxTurns"]; ok {
 		switch n := v.(type) {
@@ -80,21 +98,18 @@ func newReplay(meta metaLine, events []eventLine, loose bool) (*replay, error) {
 		}
 	}
 	if maxTurns == 0 {
-		for _, ev := range events {
-			if ev.Snapshot != nil && ev.Snapshot.Turn > maxTurns {
-				maxTurns = ev.Snapshot.Turn
-			}
-		}
+		maxTurns = lastTurn
 	}
 	if maxTurns == 0 {
 		maxTurns = 50
 	}
 
 	r := &replay{
-		events:     events,
-		loose:      loose,
-		maxTurns:   maxTurns,
-		playerByID: make(map[string]*replayPlayer),
+		events:             events,
+		pendingCheckpoints: checkpoints,
+		loose:              loose,
+		maxTurns:           maxTurns,
+		playerByID:         make(map[string]*replayPlayer),
 	}
 
 	pa := newReplayPlayer(meta.Players[0].Name, r)
@@ -302,6 +317,10 @@ func (r *replay) run() error {
 	if r.divergence != "" {
 		return fmt.Errorf("divergence: %s", r.divergence)
 	}
+	if len(r.pendingCheckpoints) > 0 {
+		ev := r.events[r.pendingCheckpoints[0]]
+		return fmt.Errorf("game stopped before checking PRIORITY seq=%d T%d %s", ev.Seq, ev.Snapshot.Turn, ev.Snapshot.Step)
+	}
 	return nil
 }
 
@@ -362,14 +381,19 @@ func (r *replay) fail(format string, args ...any) {
 // =============================================================================
 func (r *replay) onPriority(g *mage.Game, playerIdx int, mainPhase bool) mage.PriorityAction {
 	if r.divergence != "" {
-		return mage.PriorityAction{Type: mage.PriorityPass}
+		return mage.PriorityAction{Type: mage.PriorityAbort}
 	}
 
-	ev, idx, err := r.peek("PRIORITY")
-	if err != nil {
+	if len(r.pendingCheckpoints) == 0 {
 		r.fail("ran out of recording at mage-go priority pass (T%d %s p%d)",
 			g.CurrentTurn(), stepName(g.GetStep()), playerIdx)
-		return mage.PriorityAction{Type: mage.PriorityPass}
+		return mage.PriorityAction{Type: mage.PriorityAbort}
+	}
+	idx := r.pendingCheckpoints[0]
+	ev := &r.events[idx]
+	if idx < r.cursor {
+		r.fail("a replayed choice skipped PRIORITY seq=%d T%d %s", ev.Seq, ev.Snapshot.Turn, ev.Snapshot.Step)
+		return mage.PriorityAction{Type: mage.PriorityAbort}
 	}
 
 	mageGoPlayerName := g.PlayerAt(playerIdx).Name()
@@ -388,8 +412,9 @@ func (r *replay) onPriority(g *mage.Game, playerIdx int, mainPhase bool) mage.Pr
 	if mismatches := r.diffSnapshot(g, ev.Snapshot); len(mismatches) > 0 {
 		r.fail("state mismatch at PRIORITY seq=%d T%d %s:\n  %s",
 			ev.Seq, ev.Snapshot.Turn, ev.Snapshot.Step, strings.Join(mismatches, "\n  "))
-		return mage.PriorityAction{Type: mage.PriorityPass}
+		return mage.PriorityAction{Type: mage.PriorityAbort}
 	}
+	r.pendingCheckpoints = r.pendingCheckpoints[1:]
 
 	if mismatches := r.diffPlayableActions(g, playerIdx, ev.Snapshot.PlayableActions); len(mismatches) > 0 {
 		// Warning, not failure: the playable list comes straight from the
@@ -402,7 +427,11 @@ func (r *replay) onPriority(g *mage.Game, playerIdx int, mainPhase bool) mage.Pr
 			ev.Seq, ev.Snapshot.Turn, ev.Snapshot.Step, strings.Join(mismatches, "\n    ")))
 	}
 
-	return r.decideAction(g, playerIdx)
+	action := r.decideAction(g, playerIdx)
+	if r.divergence != "" {
+		return mage.PriorityAction{Type: mage.PriorityAbort}
+	}
+	return action
 }
 
 // decideAction looks ahead in the event stream to see what XMage did at
@@ -767,6 +796,9 @@ func (r *replay) diffSnapshot(g *mage.Game, want *snapshot) []string {
 	if got := stepName(g.GetStep()); got != normalizeXMageStep(want.Step) {
 		diffs = append(diffs, fmt.Sprintf("step: go=%s xmage=%s", got, want.Step))
 	}
+	if got := g.StackSize(); want.Stack != nil && got != len(want.Stack) {
+		diffs = append(diffs, fmt.Sprintf("stack size: go=%d xmage=%d", got, len(want.Stack)))
+	}
 
 	// Build mage-go-side player snapshots, sorted by name to match recorder ordering.
 	goPlayers := buildGoPlayers(g)
@@ -982,6 +1014,9 @@ func equalNameMultiset(a, b []string) bool {
 // =============================================================================
 
 func (r *replay) diffPlayableActions(g *mage.Game, playerIdx int, want []playableAction) []string {
+	if want == nil {
+		return nil
+	}
 	got := mageGoPlayableActions(g, playerIdx)
 	wantSet := normalizedActionSet(loosePairsFromXMage(want))
 	gotSet := normalizedActionSet(got)

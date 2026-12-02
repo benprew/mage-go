@@ -122,21 +122,6 @@ func registerCreatures() {
 		)
 	}))
 
-	// Icatian Lieutenant {W}{W}
-	// Creature — Human Soldier
-	// 1/2
-	// {1}{W}: Target Soldier creature gets +1/+0 until end of turn.
-	Register("Icatian Lieutenant", withExpansion(func() *Card {
-		return NewCreature("Icatian Lieutenant", "{W}{W}", 1, 2,
-			WithSubTypes("Human", "Soldier"),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)),
-				ManaCostOf("{1}{W}"),
-				WithTarget(TargetCreature(HasSubType("Soldier"))),
-			),
-		)
-	}))
-
 	// Icatian Moneychanger {W}
 	// Creature — Human
 	// 0/2
@@ -145,21 +130,6 @@ func registerCreatures() {
 	// At the beginning of your upkeep, put a credit counter on this creature.
 	// Sacrifice this creature: You gain 1 life for each credit counter on this creature. Activate only during your upkeep.
 	Register("Icatian Moneychanger", withExpansion(moneychangerFactory))
-
-	// Icatian Priest {W}
-	// Creature — Human Cleric
-	// 1/1
-	// {1}{W}{W}: Target creature gets +1/+1 until end of turn.
-	Register("Icatian Priest", withExpansion(func() *Card {
-		return NewCreature("Icatian Priest", "{W}", 1, 1,
-			WithSubTypes("Human", "Cleric"),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(1)),
-				ManaCostOf("{1}{W}{W}"),
-				WithTarget(TargetCreature()),
-			),
-		)
-	}))
 
 	// Icatian Skirmishers {3}{W}
 	// Creature — Human Soldier
@@ -266,21 +236,6 @@ func registerCreatures() {
 		)
 	}))
 
-	// Homarid Shaman {2}{U}{U}
-	// Creature — Homarid Shaman
-	// 2/1
-	// {U}: Tap target green creature.
-	Register("Homarid Shaman", withExpansion(func() *Card {
-		return NewCreature("Homarid Shaman", "{2}{U}{U}", 2, 1,
-			WithSubTypes("Homarid", "Shaman"),
-			WithActivatedAbility(
-				Tap(),
-				ManaCostOf("{U}"),
-				WithTarget(TargetCreature(HasColorFilter(Green))),
-			),
-		)
-	}))
-
 	// Homarid Warrior {4}{U}
 	// Creature — Homarid Warrior
 	// 3/3
@@ -306,20 +261,6 @@ func registerCreatures() {
 		)
 	}))
 
-	// River Merfolk {U}{U}
-	// Creature — Merfolk
-	// 2/1
-	// {U}: This creature gains mountainwalk until end of turn. (It can't be blocked as long as defending player controls a Mountain.)
-	Register("River Merfolk", withExpansion(func() *Card {
-		return NewCreature("River Merfolk", "{U}{U}", 2, 1,
-			WithSubTypes("Merfolk"),
-			WithActivatedAbility(
-				GrantKeyword(Mountainwalk).Targeting(ToSource()),
-				ManaCostOf("{U}"),
-			),
-		)
-	}))
-
 	// Seasinger {1}{U}{U}
 	// Creature — Merfolk
 	// 0/1
@@ -330,23 +271,6 @@ func registerCreatures() {
 	Register("Seasinger", withExpansion(func() *Card {
 		return NewCreature("Seasinger", "{1}{U}{U}", 0, 1,
 			WithSubTypes("Merfolk"),
-		)
-	}))
-
-	// Svyelunite Priest {1}{U}
-	// Creature — Merfolk Cleric
-	// 1/1
-	// {U}{U}, {T}: Target creature gains shroud until end of turn. Activate only during your upkeep. (It can't be the target of spells or abilities.)
-	Register("Svyelunite Priest", withExpansion(func() *Card {
-		return NewCreature("Svyelunite Priest", "{1}{U}", 1, 1,
-			WithSubTypes("Merfolk", "Cleric"),
-			WithActivatedAbility(
-				GrantKeyword(Shroud),
-				ManaCostOf("{U}{U}"),
-				WithCost(Tap()),
-				WithTarget(TargetCreature()),
-				WithUpkeepOnly(),
-			),
 		)
 	}))
 
@@ -369,22 +293,6 @@ func registerCreatures() {
 			WithActivatedAbility(
 				GrantKeyword(Flying).Targeting(ToSource()),
 				ManaCostOf("{U}"),
-			),
-		)
-	}))
-
-	// Vodalian Mage {2}{U}
-	// Creature — Merfolk Wizard
-	// 1/1
-	// {U}, {T}: Counter target spell unless its controller pays {1}.
-	Register("Vodalian Mage", withExpansion(func() *Card {
-		return NewCreature("Vodalian Mage", "{2}{U}", 1, 1,
-			WithSubTypes("Merfolk", "Wizard"),
-			WithActivatedAbility(
-				CounterUnlessPay("{1}"),
-				ManaCostOf("{U}"),
-				WithCost(Tap()),
-				WithTarget(TargetSpellOnStack()),
 			),
 		)
 	}))
@@ -547,21 +455,6 @@ func registerCreatures() {
 	Register("Dwarven Armorer", withExpansion(func() *Card {
 		return NewCreature("Dwarven Armorer", "{R}", 0, 2,
 			WithSubTypes("Dwarf"),
-		)
-	}))
-
-	// Dwarven Lieutenant {R}{R}
-	// Creature — Dwarf Soldier
-	// 1/2
-	// {1}{R}: Target Dwarf creature gets +1/+0 until end of turn.
-	Register("Dwarven Lieutenant", withExpansion(func() *Card {
-		return NewCreature("Dwarven Lieutenant", "{R}{R}", 1, 2,
-			WithSubTypes("Dwarf", "Soldier"),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)),
-				ManaCostOf("{1}{R}"),
-				WithTarget(TargetCreature(HasSubType("Dwarf"))),
-			),
 		)
 	}))
 

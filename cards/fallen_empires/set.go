@@ -4,7 +4,6 @@ import (
 	_ "embed"
 	"strings"
 
-	"github.com/benprew/mage-go/pkg/mage"
 	"github.com/benprew/mage-go/pkg/mage/mtgish"
 )
 
@@ -12,7 +11,7 @@ import (
 var mtgishData string
 
 func init() {
-	if err := mtgish.LoadJSONL(strings.NewReader(mtgishData), "cards/fallen_empires/mtgish.jsonl", mage.DefaultRegistry); err != nil {
+	if err := mtgish.DefaultLoader.LoadJSONL(strings.NewReader(mtgishData), "cards/fallen_empires/mtgish.jsonl"); err != nil {
 		panic(err)
 	}
 }

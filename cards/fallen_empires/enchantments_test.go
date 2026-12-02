@@ -39,8 +39,8 @@ func TestBreedingPit_CreatesThrullToken(t *testing.T) {
 	// End of turn 1 (PlayerA's end step) should create a Thrull token
 	g.StopAt(2, core.PrecombatMain)
 	g.Execute()
-	g.AssertPermanentCount(gametest.PlayerA, "Thrull", 1)
-	g.AssertPowerToughness(gametest.PlayerA, "Thrull", 0, 1)
+	g.AssertPermanentCount(gametest.PlayerA, "Thrull Token", 1)
+	g.AssertPowerToughness(gametest.PlayerA, "Thrull Token", 0, 1)
 }
 
 func TestGoblinWarrens_SacrificesTwoGoblinsAndCreatesThree(t *testing.T) {

@@ -57,7 +57,8 @@ Use the sibling mtgish checkout to inspect card definitions from the mage-go roo
 
 Migrated cards load when their set packages are imported. Each package embeds
 its records in `cards/<set>/mtgish.jsonl` and registers the compiled definitions
-as a batch. Use the Scryfall catalogs for printing metadata.
+as a batch. Sets that contain the same mtgish record share one compiled
+definition. Use the Scryfall catalogs for printing metadata.
 [mtgish input format and source revision](pkg/mage/testdata/mtgish/README.md)
 
 Use Scryfall JSON for the expected set roster and Oracle text. The repo skills cover [rules and card support](.agents/skills/implement-engine/SKILL.md), [set implementation](.agents/skills/implement-set/SKILL.md), and [set validation](.agents/skills/validate-set/SKILL.md).

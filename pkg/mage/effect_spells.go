@@ -10,14 +10,24 @@ import (
 )
 
 // counterSpellEffect counters a target spell on the stack.
-type counterSpellEffect struct{}
+type counterSpellEffect struct{ selector ObjectSelector }
 
 // CounterSpell creates an effect that counters a target spell on the stack.
 func CounterSpell() Effect {
 	return &counterSpellEffect{}
 }
 
-func (e *counterSpellEffect) Text() string { return "counter target spell" }
+// CounterSelectedSpell counters the selected spell on the stack.
+func CounterSelectedSpell(selector ObjectSelector) Effect {
+	return &counterSpellEffect{selector: selector}
+}
+
+func (e *counterSpellEffect) Text() string {
+	if ref, ok := e.selector.(objectReference); ok && ref.kind == "event spell" {
+		return "counter that spell"
+	}
+	return "counter target spell"
+}
 func (e *counterSpellEffect) Properties() EffectProperties {
 	return EffectProperties{Outcome: OutcomeDetriment}
 }
@@ -426,7 +436,13 @@ func (e *forcefieldEffect) Properties() EffectProperties {
 
 // --- exec functions ---
 
-func (*counterSpellEffect) Apply(ctx *EffectContext) error {
+func (e *counterSpellEffect) Apply(ctx *EffectContext) error {
+	if e.selector != nil {
+		for _, id := range e.selector.Select(ctx) {
+			ctx.Game.CounterSpellOnStack(id)
+		}
+		return nil
+	}
 	if len(ctx.legacyTargets()) == 0 {
 		return fmt.Errorf("no target spell to counter")
 	}

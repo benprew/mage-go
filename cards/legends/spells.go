@@ -131,15 +131,6 @@ func registerSpells() {
 		)
 	})
 
-	// Cleanse {2}{W}{W}
-	// Sorcery
-	// Destroy all black creatures.
-	Register("Cleanse", func() *Card {
-		return NewSorcery("Cleanse", "{2}{W}{W}",
-			NewSpellAbility(DestroyAllMatching(And(IsCreature, HasColorFilter(Black)), "destroy all black creatures")),
-		)
-	})
-
 	// Disharmony {2}{R}
 	// Instant
 	// Cast this spell only during combat before blockers are declared.
@@ -316,15 +307,6 @@ func registerSpells() {
 			"Return target Mountain to its owner's hand",
 		})
 		return c
-	})
-
-	// Force Spike {U}
-	// Instant
-	// Counter target spell unless its controller pays {1}.
-	Register("Force Spike", func() *Card {
-		return NewInstant("Force Spike", "{U}",
-			NewTargetedSpell(TargetSpellOnStack(), CounterUnlessPay("{1}")),
-		)
 	})
 
 	// Glyph of Delusion {U}

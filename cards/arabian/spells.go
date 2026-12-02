@@ -104,13 +104,6 @@ func registerSpells() {
 
 	// ===== GREEN SPELLS =====
 
-	// Oracle: "Destroy target permanent."
-	Register("Desert Twister", func() *Card {
-		return NewSorcery("Desert Twister", "{4}{G}{G}",
-			NewTargetedSpell(TargetPermanent(), DestroyTargetPermanent()),
-		)
-	})
-
 	// Oracle: "As an additional cost to cast this spell, sacrifice a creature.
 	// Add X mana of any one color, where X is 1 plus the sacrificed creature's mana value.
 	// Spend this mana only to cast creature spells."

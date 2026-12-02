@@ -48,16 +48,17 @@ type TriggerCondition func(evt *GameEvent, g GameReader, sourceID, controllerID 
 type GenericTriggered struct {
 	attribute Attr
 	BaseAbility
-	spec           TriggerSpec
-	eventType      EventType
-	sourceZone     Zone
-	Optional       bool
-	Condition      TriggerCondition
-	effects        []Effect
-	targets        []Target
-	isStateTrigger bool
-	zones          []Zone
-	modes          []Mode
+	spec                    TriggerSpec
+	eventType               EventType
+	sourceZone              Zone
+	Optional                bool
+	Condition               TriggerCondition
+	interveningSourceFilter *ObjectFilter
+	effects                 []Effect
+	targets                 []Target
+	isStateTrigger          bool
+	zones                   []Zone
+	modes                   []Mode
 }
 
 // Attribute returns the attribute that identifies this ability, or zero.
@@ -88,6 +89,12 @@ func (t *GenericTriggered) TriggerSourceZone() Zone { return t.sourceZone }
 // SetCondition sets the trigger condition and returns the trigger for chaining.
 func (t *GenericTriggered) SetCondition(cond TriggerCondition) *GenericTriggered {
 	t.Condition = cond
+	return t
+}
+
+// WithInterveningSourceFilter tests the source when the ability triggers and resolves.
+func (t *GenericTriggered) WithInterveningSourceFilter(filter ObjectFilter) *GenericTriggered {
+	t.interveningSourceFilter = &filter
 	return t
 }
 
@@ -197,6 +204,9 @@ func (t *GenericTriggered) CheckEventType(et EventType) bool {
 
 func (t *GenericTriggered) CheckTrigger(evt *GameEvent, ctx AbilityContext, g GameReader) bool {
 	if t.spec != nil && !t.spec.MatchesEvent(evt, ctx, g) {
+		return false
+	}
+	if t.interveningSourceFilter != nil && !t.interveningSourceFilter.Match(g.LookupObject(ctx.SourceID), g, ctx) {
 		return false
 	}
 	if t.Condition == nil {

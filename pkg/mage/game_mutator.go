@@ -208,6 +208,13 @@ func (g *Game) FindStackObject(id uuid.UUID) *StackObject {
 	return g.stack.FindBySourceID(id)
 }
 
+func (g *Game) findStackSpell(id uuid.UUID) *StackObject {
+	if obj := g.stack.FindByID(id); obj != nil && !obj.IsAbility && obj.Card != nil {
+		return obj
+	}
+	return g.stack.findSpellBySourceID(id)
+}
+
 // CombatGroups returns the current combat groups (attacker/blocker pairings).
 // Returns nil if combat has not been initialized.
 func (g *Game) CombatGroups() []*CombatGroup {

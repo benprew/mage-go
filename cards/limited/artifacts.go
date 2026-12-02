@@ -55,33 +55,6 @@ func registerArtifacts() {
 
 	// ===== UTILITY ARTIFACTS =====
 
-	// Disrupting Scepter {3}
-	// Artifact
-	// {3}, {T}: Target player discards a card. Activate only during your turn.
-	Register("Disrupting Scepter", func() *Card {
-		return NewArtifact("Disrupting Scepter", "{3}",
-			WithActivatedAbility(
-				DisruptingScepterEffect(),
-				GenericCost(3),
-				WithCost(Tap()),
-				WithTarget(TargetPlayer()),
-				WithYourTurnOnly(),
-			),
-		)
-	})
-
-	Register("Icy Manipulator", func() *Card {
-		return NewArtifact("Icy Manipulator", "{4}",
-			// {1}, {T}: Tap target permanent
-			WithActivatedAbility(
-				Tap(),
-				GenericCost(1),
-				WithCost(Tap()),
-				WithTarget(TargetPermanent(Or(IsArtifact, IsCreature, IsLand))),
-			),
-		)
-	})
-
 	Register("Winter Orb", func() *Card {
 		return NewArtifact("Winter Orb", "{2}",
 			WithStaticAbility(LimitLandUntaps(1)),
@@ -93,12 +66,6 @@ func registerArtifacts() {
 			WithStaticAbility(
 				PreventUntapForMatching(And(IsCreature, HasPowerGTE(3))),
 			),
-		)
-	})
-
-	Register("Howling Mine", func() *Card {
-		return NewArtifact("Howling Mine", "{2}",
-			WithAbility(BeginningOfEachDrawStepTrigger(DrawCardsActivePlayer(Fixed(1)), false)),
 		)
 	})
 
@@ -173,12 +140,6 @@ func registerArtifacts() {
 				}),
 				DiscardToLibraryReplacement(),
 			),
-		)
-	})
-
-	Register("Copper Tablet", func() *Card {
-		return NewArtifact("Copper Tablet", "{2}",
-			WithAbility(BeginningOfEachUpkeepTrigger(DealDamageToPlayers(Fixed(1), SelectActivePlayer()), false)),
 		)
 	})
 
@@ -305,31 +266,6 @@ func registerArtifacts() {
 		)
 	})
 
-	Register("Nevinyrral's Disk", func() *Card {
-		return NewArtifact("Nevinyrral's Disk", "{4}",
-			WithKeyword(EntersTapped),
-			// {1}, {T}: Destroy all artifacts, creatures, and enchantments
-			WithActivatedAbility(
-				NevinyrralsDiskEffect(),
-				GenericCost(1),
-				WithCost(Tap()),
-			),
-		)
-	})
-
-	// Celestial Prism {3}
-	// Artifact
-	// {2}, {T}: Add one mana of any color.
-	Register("Celestial Prism", func() *Card {
-		return NewArtifact("Celestial Prism", "{3}",
-			WithActivatedAbility(
-				AddAnyMana(1, Colorless),
-				GenericCost(2),
-				WithCost(Tap()),
-			),
-		)
-	})
-
 	// Conservator {4}
 	// Artifact
 	// {3}, {T}: Prevent the next 2 damage that would be dealt to you this turn.
@@ -344,12 +280,6 @@ func registerArtifacts() {
 	})
 
 	// ===== LUCKY CHARMS =====
-
-	Register("Soul Net", func() *Card {
-		return NewArtifact("Soul Net", "{1}",
-			WithAbility(AnyCreatureDiesTrigger(GainLife(1), true)),
-		)
-	})
 
 	Register("Chaos Orb", func() *Card {
 		return NewArtifact("Chaos Orb", "{2}",

@@ -37,8 +37,16 @@ func newIfPlayerPays(payer PlayerSelector, cost Cost, text, prompt string, ifPai
 // EffectIfPaid creates an effect that prompts the controller to pay the given
 // cost. If they accept and payment succeeds, effect resolves.
 func EffectIfPaid(cost Cost, effect Effect) Effect {
-	prompt := fmt.Sprintf("%s if you %s", effect.Text(), cost.Text())
+	prompt := fmt.Sprintf("%s if you %s", effect.Text(), paymentActionText(cost))
 	return newIfPlayerPays(SelectController(), cost, prompt, prompt, effect, nil)
+}
+
+func paymentActionText(cost Cost) string {
+	payment := cost.Text()
+	if _, ok := cost.(*ManaCostPayment); ok {
+		return "pay " + payment
+	}
+	return payment
 }
 
 func (e *ifPlayerPaysEffect) Text() string { return e.text }
@@ -58,10 +66,7 @@ func (e *ifPlayerPaysEffect) paymentPrompt(ctx *EffectContext) string {
 	if e.prompt != "" || e.ifNotPaid == nil {
 		return e.prompt
 	}
-	payment := e.cost.Text()
-	if _, ok := e.cost.(*ManaCostPayment); ok {
-		payment = "pay " + payment
-	}
+	payment := paymentActionText(e.cost)
 	if e.ifNotPaid.Properties().SacrificesSource {
 		if source := ctx.Game.ResolvingSourcePermanent(ctx.SourceID); source != nil && source.ControllerID() == ctx.Controller {
 			return payment + " to keep " + source.Name()

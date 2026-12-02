@@ -12,21 +12,6 @@ func init() {
 
 func registerEnchantments() {
 
-	// Breeding Pit {3}{B}
-	// Enchantment
-	// At the beginning of your upkeep, sacrifice this enchantment unless you pay {B}{B}.
-	// At the beginning of your end step, create a 0/1 black Thrull creature token.
-	Register("Breeding Pit", withExpansion(func() *Card {
-		return NewEnchantment("Breeding Pit", "{3}{B}",
-			WithAbility(SacrificeAtUpkeepUnlessPay("{B}{B}")),
-			WithAbility(
-				NewTriggered(EvtEndStep, false,
-					CreateToken("Thrull", 0, 1, []CardType{TypeCreature}, []string{"Thrull"}),
-				).SetConditionData(EventPlayerIsController{}),
-			),
-		)
-	}))
-
 	// Elven Fortress {G}
 	// Enchantment
 	// {1}{G}: Target blocking creature gets +0/+1 until end of turn.
@@ -55,17 +40,6 @@ func registerEnchantments() {
 	// TODO: implement
 	Register("Goblin Kites", withExpansion(func() *Card {
 		return NewEnchantment("Goblin Kites", "{1}{R}")
-	}))
-
-	// Goblin War Drums {2}{R}
-	// Enchantment
-	// Creatures you control have menace. (They can't be blocked except by two or more creatures.)
-	Register("Goblin War Drums", withExpansion(func() *Card {
-		return NewEnchantment("Goblin War Drums", "{2}{R}",
-			WithStaticAbility(
-				GrantKeywordToControlled(Menace, AnyPermanent),
-			),
-		)
 	}))
 
 	// Goblin Warrens {2}{R}

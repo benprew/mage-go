@@ -101,9 +101,13 @@
 // groups, the triggering event, and execution variables. [ValueSource.Resolve],
 // [PlayerSelector.Select], and [ObjectSelector.Select] read this context.
 // [VarInt], [VarPlayer], and [VarObject] read variables without retaining context.
-// [TargetGroup] and [FirstTarget] read declared targets. [EventSource],
+// [TargetGroup] and [FirstTarget] read declared targets. [EventSpell] reads the
+// stack object that caused a spell cast trigger. [EventSource],
 // [EventPlayer], [EventTarget], and [EventAmount] read the triggering event.
 // [SourceObject] identifies the resolving source.
+// [GenericTriggered.WithInterveningSourceFilter] checks the source when the
+// ability triggers and again when it resolves. If the source leaves the
+// battlefield, the resolution check uses its last known state.
 //
 // [StackObject.Targets] contains only declared targets. [StackObject.TriggerEvent]
 // retains a separate snapshot. [StackObject.TargetGroups] retains group boundaries,

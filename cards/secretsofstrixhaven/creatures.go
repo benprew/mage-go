@@ -633,24 +633,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Shattered Acolyte {1}{W}
-	// Creature — Dwarf Warlock
-	// 2/2
-	// Lifelink
-	// {1}, Sacrifice this creature: Destroy target artifact or enchantment.
-	Register("Shattered Acolyte", func() *Card {
-		return NewCreature("Shattered Acolyte", "{1}{W}", 2, 2,
-			WithSubTypes("Dwarf", "Warlock"),
-			WithKeyword(Lifelink),
-			WithActivatedAbility(
-				DestroyTarget(),
-				ManaCostOf("{1}"),
-				WithCost(SacrificeSourceCost()),
-				WithTarget(TargetArtifactOrEnchantment()),
-			),
-		)
-	})
-
 	// Soaring Stoneglider {2}{W}
 	// Creature — Elephant Cleric
 	// 4/3
@@ -2289,24 +2271,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Charging Strifeknight {2}{R}
-	// Creature — Spirit Knight
-	// 3/3
-	// Haste
-	// {T}, Discard a card: Draw a card.
-	Register("Charging Strifeknight", func() *Card {
-		return NewCreature("Charging Strifeknight", "{2}{R}", 3, 3,
-			WithSubTypes("Spirit", "Knight"),
-			WithKeyword(Haste),
-			// {T}, Discard a card: Draw a card.
-			WithActivatedAbility(
-				DrawCards(Fixed(1)),
-				Tap(),
-				WithCost(DiscardCost(1)),
-			),
-		)
-	})
-
 	// Emeritus of Conflict // Lightning Bolt {1}{R} // {R}
 	// Creature — Human Wizard // Instant
 	// 2/2
@@ -2786,21 +2750,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Zealous Lorecaster {5}{R}
-	// Creature — Giant Sorcerer
-	// 4/4
-	// When this creature enters, return target instant or sorcery card from your graveyard to your hand.
-	Register("Zealous Lorecaster", func() *Card {
-		return NewCreature("Zealous Lorecaster", "{5}{R}", 4, 4,
-			WithSubTypes("Giant", "Sorcerer"),
-			// When this creature enters, return target instant or sorcery card from your graveyard to your hand.
-			WithAbility(EntersBattlefieldTrigger(
-				ReturnFromGraveyardToHandTarget(),
-				false,
-			).AddTarget(TargetCardInYourGraveyard(IsInstantOrSorceryCard))),
-		)
-	})
-
 	// ===== GREEN CREATURES =====
 
 	// Aberrant Manawurm {3}{G}
@@ -3039,25 +2988,6 @@ func registerCreatures() {
 		return NewCreature("Infirmary Healer // Stream of Life", "{1}{G} // {X}{G}", 2, 3,
 			WithSubTypes("Cat", "Cleric"),
 			WithPreparedSpell(spellFactory),
-		)
-	})
-
-	// Mindful Biomancer {1}{G}
-	// Creature — Dryad Druid
-	// 2/2
-	// When this creature enters, you gain 1 life.
-	// {2}{G}: This creature gets +2/+2 until end of turn. Activate only once each turn.
-	Register("Mindful Biomancer", func() *Card {
-		return NewCreature("Mindful Biomancer", "{1}{G}", 2, 2,
-			WithSubTypes("Dryad", "Druid"),
-			// When this creature enters, you gain 1 life.
-			WithAbility(EntersBattlefieldTrigger(GainLife(1), false)),
-			// {2}{G}: This creature gets +2/+2 until end of turn. Activate only once each turn.
-			WithActivatedAbility(
-				Boost(Fixed(2), Fixed(2)).Targeting(ToSource()),
-				ManaCostOf("{2}{G}"),
-				WithOncePerTurn(),
-			),
 		)
 	})
 
@@ -3646,22 +3576,6 @@ func registerCreatures() {
 				),
 				false,
 			)),
-		)
-	})
-
-	// Bogwater Lumaret {B}{G}
-	// Creature — Spirit Frog
-	// 2/2
-	// Whenever this creature or another creature you control enters, you gain 1 life.
-	Register("Bogwater Lumaret", func() *Card {
-		return NewCreature("Bogwater Lumaret", "{B}{G}", 2, 2,
-			WithSubTypes("Spirit", "Frog"),
-			// Whenever this creature or another creature you control enters, you gain 1 life.
-			WithAbility(WheneverPermanentEntersBattlefieldTrigger(
-				GainLife(1),
-				false,
-				IsCreature,
-			).AndConditionData(EventSourceControlledByController{})),
 		)
 	})
 

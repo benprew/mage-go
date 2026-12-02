@@ -72,10 +72,14 @@ func (e *discardCardsEffect) Targeting(sel PlayerSelector) *discardCardsEffect {
 }
 
 func (e *discardCardsEffect) Text() string {
+	text := fmt.Sprintf("target player discards %s card(s)", e.amount.Text())
 	if _, ok := e.amount.(xValue); ok {
-		return "target player discards X cards"
+		text = "target player discards X cards"
 	}
-	return fmt.Sprintf("target player discards %s card(s)", e.amount.Text())
+	if e.random {
+		text += " at random"
+	}
+	return text
 }
 func (e *discardCardsEffect) Properties() EffectProperties {
 	return EffectProperties{Outcome: OutcomeDetriment}

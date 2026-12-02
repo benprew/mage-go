@@ -375,19 +375,6 @@ func registerArtifacts() {
 		return manaBattery("Red Mana Battery", Red)
 	})
 
-	// Relic Barrier {2}
-	// Artifact
-	// {T}: Tap target artifact.
-	Register("Relic Barrier", func() *Card {
-		return NewArtifact("Relic Barrier", "{2}",
-			WithActivatedAbility(
-				Tap(),
-				Tap(),
-				WithTarget(TargetArtifact()),
-			),
-		)
-	})
-
 	// Ring of Immortals {5}
 	// Artifact
 	// {3}, {T}: Counter target instant or Aura spell that targets a permanent you control.

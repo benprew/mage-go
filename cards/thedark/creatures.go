@@ -15,22 +15,6 @@ func registerCreatures() {
 
 	// ===== WHITE CREATURES =====
 
-	// Exorcist {W}{W}
-	// Creature — Human Cleric
-	// 1/1
-	// {1}{W}, {T}: Destroy target black creature.
-	Register("Exorcist", func() *Card {
-		return NewCreature("Exorcist", "{W}{W}", 1, 1,
-			WithSubTypes("Human", "Cleric"),
-			WithActivatedAbility(
-				DestroyTarget(),
-				ManaCostOf("{1}{W}"),
-				WithCost(Tap()),
-				WithTarget(TargetCreature(HasColorFilter(Black))),
-			),
-		)
-	})
-
 	// Miracle Worker {W}
 	// Creature — Human Cleric
 	// 1/1
@@ -85,23 +69,6 @@ func registerCreatures() {
 	})
 
 	// ===== BLUE CREATURES =====
-
-	// Electric Eel {U}
-	// Creature — Fish
-	// 1/1
-	// When this creature enters, it deals 1 damage to you.
-	// {R}{R}: This creature gets +2/+0 until end of turn and deals 1 damage to you.
-	Register("Electric Eel", func() *Card {
-		return NewCreature("Electric Eel", "{U}", 1, 1,
-			WithSubTypes("Fish"),
-			WithAbility(EntersBattlefieldTrigger(DealDamageToPlayers(Fixed(1), SelectController()), false)),
-			WithActivatedAbility(
-				Boost(Fixed(2), Fixed(0)).Targeting(ToSource()),
-				ManaCostOf("{R}{R}"),
-				WithEffect(DealDamageToPlayers(Fixed(1), SelectController())),
-			),
-		)
-	})
 
 	// Giant Shark {5}{U}
 	// Creature — Shark
@@ -259,39 +226,6 @@ func registerCreatures() {
 
 	// ===== RED CREATURES =====
 
-	// Fire Drake {1}{R}{R}
-	// Creature — Drake
-	// 1/2
-	// Flying
-	// {R}: This creature gets +1/+0 until end of turn. Activate only once each turn.
-	Register("Fire Drake", func() *Card {
-		return NewCreature("Fire Drake", "{1}{R}{R}", 1, 2,
-			WithSubTypes("Drake"),
-			WithKeyword(Flying),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()),
-				ManaCostOf("{R}"),
-				WithOncePerTurn(),
-			),
-		)
-	})
-
-	// Goblin Digging Team {R}
-	// Creature — Goblin
-	// 1/1
-	// {T}, Sacrifice this creature: Destroy target Wall.
-	Register("Goblin Digging Team", func() *Card {
-		return NewCreature("Goblin Digging Team", "{R}", 1, 1,
-			WithSubTypes("Goblin"),
-			WithActivatedAbility(
-				DestroyTarget(),
-				Tap(),
-				WithCost(SacrificeSourceCost()),
-				WithTarget(TargetCreature(HasSubType("Wall"))),
-			),
-		)
-	})
-
 	// Goblin Wizard {2}{R}{R}
 	// Creature — Goblin Wizard
 	// 1/1
@@ -341,17 +275,6 @@ func registerCreatures() {
 	})
 
 	// ===== GREEN CREATURES =====
-
-	// Elves of Deep Shadow {G}
-	// Creature — Elf Druid
-	// 1/1
-	// {T}: Add {B}. This creature deals 1 damage to you.
-	Register("Elves of Deep Shadow", func() *Card {
-		return NewCreature("Elves of Deep Shadow", "{G}", 1, 1,
-			WithSubTypes("Elf", "Druid"),
-			WithManaAbility(Black, DealDamageToPlayers(Fixed(1), SelectController())),
-		)
-	})
 
 	// Lurker {2}{G}
 	// Creature — Beast
@@ -452,23 +375,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Scavenger Folk {G}
-	// Creature — Human
-	// 1/1
-	// {G}, {T}, Sacrifice this creature: Destroy target artifact.
-	Register("Scavenger Folk", func() *Card {
-		return NewCreature("Scavenger Folk", "{G}", 1, 1,
-			WithSubTypes("Human"),
-			WithActivatedAbility(
-				DestroyTarget(),
-				ManaCostOf("{G}"),
-				WithCost(Tap()),
-				WithCost(SacrificeSourceCost()),
-				WithTarget(TargetArtifact()),
-			),
-		)
-	})
-
 	// Spitting Slug {1}{G}{G}
 	// Creature — Slug
 	// 2/4
@@ -525,44 +431,7 @@ func registerCreatures() {
 		)
 	})
 
-	// Wormwood Treefolk {3}{G}{G}
-	// Creature — Treefolk
-	// 4/4
-	// {G}{G}: This creature gains forestwalk until end of turn and deals 2 damage to you. (It can't be blocked as long as defending player controls a Forest.)
-	// {B}{B}: This creature gains swampwalk until end of turn and deals 2 damage to you. (It can't be blocked as long as defending player controls a Swamp.)
-	Register("Wormwood Treefolk", func() *Card {
-		return NewCreature("Wormwood Treefolk", "{3}{G}{G}", 4, 4,
-			WithSubTypes("Treefolk"),
-			WithActivatedAbility(
-				GrantKeyword(Forestwalk).Targeting(ToSource()),
-				ManaCostOf("{G}{G}"),
-				WithEffect(DealDamageToPlayers(Fixed(2), SelectController())),
-			),
-			WithActivatedAbility(
-				GrantKeyword(Swampwalk).Targeting(ToSource()),
-				ManaCostOf("{B}{B}"),
-				WithEffect(DealDamageToPlayers(Fixed(2), SelectController())),
-			),
-		)
-	})
-
 	// ===== COLORLESS CREATURES =====
-
-	// Coal Golem {5}
-	// Artifact Creature — Golem
-	// 3/3
-	// {3}, Sacrifice this creature: Add {R}{R}{R}.
-	Register("Coal Golem", func() *Card {
-		return NewCreature("Coal Golem", "{5}", 3, 3,
-			WithSubTypes("Golem"),
-			WithCardType(TypeArtifact),
-			WithActivatedAbility(
-				AddMana(Red, 3),
-				GenericCost(3),
-				WithCost(SacrificeSourceCost()),
-			),
-		)
-	})
 
 	// Necropolis {5}
 	// Artifact Creature — Wall

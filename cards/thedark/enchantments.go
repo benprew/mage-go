@@ -324,17 +324,6 @@ func registerEnchantments() {
 		)
 	})
 
-	// Hidden Path {2}{G}{G}{G}{G}
-	// Enchantment
-	// Green creatures have forestwalk. (They can't be blocked as long as defending player controls a Forest.)
-	Register("Hidden Path", func() *Card {
-		return NewEnchantment("Hidden Path", "{2}{G}{G}{G}{G}",
-			WithStaticAbility(
-				GrantKeywordToAllIncludingSource(Forestwalk, And(IsCreature, HasColorFilter(Green))),
-			),
-		)
-	})
-
 	// Mana Vortex {1}{U}{U}
 	// Enchantment
 	// When you cast this spell, counter it unless you sacrifice a land.

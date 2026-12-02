@@ -363,21 +363,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Citanul Druid {1}{G}
-	// Creature — Human Druid
-	// Whenever an opponent casts an artifact spell, put a +1/+1 counter on Citanul Druid.
-	Register("Citanul Druid", func() *Card {
-		return NewCreature("Citanul Druid", "{1}{G}", 1, 1,
-			WithSubTypes("Human", "Druid"),
-			WithAbility(
-				NewTriggered(EvtSpellCast, false,
-					AddCounters(P1P1, Fixed(1)).Targeting(ToSource()),
-				).
-					SetConditionData(OpponentCastSpellOfType{Type: TypeArtifact}),
-			),
-		)
-	})
-
 	// Gaea's Avenger {1}{G}{G}
 	// Creature — Treefolk
 	// Power and toughness are each equal to 1 plus the number of artifacts opponents control.
@@ -540,19 +525,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Onulet {3}
-	// Artifact Creature — Construct
-	// When Onulet dies, you gain 2 life.
-	Register("Onulet", func() *Card {
-		return NewCreature("Onulet", "{3}", 2, 2,
-			WithSubTypes("Construct"),
-			WithCardType(TypeArtifact),
-			WithAbility(
-				DiesTrigger(GainLife(2), false),
-			),
-		)
-	})
-
 	// Primal Clay {4}
 	// Artifact Creature — Shapeshifter
 	// As Primal Clay enters the battlefield, it becomes your choice of a 3/3 artifact creature,
@@ -652,19 +624,6 @@ func registerCreatures() {
 		)
 		c.SetModes(shapeshifterModes)
 		return c
-	})
-
-	// Su-Chi {4}
-	// Artifact Creature — Construct
-	// When Su-Chi dies, add {C}{C}{C}{C}.
-	Register("Su-Chi", func() *Card {
-		return NewCreature("Su-Chi", "{4}", 4, 4,
-			WithSubTypes("Construct"),
-			WithCardType(TypeArtifact),
-			WithAbility(
-				DiesTrigger(AddMana(Colorless, 4), false),
-			),
-		)
 	})
 
 	// Tetravus {6}

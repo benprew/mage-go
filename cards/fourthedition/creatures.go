@@ -91,21 +91,6 @@ func registerCreatures() {
 
 	// ===== BLUE CREATURES =====
 
-	// Apprentice Wizard {1}{U}{U}
-	// Creature — Human Wizard
-	// 0/1
-	// {U}, {T}: Add {C}{C}{C}.
-	Register("Apprentice Wizard", func() *Card {
-		return NewCreature("Apprentice Wizard", "{1}{U}{U}", 0, 1,
-			WithSubTypes("Human", "Wizard"),
-			WithActivatedAbility(
-				AddMana(Colorless, 3),
-				ManaCostOf("{U}"),
-				WithCost(Tap()),
-			),
-		)
-	})
-
 	// Leviathan {5}{U}{U}{U}{U}
 	// Creature — Leviathan
 	// 10/10
@@ -210,23 +195,6 @@ func registerCreatures() {
 	})
 
 	// ===== RED CREATURES =====
-
-	// Ball Lightning {R}{R}{R}
-	// Creature — Elemental
-	// 6/1
-	// Trample
-	// Haste
-	// At the beginning of the end step, sacrifice Ball Lightning.
-	Register("Ball Lightning", func() *Card {
-		return NewCreature("Ball Lightning", "{R}{R}{R}", 6, 1,
-			WithSubTypes("Elemental"),
-			WithKeyword(Trample),
-			WithKeyword(Haste),
-			WithAbility(
-				BeginningOfEachEndStepTrigger(SacrificeSource(), false),
-			),
-		)
-	})
 
 	// Brothers of Fire {1}{R}{R}
 	// Creature — Human Shaman

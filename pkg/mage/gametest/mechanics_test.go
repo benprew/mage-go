@@ -143,6 +143,33 @@ func TestDiscardCost(t *testing.T) {
 	tg.AssertGraveyardCount(PlayerA, name, 1)
 }
 
+func TestDiscardCostMultipleCardsFromHand(t *testing.T) {
+	name := "Double Discard Cost Spell"
+	if !mage.CardRegistered(name) {
+		mage.Register(name, func() *mage.Card {
+			return mage.NewSorcery(name, "{R}",
+				mage.NewSpellAbility(mage.DealDamageToPlayers(mage.Fixed(3), mage.SelectEachOpponent())),
+				mage.WithAdditionalCost(mage.DiscardCost(2)),
+			)
+		})
+	}
+
+	tg := NewTestGame(t)
+	tg.AddCard(core.ZoneHand, PlayerA, name)
+	tg.AddCard(core.ZoneHand, PlayerA, "Grizzly Bears")
+	tg.AddCard(core.ZoneHand, PlayerA, "Island")
+	tg.AddCard(core.ZoneHand, PlayerA, "Swamp")
+	tg.ChooseDiscard(PlayerA, "Island", "Swamp")
+	tg.CastSpell(1, core.PrecombatMain, PlayerA, name)
+	tg.StopAt(1, core.EndCombat)
+	tg.Execute()
+
+	tg.AssertLife(PlayerB, 17)
+	tg.AssertHandCount(PlayerA, "Grizzly Bears", 1)
+	tg.AssertGraveyardCount(PlayerA, "Island", 1)
+	tg.AssertGraveyardCount(PlayerA, "Swamp", 1)
+}
+
 // ===== Equipment Falling Off Non-Creature SBA =====
 
 func TestEquipmentStaysOnCreature(t *testing.T) {

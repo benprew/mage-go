@@ -1194,7 +1194,7 @@ func (g *Game) CombatDamageSourcesThisStep(controllerID, recipientID uuid.UUID) 
 	return g.damage.CombatDamageSourcesThisStep(controllerID, recipientID)
 }
 
-// CounterSpellOnStack removes a spell from the stack by its source ID.
+// CounterSpellOnStack counters a spell or ability by its stack or source ID.
 // The countered spell's card goes to its owner's graveyard.
 //
 // If the targeted spell is currently uncounterable — either because the
@@ -1202,16 +1202,22 @@ func (g *Game) CombatDamageSourcesThisStep(controllerID, recipientID uuid.UUID) 
 // installed via [RegisterUncounterableStatic] matches — the counter has
 // no effect: the spell stays on the stack.
 func (g *Game) CounterSpellOnStack(spellID uuid.UUID) {
-	if obj := g.stack.FindBySourceID(spellID); obj != nil && g.IsSpellUncounterable(obj) {
+	obj := g.stack.FindByID(spellID)
+	if obj == nil {
+		obj = g.stack.findSpellBySourceID(spellID)
+	}
+	if obj == nil {
+		obj = g.stack.FindBySourceID(spellID)
+	}
+	if obj == nil || g.IsSpellUncounterable(obj) {
 		return
 	}
-	obj := g.stack.RemoveBySourceID(spellID)
-	if obj != nil && obj.Card != nil {
-		owner := g.GetPlayer(obj.Card.Owner())
-		if owner != nil {
-			owner.AddToGraveyard(obj.Card)
-		}
+	if obj.ID == uuid.Nil() {
+		g.stack.RemoveBySourceID(obj.SourceID)
+	} else {
+		g.stack.RemoveByID(obj.ID)
 	}
+	g.cleanupSpell(obj)
 }
 
 // PlayerDrawCard draws a card for the player, running the replacement
@@ -1827,7 +1833,11 @@ func (g *Game) PutTriggersOnStack() {
 		// goes on the stack, then gathers targets only for that mode. Push the
 		// chosen mode's effects/targets onto the stack object and skip the
 		// legacy declared-targets and event-derived auto-binding paths below.
-		if gt, ok := pt.ability.(*GenericTriggered); ok && gt.IsModal() {
+		gt, _ := pt.ability.(*GenericTriggered)
+		if gt != nil {
+			obj.interveningSourceFilter = gt.interveningSourceFilter
+		}
+		if gt != nil && gt.IsModal() {
 			ctrl := g.GetPlayer(pt.controller)
 			modes := gt.Modes()
 			labels := make([]string, len(modes))
@@ -2082,6 +2092,17 @@ func (g *Game) ResolveStackObject(obj *StackObject) {
 		g.triggers.resolvingState = previousState
 		g.CheckStateTriggers()
 	}()
+	if filter := obj.interveningSourceFilter; filter != nil {
+		permanent := g.FindPermanent(obj.SourceID)
+		var source ObjectView = permanent
+		if obj.SourceIncarnation != uuid.Nil() && (permanent == nil || permanent.incarnationID != obj.SourceIncarnation) {
+			source = g.zones.lkiForIncarnation(obj.SourceID, obj.SourceIncarnation)
+		}
+		ctx := AbilityContext{SourceID: obj.SourceID, Controller: obj.Controller, sourceIncarnation: obj.SourceIncarnation}
+		if !filter.Match(source, g, ctx) {
+			return
+		}
+	}
 
 	// Check for fizzle: if the spell/ability has targets but all are now illegal,
 	// it fails to resolve (MTG rule 608.2b)
@@ -2151,12 +2172,6 @@ func (g *Game) ResolveStackObject(obj *StackObject) {
 		context.SourceCard = obj.TargetSource
 	} else if obj.Card != nil {
 		context.SourceCard = obj.Card
-	}
-	context.SourcePerm = g.ResolvingSourcePermanent(obj.SourceID)
-	if context.SourcePerm == nil && obj.SourceIncarnation != uuid.Nil() {
-		if lki := g.zones.LKI(obj.SourceID); lki != nil {
-			context.SourcePerm = lki.Snapshot
-		}
 	}
 	if context.SourcePerm != nil {
 		context.SourceCard = context.SourcePerm.Card
@@ -2816,25 +2831,21 @@ func (g *Game) doUpkeepActions() {
 func (g *Game) doDrawActions() {
 	active := g.ActivePlayerObj()
 
-	// Fire draw step event after the normal draw so triggers can queue
 	g.FireEvent(GameEvent{
 		Type:     EvtDrawStep,
 		PlayerID: active.PlayerID(),
 	})
-	g.PutTriggersOnStack()
-}
 
-func (g *Game) doDrawNormalDraw() {
-	active := g.ActivePlayerObj()
-
+	// Draw for turn
 	// Run through replacement pipeline (skip draw, Aladdin's Lamp, etc.)
 	action := NewDrawCardAction(uuid.Nil(), active.PlayerID(), true)
 	result := g.effects.ApplyReplacements(action, g)
 	if result == nil {
 		return // draw was replaced (skip draw, Aladdin's Lamp, etc.)
 	}
-
 	g.drawCardRaw(active)
+
+	g.PutTriggersOnStack()
 }
 
 // applyDrawReplacement handles Aladdin's Lamp draw replacement.

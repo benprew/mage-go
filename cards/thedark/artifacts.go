@@ -77,19 +77,6 @@ func registerArtifacts() {
 		)
 	})
 
-	// Fountain of Youth {0}
-	// Artifact
-	// {2}, {T}: You gain 1 life.
-	Register("Fountain of Youth", func() *Card {
-		return NewArtifact("Fountain of Youth", "{0}",
-			WithActivatedAbility(
-				GainLife(1),
-				ManaCostOf("{2}"),
-				WithCost(Tap()),
-			),
-		)
-	})
-
 	// Living Armor {4}
 	// Artifact
 	// {T}, Sacrifice this artifact: Put X +0/+1 counters on target creature, where X is that creature's mana value.

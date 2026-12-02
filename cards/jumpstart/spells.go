@@ -117,33 +117,6 @@ func registerSpells() {
 		)
 	})
 
-	// Aggressive Urge {1}{G}
-	// Instant
-	// Target creature gets +1/+1 until end of turn.
-	// Draw a card.
-	Register("Aggressive Urge", func() *Card {
-		return NewInstant("Aggressive Urge", "{1}{G}",
-			NewTargetedSpell(TargetCreature(), CompositeEffects(
-				"+1/+1 and draw a card",
-				Boost(Fixed(1), Fixed(1)),
-				drawSelfCard(1),
-			)),
-		)
-	})
-
-	// Agonizing Syphon {3}{B}
-	// Sorcery
-	// Agonizing Syphon deals 3 damage to any target and you gain 3 life.
-	Register("Agonizing Syphon", func() *Card {
-		return NewSorcery("Agonizing Syphon", "{3}{B}",
-			NewTargetedSpell(TargetDamageAnyTarget(), CompositeEffects(
-				"deal 3 damage and gain 3 life",
-				DealDamage(Fixed(3)),
-				GainLife(3),
-			)),
-		)
-	})
-
 	// Angelic Edict {4}{W}
 	// Sorcery
 	// Exile target creature or enchantment.
@@ -191,29 +164,6 @@ func registerSpells() {
 	Register("Barter in Blood", func() *Card {
 		return NewSorcery("Barter in Blood", "{2}{B}{B}",
 			NewSpellAbility(eachPlayerSacrificesNCreatures(2)),
-		)
-	})
-
-	// Bathe in Dragonfire {2}{R}
-	// Sorcery
-	// Bathe in Dragonfire deals 4 damage to target creature.
-	Register("Bathe in Dragonfire", func() *Card {
-		return NewSorcery("Bathe in Dragonfire", "{2}{R}",
-			NewTargetedSpell(TargetCreature(), DealDamage(Fixed(4))),
-		)
-	})
-
-	// Befuddle {2}{U}
-	// Instant
-	// Target creature gets -4/-0 until end of turn.
-	// Draw a card.
-	Register("Befuddle", func() *Card {
-		return NewInstant("Befuddle", "{2}{U}",
-			NewTargetedSpell(TargetCreature(), CompositeEffects(
-				"-4/-0 and draw a card",
-				Boost(Fixed(-4), Fixed(0)),
-				drawSelfCard(1),
-			)),
 		)
 	})
 
@@ -452,19 +402,6 @@ func registerSpells() {
 		)
 	})
 
-	// Douse in Gloom {2}{B}
-	// Instant
-	// Douse in Gloom deals 2 damage to target creature and you gain 2 life.
-	Register("Douse in Gloom", func() *Card {
-		return NewInstant("Douse in Gloom", "{2}{B}",
-			NewTargetedSpell(TargetCreature(), CompositeEffects(
-				"2 damage, gain 2 life",
-				DealDamage(Fixed(2)),
-				GainLife(2),
-			)),
-		)
-	})
-
 	// Draconic Roar {1}{R}
 	// Instant
 	// As an additional cost to cast this spell, you may reveal a Dragon card from your hand.
@@ -572,20 +509,6 @@ func registerSpells() {
 	Register("Essence Flux", func() *Card {
 		return NewInstant("Essence Flux", "{U}",
 			NewTargetedSpell(TargetControlledCreature(), flickerEffect(true)),
-		)
-	})
-
-	// Exclude {2}{U}
-	// Instant
-	// Counter target creature spell.
-	// Draw a card.
-	Register("Exclude", func() *Card {
-		return NewInstant("Exclude", "{2}{U}",
-			NewTargetedSpell(TargetSpellOnStack(IsCreatureCard), CompositeEffects(
-				"counter creature spell, draw a card",
-				CounterSpell(),
-				drawSelfCard(1),
-			)),
 		)
 	})
 
@@ -1126,19 +1049,6 @@ func registerSpells() {
 	Register("Magmaquake", func() *Card {
 		return NewInstant("Magmaquake", "{X}{R}{R}",
 			NewSpellAbility(DealDamageToAllCreatures(XValue(), NotHasKeywordFilter(Flying))),
-		)
-	})
-
-	// Moment of Heroism {1}{W}
-	// Instant
-	// Target creature gets +2/+2 and gains lifelink until end of turn.
-	Register("Moment of Heroism", func() *Card {
-		return NewInstant("Moment of Heroism", "{1}{W}",
-			NewTargetedSpell(TargetCreature(), CompositeEffects(
-				"+2/+2 and lifelink",
-				Boost(Fixed(2), Fixed(2)),
-				GrantKeyword(Lifelink),
-			)),
 		)
 	})
 
@@ -1838,21 +1748,6 @@ func registerSpells() {
 					}
 					return nil
 				},
-			)),
-		)
-	})
-
-	// Wildsize {2}{G}
-	// Instant
-	// Target creature gets +2/+2 and gains trample until end of turn.
-	// Draw a card.
-	Register("Wildsize", func() *Card {
-		return NewInstant("Wildsize", "{2}{G}",
-			NewTargetedSpell(TargetCreature(), CompositeEffects(
-				"+2/+2 and trample, draw a card",
-				Boost(Fixed(2), Fixed(2)),
-				GrantKeyword(Trample),
-				drawSelfCard(1),
 			)),
 		)
 	})

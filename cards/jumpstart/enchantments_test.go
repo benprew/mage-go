@@ -71,7 +71,8 @@ func TestZombieInfestation(t *testing.T) {
 		g.ChooseDiscard(gametest.PlayerA, "Grizzly Bears", "Grizzly Bears")
 		g.StopAt(1, core.EndStep)
 		g.Execute()
-		g.AssertPermanentCount(gametest.PlayerA, "Zombie", 1)
+		g.AssertGraveyardCount(gametest.PlayerA, "Grizzly Bears", 2)
+		g.AssertPermanentCount(gametest.PlayerA, "Zombie Token", 1)
 	})
 }
 

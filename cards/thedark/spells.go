@@ -119,14 +119,4 @@ func registerSpells() {
 		)
 	})
 
-	// Tivadar's Crusade {1}{W}{W}
-	// Sorcery
-	// Destroy all Goblins.
-	// TODO: implement
-	Register("Tivadar's Crusade", func() *Card {
-		return NewSorcery("Tivadar's Crusade", "{1}{W}{W}",
-			NewSpellAbility(),
-		)
-	})
-
 }

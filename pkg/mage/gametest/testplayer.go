@@ -341,19 +341,16 @@ func (tp *TestPlayer) ChooseCardsFromHand(amount int, reason string, g mage.Game
 	if len(tp.chooseDiscard) > 0 {
 		names := tp.chooseDiscard[0]
 		tp.chooseDiscard = tp.chooseDiscard[1:]
-		var result []*mage.Card
+		result := make([]*mage.Card, 0, amount)
 		for _, name := range names {
 			for _, c := range hand {
-				if c.Name() == name {
+				if c.Name() == name && !slices.Contains(result, c) {
 					result = append(result, c)
 					break
 				}
 			}
 		}
-		if len(result) > amount {
-			result = result[:amount]
-		}
-		return result
+		return result[:min(len(result), amount)]
 	}
 	result := make([]*mage.Card, amount)
 	copy(result, hand[:amount])
@@ -370,7 +367,11 @@ func (tp *TestPlayer) ChooseCardFromHand(candidates []*mage.Card, reason string,
 	}
 	if len(tp.chooseDiscard) > 0 {
 		names := tp.chooseDiscard[0]
-		tp.chooseDiscard = tp.chooseDiscard[1:]
+		if len(names) > 1 {
+			tp.chooseDiscard[0] = names[1:]
+		} else {
+			tp.chooseDiscard = tp.chooseDiscard[1:]
+		}
 		if len(names) > 0 {
 			for _, c := range candidates {
 				if c.Name() == names[0] {

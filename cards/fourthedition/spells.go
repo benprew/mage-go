@@ -42,18 +42,6 @@ func registerSpells() {
 		)
 	})
 
-	// Fissure {3}{R}{R}
-	// Instant
-	// Destroy target creature or land. It can't be regenerated.
-	Register("Fissure", func() *Card {
-		return NewInstant("Fissure", "{3}{R}{R}",
-			NewTargetedSpell(
-				TargetPermanent(Or(IsCreature, IsLand)),
-				FissureEffect(),
-			),
-		)
-	})
-
 	// Inferno {5}{R}{R}
 	// Instant
 	// Inferno deals 6 damage to each creature and each player.

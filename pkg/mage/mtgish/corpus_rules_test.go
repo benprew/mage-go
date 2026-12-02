@@ -21,16 +21,17 @@ var (
 	oracleBoost       = regexp.MustCompile(`(?im)\bgets? ([+-][0-9]+)/([+-][0-9]+)( until end of turn)?(?: and (?:has|have|gains?) [a-z -]+)?\.$`)
 	oracleGrant       = regexp.MustCompile(`(?im)\b(?:has|have|gains?) ([a-z -]+?)( until end of turn)?\.$`)
 	oracleAnyMana     = regexp.MustCompile(`(?i)^add (one|two|three|four|five|[0-9]+) mana of any (?:one )?color\.$`)
-	oracleDraw        = regexp.MustCompile(`(?im)^(?:target player draws|you draw|draw) (a|one|two|three|four|five|[0-9]+) cards?\b`)
+	oracleDraw        = regexp.MustCompile(`(?im)^(?:target player draws|that player draws|you draw|draw) (an additional|a|one|two|three|four|five|[0-9]+) cards?\b`)
 	oracleLife        = regexp.MustCompile(`(?i)\b(?:you )?gain ([0-9]+) life\b`)
-	oracleDamageTo    = regexp.MustCompile(`(?i)\bdeals ([0-9]+) damage to (?:you|any target|target creature)\.`)
-	oracleDestroy     = regexp.MustCompile(`(?i)^destroy (?:all|target) [a-z -]+\.(?: They can't be regenerated\.)?$`)
+	oracleDamageTo    = regexp.MustCompile(`(?i)\bdeals ([0-9]+) damage to (?:you|any target|target (?:attacking |tapped )?creature|target player|that player)(?:[.]| unless you pay )`)
+	oracleDestroy     = regexp.MustCompile(`(?i)^destroy (?:all|target) [a-z ,'-]+\.(?: (?:It|They) can't be regenerated\.)?$`)
 	oracleCounter     = regexp.MustCompile(`(?i)^counter target (?:[a-z]+ )?spell\.$`)
 	oracleReturn      = regexp.MustCompile(`(?i)^return target [a-z -]+ (?:to its owner's hand|from your graveyard to your hand)\.$`)
-	oracleUpkeep      = regexp.MustCompile(`^At the beginning of your upkeep, (.+)$`)
+	oracleUpkeep      = regexp.MustCompile(`^At the beginning of (?:your upkeep|each upkeep|each player's upkeep), (.+)$`)
+	oracleEndStep     = regexp.MustCompile(`^At the beginning of (?:your|the|each) end step, (.+)$`)
 	oracleEntry       = regexp.MustCompile(`^When(?:ever)? .+ enters(?: the battlefield)?, (.+)$`)
 	oracleDeath       = regexp.MustCompile(`^When(?:ever)? .+ dies, (.+)$`)
-	oracleCast        = regexp.MustCompile(`^Whenever (?:a player|you) casts? an? (?:.+ )?spell(?: that's .*?)?, (.+)$`)
+	oracleCast        = regexp.MustCompile(`^Whenever (?:a player|an opponent|you) casts? an? (?:.+ )?spell(?: that's .*?)?, (.+)$`)
 	oracleCircle      = regexp.MustCompile(`^The next time a (white|blue|black|red|green) source of your choice would deal damage to you this turn, prevent that damage\.$`)
 )
 
@@ -58,7 +59,8 @@ func readExtendedOracleKeyword(text string) (oracleRule, bool) {
 
 func readExtendedOracleRule(text string) (oracleRule, bool) {
 	if condition, _, ok := strings.Cut(text, ", "); ok && strings.HasPrefix(condition, "When") {
-		if strings.HasPrefix(condition, "Whenever one or more ") || strings.Contains(condition, " enters") && strings.Contains(condition, " or ") {
+		if strings.HasPrefix(condition, "Whenever one or more ") || strings.Contains(condition, " enters") && strings.Contains(condition, " or ") &&
+			condition != "Whenever this creature or another creature you control enters" {
 			return oracleRule{}, false
 		}
 	}
@@ -78,7 +80,7 @@ func readExtendedOracleRule(text string) (oracleRule, bool) {
 	effect := text
 	temporary := strings.Contains(strings.ToLower(text), "until end of turn")
 	if _, actions, ok := splitOracleActivation(text); ok {
-		effect = actions
+		effect = withoutOracleActivationRestriction(actions)
 		kind = core.AbilityActivated
 		first, _, _ := strings.Cut(effect, ". ")
 		first = strings.TrimSuffix(first, ".") + "."
@@ -106,7 +108,8 @@ func readExtendedOracleRule(text string) (oracleRule, bool) {
 
 func splitOracleActivation(text string) (string, string, bool) {
 	cost, effect, ok := strings.Cut(text, ": ")
-	return cost, effect, ok && (strings.HasPrefix(cost, "{") || strings.HasPrefix(cost, "Sacrifice ") || oracleRemoveCounter.MatchString(cost))
+	return cost, effect, ok && (strings.HasPrefix(cost, "{") || strings.HasPrefix(cost, "Sacrifice ") ||
+		oracleRemoveCounter.MatchString(cost) || oracleDiscard.MatchString(cost))
 }
 
 func oracleTriggerBody(text string) (core.EventType, string, bool) {
@@ -116,9 +119,10 @@ func oracleTriggerBody(text string) (core.EventType, string, bool) {
 	}{
 		{oracleEntry, core.EvtZoneChange}, {oracleDeath, core.EvtZoneChange},
 		{oracleCast, core.EvtSpellCast}, {oracleUpkeep, core.EvtUpkeep},
+		{oracleDrawStep, core.EvtDrawStep}, {oracleEndStep, core.EvtEndStep},
 	} {
-		if parts := trigger.pattern.FindStringSubmatch(text); parts != nil && isExtendedOracleAction(parts[1]) {
-			return trigger.event, parts[1], true
+		if parts := trigger.pattern.FindStringSubmatch(text); parts != nil && isExtendedOracleAction(parts[len(parts)-1]) {
+			return trigger.event, parts[len(parts)-1], true
 		}
 	}
 	return 0, "", false
@@ -128,14 +132,15 @@ func isExtendedOracleAction(text string) bool {
 	for _, pattern := range []*regexp.Regexp{
 		oracleAddMana, oracleAnyMana, oracleBoost, oracleGrant, oracleDraw, oracleLife,
 		oracleDamageTo, oracleDestroy, oracleCounter, oracleReturn, oracleCircle,
-		oraclePutCounters, oracleCreateToken, oraclePreventCombat,
+		oraclePutCounters, oracleCreateToken, oraclePreventCombat, oracleDiscard, oracleTap, oracleCounterPayment,
 	} {
 		if pattern.MatchString(text) {
 			return true
 		}
 	}
 	lower := strings.ToLower(text)
-	return strings.HasPrefix(lower, "regenerate ") || strings.HasPrefix(lower, "sacrifice ") && strings.Contains(lower, " unless you pay ") ||
+	return strings.HasPrefix(lower, "regenerate ") || strings.HasPrefix(lower, "sacrifice this ") ||
+		strings.HasPrefix(lower, "sacrifice ") && strings.Contains(lower, " unless you pay ") || lower == "counter it." ||
 		strings.HasPrefix(lower, "you may pay ") && strings.Contains(lower, ". if you do, ") ||
 		strings.HasPrefix(lower, "target player loses ") || strings.HasPrefix(lower, "you lose ")
 }
@@ -169,8 +174,11 @@ func checkExtendedCorpusCard(t *testing.T, g *mage.Game, card *mage.Card, rules 
 					t.Errorf("trigger does not check the event in %q", rule.text)
 				}
 				checkOracleEffects(t, trigger.Effects(), trigger.Targets(), body, rule)
-				if _, payment, ok := strings.Cut(body, " unless you pay "); ok && event == core.EvtUpkeep {
-					checkOracleUpkeepPayment(t, card, strings.TrimSuffix(payment, "."))
+				if action, payment, ok := strings.Cut(body, " unless you pay "); ok && event == core.EvtUpkeep {
+					checkOracleUpkeepPayment(t, card, action, strings.TrimSuffix(payment, "."))
+				}
+				if draw := oracleDrawStep.FindStringSubmatch(rule.text); event == core.EvtDrawStep && draw != nil && oracleDraw.MatchString(body) {
+					checkOracleDrawCondition(t, card, draw[1] == "tapped")
 				}
 			} else if oracleRampage.MatchString(rule.text) {
 				if !trigger.CheckEventType(core.EvtBlockersDecl) || !slices.ContainsFunc(trigger.Effects(), func(e mage.Effect) bool {
@@ -185,8 +193,9 @@ func checkExtendedCorpusCard(t *testing.T, g *mage.Game, card *mage.Card, rules 
 				var costText string
 				if cost, effect, ok := splitOracleActivation(rule.text); ok {
 					checkOracleActivationCost(t, cost, action.Costs())
+					checkOracleActivationWindow(t, card, action, cost, effect)
 					costText = cost
-					body = effect
+					body = withoutOracleActivationRestriction(effect)
 				}
 				checkOracleEffects(t, action.Effects(), action.Targets(), body, rule)
 				if rule.kind == core.AbilityMana {
@@ -204,7 +213,7 @@ type corpusPayingPlayer struct {
 
 func (p *corpusPayingPlayer) ChooseMayAbility(string) bool { return p.accept }
 
-func checkOracleUpkeepPayment(t *testing.T, card *mage.Card, payment string) {
+func checkOracleUpkeepPayment(t *testing.T, card *mage.Card, action, payment string) {
 	t.Helper()
 	if payment == "" || !corpusManaCost.MatchString(payment) {
 		t.Skipf("Oracle audit has no check for upkeep cost %q", payment)
@@ -224,8 +233,20 @@ func checkOracleUpkeepPayment(t *testing.T, card *mage.Card, payment string) {
 		g.FireEvent(core.GameEvent{Type: core.EvtUpkeep, PlayerID: a.PlayerID()})
 		g.PutTriggersOnStack()
 		g.ResolveStack()
-		if (g.FindPermanent(source.ID()) != nil) != pay {
-			t.Errorf("wrong sacrifice decision with payment accepted = %t", pay)
+		if strings.HasPrefix(strings.ToLower(action), "sacrifice ") {
+			if (g.FindPermanent(source.ID()) != nil) != pay {
+				t.Errorf("wrong sacrifice decision with payment accepted = %t", pay)
+			}
+		} else if damage := oracleDamageTo.FindStringSubmatch(action + "."); damage != nil {
+			want := 20
+			if !pay {
+				want -= oracleCount(damage[1])
+			}
+			if a.Life() != want {
+				t.Errorf("life = %d, want %d", a.Life(), want)
+			}
+		} else {
+			t.Skipf("Oracle audit has no check for unpaid upkeep action %q", action)
 		}
 		if want := cost.CMC(); pay && a.ManaPool().TotalMana() != 0 || !pay && a.ManaPool().TotalMana() != want {
 			t.Errorf("wrong mana payment with payment accepted = %t", pay)
@@ -265,6 +286,11 @@ func checkOracleManaAction(t *testing.T, card *mage.Card, index int, effect stri
 	for part := range strings.SplitSeq(costText, ", ") {
 		if match := oracleRemoveCounter.FindStringSubmatch(part); match != nil {
 			g.AddCountersWithReplacement(source, oracleCounterType(t, match[2]), oracleCount(match[1]), uuid.Nil(), false)
+		}
+		if match := oracleDiscard.FindStringSubmatch(part); match != nil {
+			for range oracleCount(match[1]) {
+				a.AddToHand(mage.NewLand("Discard Land"))
+			}
 		}
 	}
 	if err := g.ActivateAbilityByIndex(a.PlayerID(), source.ID(), index, nil); err != nil {
@@ -354,7 +380,7 @@ func checkOracleStatic(t *testing.T, ability mage.Ability, text string) {
 
 func checkOracleActivationCost(t *testing.T, text string, costs []mage.Cost) {
 	t.Helper()
-	var mana, remove string
+	var mana, remove, discard string
 	var tap, sacrifice bool
 	for part := range strings.SplitSeq(text, ", ") {
 		switch {
@@ -365,6 +391,12 @@ func checkOracleActivationCost(t *testing.T, text string, costs []mage.Cost) {
 		case oracleRemoveCounter.MatchString(part):
 			match := oracleRemoveCounter.FindStringSubmatch(part)
 			remove = fmt.Sprintf("Remove %d %s counter(s)", oracleCount(match[1]), oracleCounterType(t, match[2]))
+		case oracleDiscard.MatchString(part):
+			count := oracleCount(oracleDiscard.FindStringSubmatch(part)[1])
+			discard = "Discard a card"
+			if count != 1 {
+				discard = fmt.Sprintf("Discard %d cards", count)
+			}
 		case part != "" && corpusManaCost.MatchString(part):
 			mana += part
 		default:
@@ -386,12 +418,14 @@ func checkOracleActivationCost(t *testing.T, text string, costs []mage.Cost) {
 				sacrifice = false
 			case remove:
 				remove = ""
+			case discard:
+				discard = ""
 			default:
 				t.Errorf("unexpected activation cost %q", cost.Text())
 			}
 		}
 	}
-	if mana != "" || remove != "" || tap || sacrifice || len(costs) != len(strings.Split(text, ", ")) {
+	if mana != "" || remove != "" || discard != "" || tap || sacrifice || len(costs) != len(strings.Split(text, ", ")) {
 		t.Errorf("activation costs do not match %q", text)
 	}
 }
@@ -468,6 +502,25 @@ func checkOracleEffects(t *testing.T, effects []mage.Effect, targets []mage.Targ
 			t.Error("missing counter effect")
 		}
 	}
+	if payment := oracleCounterPayment.FindStringSubmatch(text); payment != nil {
+		checkOracleCounterPayment(t, effects, payment[1], len(targets) > 0)
+	}
+	if lower == "counter it." && !slices.ContainsFunc(effects, func(e mage.Effect) bool { return e.Text() == "counter that spell" }) {
+		t.Error("missing counter for the triggering spell")
+	}
+	if oracleTap.MatchString(text) && !slices.ContainsFunc(properties, func(p mage.EffectProperties) bool { return p.Taps }) {
+		t.Error("missing tap effect")
+	}
+	if discard := oracleDiscard.FindStringSubmatch(text); discard != nil {
+		expected := fmt.Sprintf("discards %d card(s)%s", oracleCount(discard[1]), strings.ToLower(discard[2]))
+		if !slices.ContainsFunc(effects, func(e mage.Effect) bool { return strings.Contains(e.Text(), expected) }) {
+			t.Errorf("missing discard effect for %q", discard[0])
+		}
+	}
+	if strings.HasPrefix(lower, "sacrifice this ") && !strings.Contains(lower, " unless ") &&
+		!slices.ContainsFunc(properties, func(p mage.EffectProperties) bool { return p.SacrificesSource }) {
+		t.Error("missing source sacrifice")
+	}
 	if m := oracleCircle.FindStringSubmatch(text); m != nil && !slices.ContainsFunc(effects, func(e mage.Effect) bool {
 		return strings.Contains(strings.ToLower(e.Text()), "chosen "+m[1]+" source")
 	}) {
@@ -484,7 +537,7 @@ func checkOracleEffects(t *testing.T, effects []mage.Effect, targets []mage.Targ
 
 func oracleCount(text string) int {
 	switch strings.ToLower(text) {
-	case "a", "one":
+	case "a", "an additional", "one":
 		return 1
 	case "two":
 		return 2

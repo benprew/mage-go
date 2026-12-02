@@ -257,13 +257,6 @@ func registerEnchantments() {
 
 	// ===== AURAS =====
 
-	// Oracle: "Enchant creature. Enchanted creature has islandwalk."
-	Register("Fishliver Oil", func() *Card {
-		return NewAura("Fishliver Oil", "{1}{U}",
-			WithAbility(StaticAbility(GrantAbilityToAttached(Islandwalk, AttachAura))),
-		)
-	})
-
 	// Oracle: "Enchant creature. Enchanted creature gets +3/+3. At the beginning of the
 	// upkeep of enchanted creature's controller, put a -1/-1 counter on that creature."
 	Register("Unstable Mutation", func() *Card {

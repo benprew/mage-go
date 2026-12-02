@@ -31,6 +31,17 @@ func compileCosts(raw json.RawMessage, path string) ([]mage.Cost, error) {
 		cost, err = compileManaPayment(node)
 	case "RemoveCounters":
 		cost, err = compileRemoveCountersCost(node)
+	case "DiscardACard":
+		cost, err = mage.DiscardCost(1), node.rejectArgs()
+	case "DiscardNumberCards":
+		amount, err := compileInteger(node.Args, node.argsPath())
+		if err != nil {
+			return nil, err
+		}
+		if amount <= 0 {
+			return nil, node.errorAt(node.argsPath(), InvalidInput, "discard cost must be positive")
+		}
+		cost = mage.DiscardCost(amount)
 	case "TapPermanent", "SacrificePermanent":
 		if err := requireNullaryTag(node.Args, "_Permanent", "ThisPermanent", node.argsPath()); err != nil {
 			return nil, err

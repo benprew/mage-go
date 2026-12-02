@@ -65,22 +65,6 @@ func registerLands() {
 		)
 	})
 
-	// Strip Mine
-	// Land
-	// {T}: Add {C}.
-	// {T}, Sacrifice Strip Mine: Destroy target land.
-	Register("Strip Mine", func() *Card {
-		return NewLand("Strip Mine",
-			WithManaAbility(Colorless),
-			WithActivatedAbility(
-				DestroyTarget(),
-				Tap(),
-				WithCost(SacrificeSourceCost()),
-				WithTarget(TargetPermanent(IsLand)),
-			),
-		)
-	})
-
 	// Urza's Mine
 	// Land — Urza's Mine
 	// {T}: Add {C}. If you control an Urza's Power-Plant and an Urza's Tower, add {C}{C} instead.

@@ -17,6 +17,8 @@ func TestRegisteredMtgishDefinitions(t *testing.T) {
 		"Affa Guard Hound", "Holy Strength", "Circle of Protection: Red", "Last Gasp",
 		"Triskelion", "Icatian Javelineers", "Thallid", "Boris Devilboon", "The Hive", "Pterafractyl",
 		"Dragon Fodder", "Lifecrafter's Gift", "Mirrodin's Core", "Cathars' Crusade",
+		"Force Spike", "Disrupting Scepter", "Howling Mine", "Nether Void", "Ball Lightning",
+		"Charging Strifeknight", "Feral Hydra", "Library of Alexandria", "Onulet", "Svyelunite Priest",
 	} {
 		t.Run(name, func(t *testing.T) {
 			owner := uuid.New()

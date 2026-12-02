@@ -73,7 +73,6 @@ func (g *Game) RunStepWithPriority(step PhaseStep) {
 		if g.turns.Turn() == 1 && g.turns.ActivePlayerIndex() == 0 && len(g.players) == 2 {
 			return
 		}
-		g.doDrawNormalDraw()
 		g.doDrawActions()
 		g.runPriorityRound(false)
 

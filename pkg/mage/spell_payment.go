@@ -190,6 +190,7 @@ func flattenManaCost(cost ManaCost) ManaCost {
 func lockPaymentCosts(costs []Cost, sourceID, controller uuid.UUID, targets []uuid.UUID, xValue int, validation *Game, chooser Player) ([]Cost, map[uuid.UUID]bool, error) {
 	var locked []Cost
 	outcomes := make(map[uuid.UUID]bool)
+	lockedDiscards := make(map[uuid.UUID]bool)
 	var lock func(Cost) error
 	lock = func(cost Cost) error {
 		switch choice := cost.(type) {
@@ -219,6 +220,16 @@ func lockPaymentCosts(costs []Cost, sourceID, controller uuid.UUID, targets []uu
 				outcomes[sourceID] = true
 				return lock(choice.inner)
 			}
+			return nil
+		case *discardCost:
+			selection, err := choice.lock(chooser, validation, lockedDiscards)
+			if err != nil {
+				return err
+			}
+			for _, id := range selection.cards {
+				lockedDiscards[id] = true
+			}
+			locked = append(locked, selection)
 			return nil
 		default:
 			locked = append(locked, cost)

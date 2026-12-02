@@ -133,6 +133,7 @@ type PermanentLKI struct {
 	// the various override fields. Read-only — never mutate.
 	Snapshot *Permanent
 
+	previous        *PermanentLKI
 	combatOpponents []combatOpponent
 }
 

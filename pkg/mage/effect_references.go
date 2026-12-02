@@ -36,6 +36,9 @@ func SourceObject() ObjectSelector { return objectReference{kind: "source"} }
 // EventSource selects the source recorded in the triggering event.
 func EventSource() ObjectSelector { return objectReference{kind: "event source"} }
 
+// EventSpell selects the stack object that caused a spell cast trigger.
+func EventSpell() ObjectSelector { return objectReference{kind: "event spell"} }
+
 // EventTarget selects the object recorded as the event target.
 func EventTarget() ObjectSelector { return objectReference{kind: "event target"} }
 
@@ -70,6 +73,10 @@ func (r objectReference) Select(ctx *EffectContext) []uuid.UUID {
 	case "event source":
 		if ctx.TriggerEvent != nil {
 			id = ctx.TriggerEvent.SourceID
+		}
+	case "event spell":
+		if spell := stackSpellForCastEvent(ctx.TriggerEvent, ctx.Game); spell != nil {
+			id = spell.ID
 		}
 	case "event target":
 		if ctx.TriggerEvent != nil {
@@ -201,6 +208,24 @@ func (s objectControllerReference) Select(ctx *EffectContext) []uuid.UUID {
 		}
 	}
 	return players
+}
+
+type spellControllerReference struct{ spell ObjectSelector }
+
+// SpellController selects the controller of a spell on the stack.
+func SpellController(spell ObjectSelector) PlayerSelector {
+	return spellControllerReference{spell: spell}
+}
+
+func (spellControllerReference) Text() string { return "that spell's controller" }
+func (s spellControllerReference) Select(ctx *EffectContext) []uuid.UUID {
+	var controllers []uuid.UUID
+	for _, id := range s.spell.Select(ctx) {
+		if spell := ctx.Game.findStackSpell(id); spell != nil && !slices.Contains(controllers, spell.Controller) {
+			controllers = append(controllers, spell.Controller)
+		}
+	}
+	return controllers
 }
 
 type libraryTopReference struct {

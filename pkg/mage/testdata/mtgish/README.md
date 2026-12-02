@@ -34,14 +34,18 @@ Fear. It also supports landwalk, protection from colors and creature subtypes,
 rampage, and static effects that waive a landwalk blocking restriction.
 
 The compiler lowers one `SpellActions` section per card and activated abilities
-with fixed mana, self-tap, self-sacrifice, and fixed counter removal costs. Each
-action list can declare one target group. Supported actions include fixed damage, life changes, draw,
-destruction, countering, returning cards to hand, temporary P/T and keyword
-changes, regeneration, mana production, counter placement, token creation,
-combat damage prevention, and choosing a source for prevention.
-The compiler supports self-entry, death, spell-cast, and upkeep triggers,
-including optional fixed mana payments. It also lowers entry tapped,
-enchant restrictions, entry with counters, and static P/T and keyword effects.
+with fixed mana, self-tap, self-sacrifice, discard, and fixed counter removal
+costs. It supports activation windows, activation limits, and selected player
+and source conditions. Each action list can declare one target group. Supported
+actions include fixed damage, life changes, draw, discard, tap, destruction,
+countering, returning cards to hand, temporary P/T and keyword changes,
+regeneration, mana production, counter placement, token creation, combat damage
+prevention, and choosing a source for prevention.
+The compiler supports entry, death, spell-cast, upkeep, draw-step, and end-step
+triggers. It checks intervening source conditions at trigger and resolution.
+Optional fixed mana payments can use the ability controller, the triggering
+player, or the controller of a selected spell. The compiler also lowers entry
+tapped, enchant restrictions, entry with counters, and static P/T and keyword effects.
 Token creation supports creature tokens with fixed characteristics, Food, and Treasure.
 
 Instances expose keywords through `card.Abilities()` and the normal engine
@@ -59,6 +63,12 @@ or change in Go.
 It compiles the input before it publishes a batch to the supplied registry.
 Load errors identify the source. Errors tied to a line include its physical
 line number, starting at one.
+
+Set packages use `mtgish.DefaultLoader` to load their embedded JSONL files.
+Copy the same source record into each set that supplies a reprint. The loader
+compiles the record once and reuses its definition when another set loads it.
+A repeated name within one file, or a different record for a registered name,
+causes the full batch to fail. Use `mtgish.NewLoader` to load into a separate registry.
 
 Call `card.ToCardDefinitionSpec()` to copy the name, type line, supported mana
 cost, printed power and toughness, and color indicator into a
@@ -109,12 +119,12 @@ go test ./pkg/mage/mtgish
 ## Corpus audit
 
 The [compiled-card list](../../../../mtgish-compiled-cards.json) includes the
-input checksums and test results. To regenerate it from the mage-go root, use
-both data files from the fixture revision.
+input checksums and test results. To regenerate it from the mage-go root, export
+both data files from the pinned audit revision.
 
 ```sh
 audit_data=$(mktemp -d)
-revision=da793be0568aadfdf6e2a7c3154229c8f80406b4
+revision=edf770321d09dddfdb98946728579ceed2ed5d65
 git -C "$HOME/src/mtgish" show "$revision:data/mtgish.lines.json" > "$audit_data/mtgish.lines.json"
 git -C "$HOME/src/mtgish" show "$revision:data/oracle.json" > "$audit_data/oracle.json"
 MTGISH_AUDIT_DATA="$audit_data" \
@@ -124,6 +134,7 @@ MTGISH_AUDIT_REPORT="$PWD/mtgish-compiled-cards.json" \
 
 The audit checks printed characteristics, costs, and abilities against the
 Oracle snapshot. It exercises mana production, fixed damage to any target,
-token creation, and upkeep payments through the game API. The report lists
+token creation, upkeep and counterspell payments, draw-step conditions, and
+activation timing through the game API. The report lists
 successful audits in `cards`, failed audits in `failed_cards`, and compiled
 cards whose Oracle text needs more audit support in `not_audited`.

@@ -117,3 +117,66 @@ func TestLookupObject_UnknownID(t *testing.T) {
 		t.Errorf("expected nil view for unknown id, got %v", v)
 	}
 }
+
+func TestLKIForIncarnationHandlesNilSnapshotAndCloneSkipsNil(t *testing.T) {
+	g := NewGame(NewBasePlayer("A"), NewBasePlayer("B"))
+	card := NewCreature("LKI Creature", "{1}{G}", 2, 2)
+	perm := g.PutOnBattlefield(card, g.players[0].PlayerID())
+	g.zones.lki = map[uuid.UUID]*PermanentLKI{
+		perm.ID():  {ID: perm.ID()},
+		uuid.New(): nil,
+	}
+
+	if got := g.zones.lkiForIncarnation(perm.ID(), perm.incarnationID); got != nil {
+		t.Fatalf("lkiForIncarnation returned %v for nil Snapshot", got)
+	}
+	g.zones.CaptureLKI(perm, g)
+	if got := g.zones.lkiForIncarnation(perm.ID(), perm.incarnationID); got == nil {
+		t.Fatal("lkiForIncarnation did not find captured incarnation")
+	}
+
+	cloned := g.Clone()
+	for id, snap := range cloned.zones.lki {
+		if snap == nil {
+			t.Fatalf("cloned LKI map contains nil entry for %s", id)
+		}
+	}
+}
+
+func TestForEachCombatOpponentUsesResolvingIncarnationLKI(t *testing.T) {
+	a, b := NewBasePlayer("A"), NewBasePlayer("B")
+	g := NewGame(a, b)
+
+	attackerCard := NewCreature("Attacker", "{1}{R}", 2, 2)
+	attackerCard.SetOwner(a.PlayerID())
+	attacker := g.PutOnBattlefield(attackerCard, a.PlayerID())
+
+	blockerCard := NewCreature("Blocker", "{1}{G}", 2, 2)
+	blockerCard.SetOwner(b.PlayerID())
+	blocker := g.PutOnBattlefield(blockerCard, b.PlayerID())
+
+	g.combat.AddAttacker(attacker.ID(), b.PlayerID())
+	g.combat.AddBlocker(blocker.ID(), attacker.ID())
+
+	firstIncarnation := attacker.incarnationID
+	g.ExilePermanent(attacker)
+	returnedCard, ok := g.RemoveFromExile(attacker.ID())
+	if !ok {
+		t.Fatal("attacker was not exiled")
+	}
+	returned := g.PutOnBattlefield(returnedCard, a.PlayerID())
+	g.ExilePermanent(returned)
+
+	trigger := &StackObject{
+		ID:                uuid.New(),
+		SourceID:          attacker.ID(),
+		SourceIncarnation: firstIncarnation,
+		Controller:        a.PlayerID(),
+		IsAbility:         true,
+		Effects:           []Effect{ForEachCombatOpponent(DestroyTarget(), "destroy combat opponents")},
+	}
+	g.ResolveStackObject(trigger)
+	if g.FindPermanent(blocker.ID()) != nil {
+		t.Fatal("combat opponent from the first incarnation was not destroyed")
+	}
+}

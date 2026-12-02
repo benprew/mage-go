@@ -260,6 +260,7 @@ func (ctx *gameCloneContext) stackObject(obj *StackObject) *StackObject {
 	clone.rememberedZones = maps.Clone(obj.rememberedZones)
 	clone.rememberedIncarnations = maps.Clone(obj.rememberedIncarnations)
 	clone.declaredTargets = obj.declaredTargets
+	clone.interveningSourceFilter = obj.interveningSourceFilter
 	if obj.ColorOverride != nil {
 		colors := append([]Color(nil), (*obj.ColorOverride)...)
 		clone.ColorOverride = &colors

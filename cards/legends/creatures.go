@@ -902,23 +902,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Vampire Bats {B}
-	// Creature — Bat
-	// 0/1
-	// Flying (This creature can't be blocked except by creatures with flying or reach.)
-	// {B}: This creature gets +1/+0 until end of turn. Activate no more than twice each turn.
-	Register("Vampire Bats", func() *Card {
-		return NewCreature("Vampire Bats", "{B}", 0, 1,
-			WithSubTypes("Bat"),
-			WithKeyword(Flying),
-			WithActivatedAbility(
-				Boost(Fixed(1), Fixed(0)).Targeting(ToSource()),
-				ManaCostOf("{B}"),
-				WithMaxActivationsPerTurn(2),
-			),
-		)
-	})
-
 	// Wall of Putrid Flesh {2}{B}
 	// Creature — Wall
 	// 2/4
@@ -1132,21 +1115,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Kobold Overlord {1}{R}
-	// Creature — Kobold
-	// 1/2
-	// First strike
-	// Other Kobold creatures you control have first strike.
-	Register("Kobold Overlord", func() *Card {
-		return NewCreature("Kobold Overlord", "{1}{R}", 1, 2,
-			WithSubTypes("Kobold"),
-			WithKeyword(FirstStrike),
-			WithStaticAbility(
-				GrantKeywordToOtherControlled(FirstStrike, HasSubType("Kobold")),
-			),
-		)
-	})
-
 	// Primordial Ooze {R}
 	// Creature — Ooze
 	// 1/1
@@ -1192,21 +1160,6 @@ func registerCreatures() {
 	Register("Quarum Trench Gnomes", func() *Card {
 		return NewCreature("Quarum Trench Gnomes", "{3}{R}", 1, 1,
 			WithSubTypes("Gnome"),
-		)
-	})
-
-	// Spinal Villain {2}{R}
-	// Creature — Beast
-	// 1/2
-	// {T}: Destroy target blue creature.
-	Register("Spinal Villain", func() *Card {
-		return NewCreature("Spinal Villain", "{2}{R}", 1, 2,
-			WithSubTypes("Beast"),
-			WithActivatedAbility(
-				DestroyTarget(),
-				Tap(),
-				WithTarget(TargetCreature(HasColorFilter(Blue))),
-			),
 		)
 	})
 
@@ -1348,23 +1301,6 @@ func registerCreatures() {
 				}
 				return nil
 			})),
-		)
-	})
-
-	// Fire Sprites {1}{G}
-	// Creature — Faerie
-	// 1/1
-	// Flying
-	// {G}, {T}: Add {R}.
-	Register("Fire Sprites", func() *Card {
-		return NewCreature("Fire Sprites", "{1}{G}", 1, 1,
-			WithSubTypes("Faerie"),
-			WithKeyword(Flying),
-			WithActivatedAbility(
-				AddMana(Red, 1),
-				ManaCostOf("{G}"),
-				WithCost(Tap()),
-			),
 		)
 	})
 
@@ -1768,23 +1704,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Gwendlyn Di Corci {U}{B}{B}{R}
-	// Legendary Creature — Human Rogue
-	// 3/5
-	// {T}: Target player discards a card at random. Activate only during your turn.
-	Register("Gwendlyn Di Corci", func() *Card {
-		return NewCreature("Gwendlyn Di Corci", "{U}{B}{B}{R}", 3, 5,
-			WithSubTypes("Human", "Rogue"),
-			WithSuperTypes(SuperLegendary),
-			WithActivatedAbility(
-				DiscardRandom(1),
-				Tap(),
-				WithTarget(TargetPlayer()),
-				WithYourTurnOnly(),
-			),
-		)
-	})
-
 	// Halfdane {1}{W}{U}{B}
 	// Legendary Creature — Shapeshifter
 	// 3/3
@@ -1880,20 +1799,6 @@ func registerCreatures() {
 				),
 				false,
 			)),
-		)
-	})
-
-	// Jacques le Vert {1}{R}{G}{W}
-	// Legendary Creature — Human Warrior
-	// 3/2
-	// Green creatures you control get +0/+2.
-	Register("Jacques le Vert", func() *Card {
-		return NewCreature("Jacques le Vert", "{1}{R}{G}{W}", 3, 2,
-			WithSubTypes("Human", "Warrior"),
-			WithSuperTypes(SuperLegendary),
-			WithStaticAbility(
-				BoostControlledCreatures(0, 2, HasColorFilter(Green)),
-			),
 		)
 	})
 
@@ -2243,20 +2148,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Sol'kanar the Swamp King {2}{U}{B}{R}
-	// Legendary Creature — Demon
-	// 5/5
-	// Swampwalk (This creature can't be blocked as long as defending player controls a Swamp.)
-	// Whenever a player casts a black spell, you gain 1 life.
-	Register("Sol'kanar the Swamp King", func() *Card {
-		return NewCreature("Sol'kanar the Swamp King", "{2}{U}{B}{R}", 5, 5,
-			WithSubTypes("Demon"),
-			WithSuperTypes(SuperLegendary),
-			WithKeyword(Swampwalk),
-			WithAbility(WheneverSpellCastTrigger(GainLife(1), false, ObjectHasColor(Black))),
-		)
-	})
-
 	// Stangg {4}{R}{G}
 	// Legendary Creature — Human Warrior
 	// 3/4
@@ -2341,25 +2232,6 @@ func registerCreatures() {
 				DealDamage(Fixed(2)),
 				Tap(),
 				WithTarget(TargetCreature(Or(IsAttacking, IsBlocking))),
-			),
-		)
-	})
-
-	// Xira Arien {B}{R}{G}
-	// Legendary Creature — Insect Wizard
-	// 1/2
-	// Flying
-	// {B}{R}{G}, {T}: Target player draws a card.
-	Register("Xira Arien", func() *Card {
-		return NewCreature("Xira Arien", "{B}{R}{G}", 1, 2,
-			WithSubTypes("Insect", "Wizard"),
-			WithSuperTypes(SuperLegendary),
-			WithKeyword(Flying),
-			WithActivatedAbility(
-				DrawCards(Fixed(1)),
-				ManaCostOf("{B}{R}{G}"),
-				WithCost(Tap()),
-				WithTarget(TargetPlayer()),
 			),
 		)
 	})

@@ -3,7 +3,6 @@ package arabian
 import (
 	"uuid"
 
-	"github.com/benprew/mage-go/pkg/mage"
 	. "github.com/benprew/mage-go/pkg/mage/dsl"
 )
 
@@ -12,19 +11,6 @@ func init() {
 }
 
 func registerLands() {
-	// Oracle: "{T}: Draw two cards, then discard three cards."
-	Register("Bazaar of Baghdad", func() *Card {
-		return NewLand("Bazaar of Baghdad",
-			WithActivatedAbility(
-				CompositeEffects(
-					"draw 2, discard 3",
-					DrawCards(Fixed(2)),
-					DiscardCards(Fixed(3)).Targeting(SelectController()),
-				),
-				Tap(),
-			),
-		)
-	})
 
 	// Oracle: "Whenever City of Brass becomes tapped, it deals 1 damage to you.
 	// {T}: Add one mana of any color."
@@ -35,21 +21,6 @@ func registerLands() {
 				NewTriggered(EvtTapped, false,
 					DealDamageToPlayers(Fixed(1), SelectController()),
 				).SetConditionData(EventSourceIsSelf{}),
-			),
-		)
-	})
-
-	// Oracle: "{T}: Add {C}. {T}: Desert deals 1 damage to target attacking creature.
-	// Activate only during the end of combat step."
-	Register("Desert", func() *Card {
-		return NewLand("Desert",
-			WithSubTypes("Desert"),
-			WithManaAbility(Colorless),
-			WithActivatedAbility(
-				DealDamage(Fixed(1)),
-				Tap(),
-				WithTarget(TargetCreature(IsAttacking)),
-				WithStepOnly(EndCombat),
 			),
 		)
 	})
@@ -98,22 +69,6 @@ func registerLands() {
 				SetPowerUntilEndOfTurn(0, SelectTarget),
 				Tap(),
 				WithTarget(TargetCreature(HasKeywordFilter(Flying))),
-			),
-		)
-	})
-
-	// Oracle: "{T}: Add {C}. {T}: Draw a card. Activate only if you have exactly
-	// seven cards in hand."
-	Register("Library of Alexandria", func() *Card {
-		return NewLand("Library of Alexandria",
-			WithManaAbility(Colorless),
-			WithActivatedAbility(
-				DrawCards(Fixed(1)),
-				Tap(),
-				mage.WithActivationCondition(func(g *Game, _ *Permanent, controller uuid.UUID) bool {
-					p := g.GetPlayer(controller)
-					return p != nil && len(p.Hand()) == 7
-				}),
 			),
 		)
 	})

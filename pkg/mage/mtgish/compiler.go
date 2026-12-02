@@ -233,7 +233,7 @@ func compileRule(raw json.RawMessage, path string, hasSpellActions bool, spec *m
 		return mage.RampageTrigger(amount), nil
 	case "EachPermanentRuleEffect":
 		return compileLandwalkWaiver(node)
-	case "TriggerA":
+	case "TriggerA", "TriggerI":
 		return compileTriggerRule(node)
 	case "EnchantPermanent":
 		return nil, compileEnchant(node, spec)
@@ -249,16 +249,8 @@ func compileRule(raw json.RawMessage, path string, hasSpellActions bool, spec *m
 			return nil, err
 		}
 		return compileActionDefinition(node.Args, node.argsPath(), mage.ActionSpell, nil)
-	case "Activated":
-		args, err := node.tuple(2)
-		if err != nil {
-			return nil, err
-		}
-		costs, err := compileCosts(args[0], node.argPath(0))
-		if err != nil {
-			return nil, err
-		}
-		return compileActionDefinition(args[1], node.argPath(1), mage.ActionActivated, costs)
+	case "Activated", "ActivatedWithModifiers":
+		return compileActivatedRule(node)
 	case "AsPermanentEnters":
 		return compileEntryReplacement(node, spec.ManaCost.HasX)
 	default:

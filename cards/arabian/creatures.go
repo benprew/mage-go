@@ -46,20 +46,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Oracle: "{T}: Destroy target Djinn or Efreet."
-	Register("King Suleiman", func() *Card {
-		return NewCreature("King Suleiman", "{1}{W}", 1, 1,
-			WithSubTypes("Human", "Noble"),
-			WithActivatedAbility(
-				DestroyTarget(),
-				Tap(),
-				WithTarget(TargetCreature(
-					Or(HasSubType("Djinn"), HasSubType("Efreet")),
-				)),
-			),
-		)
-	})
-
 	// ===== BLUE CREATURES =====
 
 	// Oracle: "Dandân can't attack unless defending player controls an Island.
@@ -371,18 +357,6 @@ func registerCreatures() {
 				Tap(),
 				WithCost(ManaCostOf("{1}{R}{R}")),
 				WithTarget(TargetArtifact()),
-			),
-		)
-	})
-
-	// Oracle: "{R}: Tap target Wall."
-	Register("Ali Baba", func() *Card {
-		return NewCreature("Ali Baba", "{R}", 1, 1,
-			WithSubTypes("Human", "Rogue"),
-			WithActivatedAbility(
-				Tap(),
-				ManaCostOf("{R}"),
-				WithTarget(TargetCreature(HasSubType("Wall"))),
 			),
 		)
 	})

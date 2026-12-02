@@ -78,21 +78,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Alabaster Mage {1}{W}
-	// Creature — Human Wizard
-	// 2/1
-	// {1}{W}: Target creature you control gains lifelink until end of turn. (Damage dealt by the creature also causes its controller to gain that much life.)
-	Register("Alabaster Mage", func() *Card {
-		return NewCreature("Alabaster Mage", "{1}{W}", 2, 1,
-			WithSubTypes("Human", "Wizard"),
-			WithActivatedAbility(
-				GrantKeyword(Lifelink).Targeting(ToTarget()).Until(EndOfTurn),
-				ManaCostOf("{1}{W}"),
-				WithTarget(TargetControlledCreature()),
-			),
-		)
-	})
-
 	// Angel of the Dire Hour {5}{W}{W}
 	// Creature — Angel
 	// 5/4
@@ -601,21 +586,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Ronom Unicorn {1}{W}
-	// Creature — Unicorn
-	// 2/2
-	// Sacrifice this creature: Destroy target enchantment.
-	Register("Ronom Unicorn", func() *Card {
-		return NewCreature("Ronom Unicorn", "{1}{W}", 2, 2,
-			WithSubTypes("Unicorn"),
-			WithActivatedAbility(
-				DestroyTargetPermanent(),
-				SacrificeSourceCost(),
-				WithTarget(TargetPermanent(IsEnchantment)),
-			),
-		)
-	})
-
 	// Steel-Plume Marshal {3}{W}{W}
 	// Creature — Bird Soldier
 	// 3/3
@@ -686,18 +656,6 @@ func registerCreatures() {
 	})
 
 	// ===== BLUE CREATURES =====
-
-	// Archaeomender {2}{U}
-	// Creature — Human Wizard
-	// 2/3
-	// When this creature enters, return target artifact card from your graveyard to your hand.
-	Register("Archaeomender", func() *Card {
-		return NewCreature("Archaeomender", "{2}{U}", 2, 3,
-			WithSubTypes("Human", "Wizard"),
-			WithCastTarget(TargetCardInYourGraveyard(IsArtifactCard)),
-			WithETBEffect(ReturnFromGraveyardToHandTarget()),
-		)
-	})
 
 	// Belltower Sphinx {4}{U}
 	// Creature — Sphinx
@@ -849,36 +807,6 @@ func registerCreatures() {
 				),
 				ManaCostOf("{3}{U}"),
 				WithTarget(TargetAnotherCreatureYouControl()),
-			),
-		)
-	})
-
-	// Erratic Visionary {1}{U}
-	// Creature — Human Wizard
-	// 1/3
-	// {1}{U}, {T}: Draw a card, then discard a card.
-	Register("Erratic Visionary", func() *Card {
-		return NewCreature("Erratic Visionary", "{1}{U}", 1, 3,
-			WithSubTypes("Human", "Wizard"),
-			WithActivatedAbility(
-				FuncEffect(
-					"draw a card, then discard a card",
-					EffectProperties{},
-					func(g *Game, sourceID, controller uuid.UUID, _ []uuid.UUID) error {
-						p := g.GetPlayer(controller)
-						if p == nil {
-							return nil
-						}
-						p.DrawCard()
-						cards := p.ChooseCardsFromHand(1, "discard a card", g)
-						for _, c := range cards {
-							p.DiscardCard(c.ID())
-						}
-						return nil
-					},
-				),
-				ManaCostOf("{1}{U}"),
-				WithCost(Tap()),
 			),
 		)
 	})
@@ -1047,32 +975,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Mystic Archaeologist {1}{U}
-	// Creature — Human Wizard
-	// 2/1
-	// {3}{U}{U}: Draw two cards.
-	Register("Mystic Archaeologist", func() *Card {
-		return NewCreature("Mystic Archaeologist", "{1}{U}", 2, 1,
-			WithSubTypes("Human", "Wizard"),
-			WithActivatedAbility(
-				FuncEffect(
-					"draw two cards",
-					EffectProperties{Outcome: OutcomeBenefit, DrawCount: 2},
-					func(g *Game, sourceID, controller uuid.UUID, _ []uuid.UUID) error {
-						p := g.GetPlayer(controller)
-						if p == nil {
-							return nil
-						}
-						p.DrawCard()
-						p.DrawCard()
-						return nil
-					},
-				),
-				ManaCostOf("{3}{U}{U}"),
-			),
-		)
-	})
-
 	// Nebelgast Herald {2}{U}
 	// Creature — Spirit
 	// 2/1
@@ -1188,39 +1090,6 @@ func registerCreatures() {
 			WithCastTarget(TargetCreature(HasSubType("Spirit"))),
 			WithETBEffect(GrantKeyword(Hexproof).Targeting(ToTarget()).Until(EndOfTurn)),
 			WithStaticAbility(CastAsThoughHadFlash(ObjectHasSubtype("Spirit"))),
-		)
-	})
-
-	// Reckless Scholar {2}{U}
-	// Creature — Human Wizard
-	// 2/1
-	// {T}: Target player draws a card, then discards a card.
-	Register("Reckless Scholar", func() *Card {
-		return NewCreature("Reckless Scholar", "{2}{U}", 2, 1,
-			WithSubTypes("Human", "Wizard"),
-			WithActivatedAbility(
-				FuncEffect(
-					"target player draws a card, then discards a card",
-					EffectProperties{},
-					func(g *Game, sourceID, controller uuid.UUID, targets []uuid.UUID) error {
-						if len(targets) == 0 {
-							return nil
-						}
-						p := g.GetPlayer(targets[0])
-						if p == nil {
-							return nil
-						}
-						p.DrawCard()
-						cards := p.ChooseCardsFromHand(1, "discard a card", g)
-						for _, c := range cards {
-							p.DiscardCard(c.ID())
-						}
-						return nil
-					},
-				),
-				Tap(),
-				WithTarget(TargetPlayer()),
-			),
 		)
 	})
 
@@ -1373,24 +1242,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Spectral Sailor {U}
-	// Creature — Spirit Pirate
-	// 1/1
-	// Flash (You may cast this spell any time you could cast an instant.)
-	// Flying
-	// {3}{U}: Draw a card.
-	Register("Spectral Sailor", func() *Card {
-		return NewCreature("Spectral Sailor", "{U}", 1, 1,
-			WithSubTypes("Spirit", "Pirate"),
-			WithKeyword(Flash),
-			WithKeyword(Flying),
-			WithActivatedAbility(
-				DrawCards(Fixed(1)),
-				ManaCostOf("{3}{U}"),
-			),
-		)
-	})
-
 	// Storm Sculptor {3}{U}
 	// Creature — Merfolk Wizard
 	// 3/2
@@ -1416,20 +1267,6 @@ func registerCreatures() {
 				MillTargetPlayer(EventAmountValue()),
 			).SetConditionData(EventSourceIsSelf{}).
 				AddTarget(TargetPlayer())),
-		)
-	})
-
-	// Vedalken Archmage {2}{U}{U}
-	// Creature — Vedalken Wizard
-	// 0/2
-	// Whenever you cast an artifact spell, draw a card.
-	Register("Vedalken Archmage", func() *Card {
-		return NewCreature("Vedalken Archmage", "{2}{U}{U}", 0, 2,
-			WithSubTypes("Vedalken", "Wizard"),
-			WithAbility(WheneverYouCastSpellTrigger(
-				DrawCards(Fixed(1)),
-				false, IsArtifactCard,
-			)),
 		)
 	})
 
@@ -1640,34 +1477,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Bloodhunter Bat {3}{B}
-	// Creature — Bat
-	// 2/2
-	// Flying
-	// When this creature enters, target player loses 2 life and you gain 2 life.
-	Register("Bloodhunter Bat", func() *Card {
-		return NewCreature("Bloodhunter Bat", "{3}{B}", 2, 2,
-			WithSubTypes("Bat"),
-			WithKeyword(Flying),
-			WithAbility(EntersBattlefieldTrigger(
-				FuncEffect("target player loses 2 life and you gain 2 life",
-					EffectProperties{Outcome: OutcomeBenefit},
-					func(g *Game, sourceID, controller uuid.UUID, targets []uuid.UUID) error {
-						if len(targets) > 0 {
-							if tp := g.GetPlayer(targets[0]); tp != nil {
-								tp.LoseLife(2)
-							}
-						}
-						if cp := g.GetPlayer(controller); cp != nil {
-							g.PlayerGainLife(cp, 2)
-						}
-						return nil
-					}),
-				false,
-			).AddTarget(TargetPlayer())),
-		)
-	})
-
 	// Bogbrew Witch {3}{B}
 	// Creature — Human Wizard
 	// 1/3
@@ -1817,22 +1626,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Corpse Hauler {1}{B}
-	// Creature — Human Rogue
-	// 2/1
-	// {2}{B}, Sacrifice this creature: Return another target creature card from your graveyard to your hand.
-	Register("Corpse Hauler", func() *Card {
-		return NewCreature("Corpse Hauler", "{1}{B}", 2, 1,
-			WithSubTypes("Human", "Rogue"),
-			WithActivatedAbility(
-				ReturnFromGraveyardToHandTarget(),
-				ManaCostOf("{2}{B}"),
-				WithCost(SacrificeSourceCost()),
-				WithTarget(TargetCardInYourGraveyard(IsCreatureCard)),
-			),
-		)
-	})
-
 	// Corpse Traders {3}{B}
 	// Creature — Human Rogue
 	// 3/3
@@ -1896,20 +1689,6 @@ func registerCreatures() {
 			WithKeyword(Flying),
 			WithAbility(EntersBattlefieldTrigger(millSelf2, false)),
 			WithAbility(DiesTrigger(millSelf2, false)),
-		)
-	})
-
-	// Drainpipe Vermin {B}
-	// Creature — Rat
-	// 1/1
-	// When this creature dies, you may pay {B}. If you do, target player discards a card.
-	Register("Drainpipe Vermin", func() *Card {
-		return NewCreature("Drainpipe Vermin", "{B}", 1, 1,
-			WithSubTypes("Rat"),
-			WithAbility(DiesTrigger(
-				MayPayMana("{B}", "target player discards a card", DiscardCards(Fixed(1))),
-				false,
-			).AddTarget(TargetPlayer())),
 		)
 	})
 
@@ -2240,20 +2019,6 @@ func registerCreatures() {
 				ManaCostOf("{5}{B}{B}"),
 				WithTarget(TargetCardInYourGraveyard(IsCreatureCard)),
 			),
-		)
-	})
-
-	// Gristle Grinner {4}{B}
-	// Creature — Zombie
-	// 3/3
-	// Whenever a creature dies, this creature gets +2/+2 until end of turn.
-	Register("Gristle Grinner", func() *Card {
-		return NewCreature("Gristle Grinner", "{4}{B}", 3, 3,
-			WithSubTypes("Zombie"),
-			WithAbility(AnyCreatureDiesTrigger(
-				Boost(Fixed(2), Fixed(2)).Targeting(ToSource()).Until(EndOfTurn),
-				false,
-			)),
 		)
 	})
 
@@ -2633,41 +2398,6 @@ func registerCreatures() {
 				GenericCost(1),
 				WithCost(SacrificeCreatureCost()),
 			),
-		)
-	})
-
-	// Phyrexian Debaser {3}{B}
-	// Creature — Phyrexian Carrier
-	// 2/2
-	// Flying
-	// {T}, Sacrifice this creature: Target creature gets -2/-2 until end of turn.
-	Register("Phyrexian Debaser", func() *Card {
-		return NewCreature("Phyrexian Debaser", "{3}{B}", 2, 2,
-			WithSubTypes("Phyrexian", "Carrier"),
-			WithKeyword(Flying),
-			WithActivatedAbility(
-				Boost(Fixed(-2), Fixed(-2)).Until(EndOfTurn),
-				Tap(),
-				WithCost(SacrificeSourceCost()),
-				WithTarget(TargetCreature()),
-			),
-		)
-	})
-
-	// Phyrexian Gargantua {4}{B}{B}
-	// Creature — Phyrexian Horror
-	// 4/4
-	// When this creature enters, you draw two cards and you lose 2 life.
-	Register("Phyrexian Gargantua", func() *Card {
-		return NewCreature("Phyrexian Gargantua", "{4}{B}{B}", 4, 4,
-			WithSubTypes("Phyrexian", "Horror"),
-			WithAbility(EntersBattlefieldTrigger(
-				CompositeEffects("draw two cards and lose 2 life",
-					DrawCards(Fixed(2)),
-					LoseLife(2),
-				),
-				false,
-			)),
 		)
 	})
 
@@ -3106,56 +2836,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Ball Lightning {R}{R}{R}
-	// Creature — Elemental
-	// 6/1
-	// Trample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)
-	// Haste (This creature can attack and {T} as soon as it comes under your control.)
-	// At the beginning of the end step, sacrifice this creature.
-	Register("Ball Lightning", func() *Card {
-		return NewCreature("Ball Lightning", "{R}{R}{R}", 6, 1,
-			WithSubTypes("Elemental"),
-			WithKeyword(Trample),
-			WithKeyword(Haste),
-			WithAbility(NewTriggered(EvtEndStep, false, FuncEffect(
-				"sacrifice this creature",
-				EffectProperties{Outcome: OutcomeDetriment},
-				func(g *Game, sourceID, _ uuid.UUID, _ []uuid.UUID) error {
-					if perm := g.FindPermanent(sourceID); perm != nil {
-						g.DoSacrifice(perm)
-					}
-					return nil
-				},
-			))),
-		)
-	})
-
-	// Bloodrage Brawler {1}{R}
-	// Creature — Minotaur Warrior
-	// 4/3
-	// When this creature enters, discard a card.
-	Register("Bloodrage Brawler", func() *Card {
-		return NewCreature("Bloodrage Brawler", "{1}{R}", 4, 3,
-			WithSubTypes("Minotaur", "Warrior"),
-			WithAbility(EntersBattlefieldTrigger(FuncEffect(
-				"discard a card",
-				EffectProperties{Outcome: OutcomeDetriment},
-				func(g *Game, _, controller uuid.UUID, _ []uuid.UUID) error {
-					p := g.GetPlayer(controller)
-					if p == nil || len(p.Hand()) == 0 {
-						return nil
-					}
-					chosen := p.ChooseCardsFromHand(1, "discard", g)
-					for _, c := range chosen {
-						p.RemoveFromHand(c.ID())
-						p.AddToGraveyard(c)
-					}
-					return nil
-				},
-			), false)),
-		)
-	})
-
 	// Bloodrock Cyclops {2}{R}
 	// Creature — Cyclops
 	// 3/3
@@ -3164,27 +2844,6 @@ func registerCreatures() {
 		return NewCreature("Bloodrock Cyclops", "{2}{R}", 3, 3,
 			WithSubTypes("Cyclops"),
 			WithKeyword(MustAttack),
-		)
-	})
-
-	// Bloodshot Trainee {3}{R}
-	// Creature — Goblin Warrior
-	// 2/3
-	// {T}: This creature deals 4 damage to target creature. Activate only if this creature's power is 4 or greater.
-	Register("Bloodshot Trainee", func() *Card {
-		return NewCreature("Bloodshot Trainee", "{3}{R}", 2, 3,
-			WithSubTypes("Goblin", "Warrior"),
-			WithActivatedAbility(
-				DealDamage(Fixed(4)),
-				Tap(),
-				WithTarget(TargetCreature()),
-				WithActivationCondition(func(g *Game, src *Permanent, _ uuid.UUID) bool {
-					if src == nil {
-						return false
-					}
-					return src.CurrentPower(g) >= 4
-				}),
-			),
 		)
 	})
 
@@ -3361,24 +3020,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Fanatical Firebrand {R}
-	// Creature — Goblin Pirate
-	// 1/1
-	// Haste (This creature can attack and {T} as soon as it comes under your control.)
-	// {T}, Sacrifice this creature: It deals 1 damage to any target.
-	Register("Fanatical Firebrand", func() *Card {
-		return NewCreature("Fanatical Firebrand", "{R}", 1, 1,
-			WithSubTypes("Goblin", "Pirate"),
-			WithKeyword(Haste),
-			WithActivatedAbility(
-				DealDamage(Fixed(1)),
-				Tap(),
-				WithCost(SacrificeSourceCost()),
-				WithTarget(TargetDamageAnyTarget()),
-			),
-		)
-	})
-
 	// Forge Devil {R}
 	// Creature — Devil
 	// 1/1
@@ -3545,21 +3186,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Kiln Fiend {1}{R}
-	// Creature — Elemental Beast
-	// 1/2
-	// Whenever you cast an instant or sorcery spell, this creature gets +3/+0 until end of turn.
-	Register("Kiln Fiend", func() *Card {
-		return NewCreature("Kiln Fiend", "{1}{R}", 1, 2,
-			WithSubTypes("Elemental", "Beast"),
-			WithAbility(WheneverYouCastSpellTrigger(
-				Boost(Fixed(3), Fixed(0)).Targeting(ToSource()),
-				false,
-				IsInstantOrSorceryCard,
-			)),
-		)
-	})
-
 	// Krenko, Mob Boss {2}{R}{R}
 	// Legendary Creature — Goblin Warrior
 	// 3/3
@@ -3688,38 +3314,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Living Lightning {3}{R}
-	// Creature — Elemental Shaman
-	// 3/2
-	// When this creature dies, return target instant or sorcery card from your graveyard to your hand.
-	Register("Living Lightning", func() *Card {
-		return NewCreature("Living Lightning", "{3}{R}", 3, 2,
-			WithSubTypes("Elemental", "Shaman"),
-			WithAbility(DiesTrigger(
-				ReturnFromGraveyardToHandTarget(),
-				false,
-			).AddTarget(
-				TargetCardInYourGraveyard(IsInstantOrSorceryCard),
-			)),
-		)
-	})
-
-	// Minotaur Skullcleaver {2}{R}
-	// Creature — Minotaur Berserker
-	// 2/2
-	// Haste
-	// When this creature enters, it gets +2/+0 until end of turn.
-	Register("Minotaur Skullcleaver", func() *Card {
-		return NewCreature("Minotaur Skullcleaver", "{2}{R}", 2, 2,
-			WithSubTypes("Minotaur", "Berserker"),
-			WithKeyword(Haste),
-			WithAbility(EntersBattlefieldTrigger(
-				Boost(Fixed(2), Fixed(0)).Targeting(ToSource()),
-				false,
-			)),
-		)
-	})
-
 	// Muxus, Goblin Grandee {4}{R}{R}
 	// Legendary Creature — Goblin Noble
 	// 4/4
@@ -3808,21 +3402,6 @@ func registerCreatures() {
 				EventSourceIsSelf{},
 				EventTargetIsSelf{},
 			}})),
-		)
-	})
-
-	// Pyroclastic Elemental {3}{R}{R}
-	// Creature — Elemental
-	// 5/4
-	// {1}{R}{R}: This creature deals 1 damage to target player.
-	Register("Pyroclastic Elemental", func() *Card {
-		return NewCreature("Pyroclastic Elemental", "{3}{R}{R}", 5, 4,
-			WithSubTypes("Elemental"),
-			WithActivatedAbility(
-				DealDamage(Fixed(1)),
-				ManaCostOf("{1}{R}{R}"),
-				WithTarget(TargetPlayer()),
-			),
 		)
 	})
 
@@ -3998,22 +3577,6 @@ func registerCreatures() {
 			WithActivatedAbility(
 				Boost(Fixed(2), Fixed(0)).Targeting(ToSource()),
 				ManaCostOf("{1}{R}"),
-			),
-		)
-	})
-
-	// Torch Fiend {1}{R}
-	// Creature — Devil
-	// 2/1
-	// {R}, Sacrifice this creature: Destroy target artifact.
-	Register("Torch Fiend", func() *Card {
-		return NewCreature("Torch Fiend", "{1}{R}", 2, 1,
-			WithSubTypes("Devil"),
-			WithActivatedAbility(
-				DestroyTargetArtifact(),
-				ManaCostOf("{R}"),
-				WithCost(SacrificeSourceCost()),
-				WithTarget(TargetPermanent(IsArtifact)),
 			),
 		)
 	})
@@ -4494,37 +4057,6 @@ func registerCreatures() {
 				),
 				Tap(),
 			),
-		)
-	})
-
-	// Feral Hydra {X}{G}
-	// Creature — Hydra Beast
-	// 0/0
-	// This creature enters with X +1/+1 counters on it.
-	// {3}: Put a +1/+1 counter on this creature. Any player may activate this ability.
-	Register("Feral Hydra", func() *Card {
-		return NewCreature("Feral Hydra", "{X}{G}", 0, 0,
-			WithSubTypes("Hydra", "Beast"),
-			WithAbility(EntersWithXCounters(P1P1)),
-			WithActivatedAbility(
-				AddCounters(P1P1, Fixed(1)).Targeting(ToSource()),
-				ManaCostOf("{3}"),
-				WithAnyPlayerMay(),
-			),
-		)
-	})
-
-	// Feral Prowler {1}{G}
-	// Creature — Cat
-	// 1/3
-	// When this creature dies, draw a card.
-	Register("Feral Prowler", func() *Card {
-		return NewCreature("Feral Prowler", "{1}{G}", 1, 3,
-			WithSubTypes("Cat"),
-			WithAbility(PutIntoGraveyardFromBattlefieldTrigger(
-				DrawCards(Fixed(1)),
-				false,
-			)),
 		)
 	})
 
@@ -5165,22 +4697,6 @@ func registerCreatures() {
 		)
 	})
 
-	// Wildheart Invoker {2}{G}{G}
-	// Creature — Elf Shaman
-	// 4/3
-	// {8}: Target creature gets +5/+5 and gains trample until end of turn. (It can deal excess combat damage to the player or planeswalker it's attacking.)
-	Register("Wildheart Invoker", func() *Card {
-		return NewCreature("Wildheart Invoker", "{2}{G}{G}", 4, 3,
-			WithSubTypes("Elf", "Shaman"),
-			WithActivatedAbility(
-				Boost(Fixed(5), Fixed(5)).Until(EndOfTurn),
-				ManaCostOf("{8}"),
-				WithEffect(GrantKeyword(Trample).Until(EndOfTurn)),
-				WithTarget(TargetCreature()),
-			),
-		)
-	})
-
 	// Woodborn Behemoth {3}{G}{G}
 	// Creature — Elemental
 	// 4/4
@@ -5652,23 +5168,6 @@ func registerCreatures() {
 				),
 				Tap(),
 				WithTarget(TargetCreature()),
-			),
-		)
-	})
-
-	// Signpost Scarecrow {4}
-	// Artifact Creature — Scarecrow
-	// 2/4
-	// Vigilance
-	// {2}: Add one mana of any color.
-	Register("Signpost Scarecrow", func() *Card {
-		return NewCreature("Signpost Scarecrow", "{4}", 2, 4,
-			WithSubTypes("Scarecrow"),
-			WithCardType(TypeArtifact),
-			WithKeyword(Vigilance),
-			WithActivatedAbility(
-				AddAnyMana(1, Colorless),
-				ManaCostOf("{2}"),
 			),
 		)
 	})

@@ -172,3 +172,47 @@ func TestSnapshotPermanentStoresOwner(t *testing.T) {
 		t.Fatalf("target.owner = %s, want %s", got, a.PlayerID())
 	}
 }
+
+func TestEffectIfPaidManaPromptIncludesPay(t *testing.T) {
+	effect := EffectIfPaid(ManaCostOf("{2}"), DrawCards(Fixed(1)))
+	if got := effect.Text(); got != "target player draws 1 card(s) if you pay {2}" {
+		t.Fatalf("EffectIfPaid text = %q, want prompt with 'pay'", got)
+	}
+}
+
+func TestSpellControllerAndCounterPreferSpellOverAbilityWithSameSourceID(t *testing.T) {
+	a, b := NewBasePlayer("A"), NewBasePlayer("B")
+	g := NewGame(a, b)
+	spellCard := NewInstant("Shared Source Spell", "{0}", nil)
+	spellCard.SetOwner(b.PlayerID())
+
+	abilityObj := &StackObject{
+		ID:         uuid.New(),
+		SourceID:   spellCard.ID(),
+		Controller: a.PlayerID(),
+		IsAbility:  true,
+	}
+	spellObj := &StackObject{
+		ID:         uuid.New(),
+		SourceID:   spellCard.ID(),
+		Controller: b.PlayerID(),
+		Card:       spellCard,
+	}
+	g.pushStack(abilityObj)
+	g.pushStack(spellObj)
+
+	ctx := NewEffectContext(g, uuid.New(), a.PlayerID(), []uuid.UUID{spellCard.ID()})
+	ctx.TargetGroups = [][]uuid.UUID{{spellCard.ID()}}
+	controllers := SpellController(TargetGroup(0)).Select(ctx)
+	if len(controllers) != 1 || controllers[0] != b.PlayerID() {
+		t.Fatalf("SpellController = %v, want [%s]", controllers, b.PlayerID())
+	}
+
+	g.CounterSpellOnStack(spellCard.ID())
+	if g.stack.FindByID(spellObj.ID) != nil {
+		t.Fatal("spell was not countered")
+	}
+	if g.stack.FindByID(abilityObj.ID) == nil {
+		t.Fatal("unrelated ability with the same source ID was countered instead of the spell")
+	}
+}

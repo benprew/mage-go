@@ -13,26 +13,6 @@ func init() {
 
 func registerArtifacts() {
 
-	// Aether Spellbomb {1}
-	// Artifact
-	// {U}, Sacrifice this artifact: Return target creature to its owner's hand.
-	// {1}, Sacrifice this artifact: Draw a card.
-	Register("Aether Spellbomb", func() *Card {
-		return NewArtifact("Aether Spellbomb", "{1}",
-			WithActivatedAbility(
-				ReturnToHandTarget(),
-				ManaCostOf("{U}"),
-				WithCost(SacrificeSourceCost()),
-				WithTarget(TargetCreature()),
-			),
-			WithActivatedAbility(
-				DrawCards(Fixed(1)),
-				GenericCost(1),
-				WithCost(SacrificeSourceCost()),
-			),
-		)
-	})
-
 	// Bubbling Cauldron {2}
 	// Artifact
 	// {1}, {T}, Sacrifice a creature: You gain 4 life.
@@ -92,22 +72,6 @@ func registerArtifacts() {
 		)
 	})
 
-	// Dreamstone Hedron {6}
-	// Artifact
-	// {T}: Add {C}{C}{C}.
-	// {3}, {T}, Sacrifice this artifact: Draw three cards.
-	Register("Dreamstone Hedron", func() *Card {
-		return NewArtifact("Dreamstone Hedron", "{6}",
-			WithMultiManaAbility(ManaProduction{Color: Colorless, Amount: 3}),
-			WithActivatedAbility(
-				DrawCards(Fixed(3)),
-				GenericCost(3),
-				WithCost(Tap()),
-				WithCost(SacrificeSourceCost()),
-			),
-		)
-	})
-
 	// Guardian Idol {2}
 	// Artifact
 	// This artifact enters tapped.
@@ -127,22 +91,6 @@ func registerArtifacts() {
 						return nil
 					}),
 				GenericCost(2),
-			),
-		)
-	})
-
-	// Hedron Archive {4}
-	// Artifact
-	// {T}: Add {C}{C}.
-	// {2}, {T}, Sacrifice this artifact: Draw two cards.
-	Register("Hedron Archive", func() *Card {
-		return NewArtifact("Hedron Archive", "{4}",
-			WithMultiManaAbility(ManaProduction{Color: Colorless, Amount: 2}),
-			WithActivatedAbility(
-				DrawCards(Fixed(2)),
-				GenericCost(2),
-				WithCost(Tap()),
-				WithCost(SacrificeSourceCost()),
 			),
 		)
 	})
@@ -248,21 +196,6 @@ func registerArtifacts() {
 		)
 	})
 
-	// Prophetic Prism {2}
-	// Artifact
-	// When this artifact enters, draw a card.
-	// {1}, {T}: Add one mana of any color.
-	Register("Prophetic Prism", func() *Card {
-		return NewArtifact("Prophetic Prism", "{2}",
-			WithAbility(EntersBattlefieldTrigger(DrawCards(Fixed(1)), false)),
-			WithActivatedAbility(
-				AddAnyMana(1, Colorless),
-				GenericCost(1),
-				WithCost(Tap()),
-			),
-		)
-	})
-
 	// Rogue's Gloves {2}
 	// Artifact — Equipment
 	// Whenever equipped creature deals combat damage to a player, you may draw a card.
@@ -342,23 +275,6 @@ func registerArtifacts() {
 			WithAbility(DiesTrigger(
 				DrawCards(Fixed(1)), false,
 			)),
-		)
-	})
-
-	// Unstable Obelisk {3}
-	// Artifact
-	// {T}: Add {C}.
-	// {7}, {T}, Sacrifice this artifact: Destroy target permanent.
-	Register("Unstable Obelisk", func() *Card {
-		return NewArtifact("Unstable Obelisk", "{3}",
-			WithMultiManaAbility(ManaProduction{Color: Colorless, Amount: 1}),
-			WithActivatedAbility(
-				DestroyTargetPermanent(),
-				GenericCost(7),
-				WithCost(Tap()),
-				WithCost(SacrificeSourceCost()),
-				WithTarget(TargetPermanent()),
-			),
 		)
 	})
 

@@ -380,6 +380,7 @@ func (c *tapMatchingCost) Text() string { return c.text }
 // discardCost requires discarding cards from hand.
 type discardCost struct {
 	amount int
+	cards  []uuid.UUID
 }
 
 // DiscardCost creates a cost that requires the controller to discard n cards.
@@ -389,7 +390,15 @@ func DiscardCost(n int) Cost {
 
 func (c *discardCost) CanPay(sourceID, controller uuid.UUID, g *Game) bool {
 	p := g.GetPlayer(controller)
-	return p != nil && len(p.Hand()) >= c.amount
+	if p == nil || len(p.Hand()) < c.amount {
+		return false
+	}
+	for _, id := range c.cards {
+		if !slices.ContainsFunc(p.Hand(), func(card *Card) bool { return card.ID() == id }) {
+			return false
+		}
+	}
+	return true
 }
 
 func (c *discardCost) Pay(sourceID, controller uuid.UUID, g *Game) error {
@@ -397,11 +406,84 @@ func (c *discardCost) Pay(sourceID, controller uuid.UUID, g *Game) error {
 	if p == nil {
 		return ErrPlayerNotFound
 	}
-	chosen := p.ChooseCardsFromHand(c.amount, "discard cost", g)
-	for _, card := range chosen {
-		g.PlayerDiscard(p, card.ID())
+	locked := c
+	if c.cards == nil {
+		var err error
+		locked, err = c.lock(p, g, nil)
+		if err != nil {
+			return err
+		}
+	}
+	if !locked.CanPay(sourceID, controller, g) {
+		return fmt.Errorf("cards chosen for discard are no longer in hand")
+	}
+	for _, id := range locked.cards {
+		g.PlayerDiscard(p, id)
 	}
 	return nil
+}
+
+func (c *discardCost) lock(chooser Player, g *Game, excluded map[uuid.UUID]bool) (*discardCost, error) {
+	if c.cards != nil {
+		return c, nil
+	}
+	player := g.GetPlayer(chooser.PlayerID())
+	if player == nil {
+		return nil, ErrPlayerNotFound
+	}
+	hand := player.Hand()
+	available := make([]*Card, 0, len(hand))
+	for _, card := range hand {
+		if !excluded[card.ID()] {
+			available = append(available, card)
+		}
+	}
+	if len(available) < c.amount {
+		return nil, fmt.Errorf("not enough cards to discard")
+	}
+	var chosen []*Card
+	if sameCardSet(available, chooser.Hand()) {
+		chosen = chooser.ChooseCardsFromHand(c.amount, "discard cost", g)
+	} else {
+		// A spell leaves the hand or an earlier discard locks cards before this choice.
+		candidates := slices.Clone(available)
+		chosen = make([]*Card, 0, c.amount)
+		for range c.amount {
+			card := chooser.ChooseCardFromHand(candidates, "discard cost", g)
+			if card == nil {
+				break
+			}
+			index := slices.IndexFunc(candidates, func(candidate *Card) bool { return candidate.ID() == card.ID() })
+			if index < 0 {
+				return nil, fmt.Errorf("card chosen for discard is not in hand")
+			}
+			chosen = append(chosen, card)
+			candidates = slices.Delete(candidates, index, index+1)
+		}
+	}
+	if len(chosen) != c.amount {
+		return nil, fmt.Errorf("discard cost requires %d card(s)", c.amount)
+	}
+	ids := make([]uuid.UUID, 0, c.amount)
+	for _, card := range chosen {
+		if card == nil || slices.Contains(ids, card.ID()) || !slices.ContainsFunc(available, func(candidate *Card) bool { return candidate.ID() == card.ID() }) {
+			return nil, fmt.Errorf("discard cost requires distinct cards in hand")
+		}
+		ids = append(ids, card.ID())
+	}
+	return &discardCost{amount: c.amount, cards: ids}, nil
+}
+
+func sameCardSet(a, b []*Card) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for _, card := range a {
+		if !slices.ContainsFunc(b, func(other *Card) bool { return other.ID() == card.ID() }) {
+			return false
+		}
+	}
+	return true
 }
 
 func (c *discardCost) Text() string {

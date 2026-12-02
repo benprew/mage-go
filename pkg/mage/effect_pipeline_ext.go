@@ -616,11 +616,13 @@ func (e *ForEachCombatOpponentData) Apply(ctx *EffectContext) error {
 	if g.ResolvingSourcePermanent(ctx.SourceID) != nil {
 		return ctx.withIterationTargets(g.combat.opponentsOf(ctx.SourceID), e.Inner)
 	}
-	snapshot := g.zones.LKI(ctx.SourceID)
-	if snapshot == nil || snapshot.Snapshot == nil {
-		return nil
+	var snapshot *PermanentLKI
+	if incarnation := g.resolution.resolvingSourceIncarnation; incarnation != uuid.Nil() {
+		snapshot = g.zones.lkiForIncarnation(ctx.SourceID, incarnation)
+	} else {
+		snapshot = g.zones.LKI(ctx.SourceID)
 	}
-	if incarnation := g.resolution.resolvingSourceIncarnation; incarnation != uuid.Nil() && snapshot.Snapshot.incarnationID != incarnation {
+	if snapshot == nil || snapshot.Snapshot == nil {
 		return nil
 	}
 	var opponentIDs []uuid.UUID

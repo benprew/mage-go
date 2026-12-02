@@ -13,14 +13,6 @@ func init() {
 func registerEnchantments() {
 	// ===== GLOBAL ENCHANTMENTS =====
 
-	Register("Orcish Oriflamme", func() *Card {
-		return NewEnchantment("Orcish Oriflamme", "{3}{R}",
-			WithStaticAbility(
-				BoostControlledCreatures(1, 0, IsAttacking),
-			),
-		)
-	})
-
 	// ===== AURAS (CREATURE ENCHANTMENTS) =====
 
 	Register("Holy Armor", func() *Card {
@@ -48,15 +40,6 @@ func registerEnchantments() {
 		)
 	})
 
-	Register("Web", func() *Card {
-		return NewAura("Web", "{G}",
-			WithStaticAbility(
-				BoostAttached(0, 2, AttachAura),
-				GrantAbilityToAttached(Reach, AttachAura),
-			),
-		)
-	})
-
 	Register("Firebreathing", func() *Card {
 		return NewAura("Firebreathing", "{R}",
 			WithStaticAbility(
@@ -65,14 +48,6 @@ func registerEnchantments() {
 					ManaCostOf("{R}"),
 					AttachAura,
 				),
-			),
-		)
-	})
-
-	Register("Burrowing", func() *Card {
-		return NewAura("Burrowing", "{R}",
-			WithStaticAbility(
-				GrantAbilityToAttached(Mountainwalk, AttachAura),
 			),
 		)
 	})
@@ -346,26 +321,6 @@ func registerEnchantments() {
 	Register("Copy Artifact", func() *Card {
 		return NewArtifact("Copy Artifact", "{1}{U}",
 			WithAbility(NewTargetedSpell(TargetArtifact(), CloneTarget(TypeEnchantment))),
-		)
-	})
-
-	Register("Deathgrip", func() *Card {
-		return NewEnchantment("Deathgrip", "{B}{B}",
-			WithActivatedAbility(
-				CounterSpellIfColor(Green),
-				ManaCostOf("{B}{B}"),
-				WithTarget(TargetSpellOnStack()),
-			),
-		)
-	})
-
-	Register("Lifeforce", func() *Card {
-		return NewEnchantment("Lifeforce", "{G}{G}",
-			WithActivatedAbility(
-				CounterSpellIfColor(Black),
-				ManaCostOf("{G}{G}"),
-				WithTarget(TargetSpellOnStack()),
-			),
 		)
 	})
 

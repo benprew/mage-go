@@ -2,15 +2,18 @@ package mtgish
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"github.com/benprew/mage-go/pkg/mage"
 	"github.com/benprew/mage-go/pkg/mage/core"
 )
 
 type compileScope struct {
-	spell     bool
-	target    string
-	selfEntry bool
+	spell       bool
+	target      string
+	selfEntry   bool
+	eventPlayer bool
+	eventSpell  bool
 }
 
 func (s compileScope) requireTarget(node taggedNode, kind string) error {
@@ -31,7 +34,7 @@ func (s compileScope) requireTargetArgument(node taggedNode, family, kind string
 	return s.requireTarget(ref, kind)
 }
 
-func compileActionDefinition(raw json.RawMessage, path string, kind mage.ActionKind, costs []mage.Cost) (*mage.ActionDefinition, error) {
+func compileActionDefinition(raw json.RawMessage, path string, kind mage.ActionKind, costs []mage.Cost, modifiers ...mage.ActionOption) (*mage.ActionDefinition, error) {
 	target, effects, err := compileActions(raw, path, compileScope{spell: kind == mage.ActionSpell})
 	if err != nil {
 		return nil, err
@@ -43,6 +46,7 @@ func compileActionDefinition(raw json.RawMessage, path string, kind mage.ActionK
 	for _, cost := range costs {
 		options = append(options, mage.WithCost(cost))
 	}
+	options = append(options, modifiers...)
 	return mage.NewAction(kind, options...), nil
 }
 
@@ -95,6 +99,7 @@ func compileActions(raw json.RawMessage, path string, scope compileScope) (mage.
 
 type pendingPayment struct {
 	node      taggedNode
+	payer     mage.PlayerSelector
 	cost      *mage.ManaCostPayment
 	ifPaid    mage.Effect
 	ifNotPaid mage.Effect
@@ -130,12 +135,15 @@ func (p *pendingPayment) effect() (mage.Effect, error) {
 	switch {
 	case p.ifPaid == nil && p.ifNotPaid == nil:
 		return nil, p.node.errorAt(p.node.path, UnsupportedConstruct, "expected a branch after the optional payment")
-	case p.ifNotPaid == nil:
+	case p.ifNotPaid == nil && p.node.Tag == "MayCost":
 		return mage.EffectIfPaid(p.cost, p.ifPaid), nil
+	case p.ifNotPaid == nil:
+		prompt := fmt.Sprintf("%s if you pay %s", p.ifPaid.Text(), p.cost.Text())
+		return mage.IfPlayerPays(p.payer, p.cost, prompt, p.ifPaid, nil), nil
 	case p.ifPaid == nil:
-		return mage.UnlessTargetPays(mage.SelectController(), p.cost, "", p.ifNotPaid), nil
+		return mage.UnlessTargetPays(p.payer, p.cost, "", p.ifNotPaid), nil
 	default:
-		return mage.IfPlayerPays(mage.SelectController(), p.cost, "", p.ifPaid, p.ifNotPaid), nil
+		return mage.IfPlayerPays(p.payer, p.cost, "", p.ifPaid, p.ifNotPaid), nil
 	}
 }
 
@@ -156,12 +164,12 @@ func compileActionList(raw json.RawMessage, path string, scope compileScope) ([]
 			}
 		}
 		switch node.Tag {
-		case "MayCost":
-			cost, err := compileOptionalPaymentCost(node)
+		case "MayCost", "PlayerMayCost":
+			payment, err := compileOptionalPayment(node, scope)
 			if err != nil {
 				return nil, err
 			}
-			compiler.payment = &pendingPayment{node: node, cost: cost}
+			compiler.payment = payment
 		case "If", "Unless":
 			if compiler.payment == nil {
 				return nil, node.unsupported()
@@ -217,6 +225,31 @@ func compileActionList(raw json.RawMessage, path string, scope compileScope) ([]
 		return nil, err
 	}
 	return compiler.effects, nil
+}
+
+func compileOptionalPayment(node taggedNode, scope compileScope) (*pendingPayment, error) {
+	payer := mage.SelectController()
+	raw, path := node.Args, node.argsPath()
+	if node.Tag == "PlayerMayCost" {
+		args, err := node.tuple(2)
+		if err != nil {
+			return nil, err
+		}
+		payer, err = compilePlayer(args[0], node.argPath(0), scope)
+		if err != nil {
+			return nil, err
+		}
+		raw, path = args[1], node.argPath(1)
+	}
+	costNode, err := expectTag(raw, "_Cost", "PayMana", path)
+	if err != nil {
+		return nil, err
+	}
+	cost, err := compileManaPayment(costNode)
+	if err != nil {
+		return nil, err
+	}
+	return &pendingPayment{node: node, payer: payer, cost: cost}, nil
 }
 
 func compileEntryReplacement(node taggedNode, hasCastX bool) (mage.Ability, error) {

@@ -38,16 +38,24 @@ func compileEffect(node taggedNode, scope compileScope) (mage.Effect, error) {
 	case "DestroyEachPermanentNoRegen":
 		return compileDestroy(node, scope, compileBattlefieldObjects, mage.WithoutRegeneration())
 	case "CounterSpell":
-		if err := scope.requireTargetArgument(node, "_Spell", "TargetSpell"); err != nil {
+		spell, err := compileSpell(node.Args, node.argsPath(), scope)
+		if err != nil {
 			return nil, err
 		}
-		return mage.CounterSpell(), nil
+		return mage.CounterSelectedSpell(spell), nil
+	case "TapPermanent":
+		if err := scope.requireTargetArgument(node, "_Permanent", "TargetPermanent"); err != nil {
+			return nil, err
+		}
+		return mage.Tap(), nil
+	case "UntapPermanent":
+		return compileSourceEffect(node, scope, mage.UntapSource)
 	case "PutGraveyardCardIntoHand":
 		if err := scope.requireTargetArgument(node, "_CardInGraveyards", "TargetGraveyardCard"); err != nil {
 			return nil, err
 		}
 		return mage.ReturnFromGraveyardToHandTarget(), nil
-	case "DrawACard", "DrawNumberCards", "GainLife", "LoseLife":
+	case "DrawACard", "DrawNumberCards", "GainLife", "LoseLife", "DiscardACard", "DiscardACardAtRandom", "DiscardNumberCards":
 		return compilePlayerEffect(node, mage.SelectController())
 	case "PlayerAction":
 		args, err := node.tuple(2)
@@ -115,6 +123,18 @@ func compilePlayerEffect(node taggedNode, player mage.PlayerSelector) (mage.Effe
 		return compilePlayerAmount(node, player, mage.GainLifeForPlayers)
 	case "LoseLife":
 		return compilePlayerAmount(node, player, mage.LoseLifeForPlayers)
+	case "DiscardACard", "DiscardACardAtRandom":
+		if err := node.rejectArgs(); err != nil {
+			return nil, err
+		}
+		if node.Tag == "DiscardACardAtRandom" {
+			return mage.Discard(player, mage.Fixed(1), mage.AtRandom()), nil
+		}
+		return mage.Discard(player, mage.Fixed(1)), nil
+	case "DiscardNumberCards":
+		return compilePlayerAmount(node, player, func(player mage.PlayerSelector, amount mage.ValueSource) mage.Effect {
+			return mage.Discard(player, amount)
+		})
 	default:
 		return nil, node.unsupported()
 	}

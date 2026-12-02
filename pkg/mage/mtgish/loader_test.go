@@ -40,8 +40,50 @@ func TestLoadJSONL(t *testing.T) {
 	}
 }
 
+func TestLoaderReusesReprints(t *testing.T) {
+	registry := mage.NewRegistry()
+	loader := NewLoader(registry)
+	if err := loader.LoadJSONL(strings.NewReader(loadTestRecord), "first/mtgish.jsonl"); err != nil {
+		t.Fatal(err)
+	}
+	original, err := registry.CreateCard("Élan")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := strings.Replace(loadTestRecord, "Élan", "Lantern", 1)
+	if err := loader.LoadJSONL(strings.NewReader(loadTestRecord+"\n"+second), "second/mtgish.jsonl"); err != nil {
+		t.Fatal(err)
+	}
+	reprint, err := registry.CreateInstance("Elan", uuid.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reprint.ID() == original.ID() || reprint.Definition() != original.Definition() || !registry.CardRegistered("Lantern") {
+		t.Fatal("both set files must load with one shared definition for the reprint")
+	}
+
+	third := strings.Replace(loadTestRecord, "Élan", "Pendant", 1)
+	conflict := strings.Replace(loadTestRecord, `"args":0`, `"args":1`, 1)
+	for _, badRecords := range []string{conflict, loadTestRecord + "\n" + loadTestRecord} {
+		err := loader.LoadJSONL(strings.NewReader(third+"\n"+badRecords), "third/mtgish.jsonl")
+		diagnostic, ok := errors.AsType[*CompileError](err)
+		if !ok || diagnostic.Code != RegistrationConflict || !strings.Contains(diagnostic.Message, "Élan") {
+			t.Fatalf("expected a registration conflict for Élan, got %v", err)
+		}
+		if registry.CardRegistered("Pendant") {
+			t.Fatal("the conflicting file published a new definition")
+		}
+	}
+	if err := loader.LoadJSONL(strings.NewReader(third+"\n"+loadTestRecord), "third/mtgish.jsonl"); err != nil {
+		t.Fatal(err)
+	}
+	if !registry.CardRegistered("Pendant") {
+		t.Fatal("the new definition is missing after a successful retry")
+	}
+}
+
 func TestLoadJSONLFailureIsAtomic(t *testing.T) {
-	unsupported := `{"_OracleCard":"Card","Name":"Unsupported","Typeline":{"Cardtypes":["Instant"]},"ManaCost":[{"_ManaSymbol":"ManaCostW"}],"Rules":[{"_Rule":"SpellActions","args":{"_Actions":"ActionList","args":[{"_Action":"DiscardACard"}]}}]}`
+	unsupported := `{"_OracleCard":"Card","Name":"Unsupported","Typeline":{"Cardtypes":["Instant"]},"ManaCost":[{"_ManaSymbol":"ManaCostW"}],"Rules":[{"_Rule":"SpellActions","args":{"_Actions":"ActionList","args":[{"_Action":"Scry","args":{"_GameNumber":"Integer","args":1}}]}}]}`
 	readErr := errors.New("read failed")
 	for _, tt := range []struct {
 		name    string

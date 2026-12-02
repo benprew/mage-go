@@ -27,7 +27,7 @@ func TestBuriedRuin(t *testing.T) {
 		g := gametest.NewTestGame(t)
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Buried Ruin")
 		g.AddCard(core.ZoneGraveyard, gametest.PlayerA, "Black Lotus")
-		g.ActivateAbility(1, core.PrecombatMain, gametest.PlayerA, "Buried Ruin", "Black Lotus")
+		g.ActivateAbilityIndex(1, core.PrecombatMain, gametest.PlayerA, "Buried Ruin", 1, "Black Lotus")
 		g.StopAt(1, core.BeginCombat)
 		g.Execute()
 		g.AssertGraveyardCount(gametest.PlayerA, "Black Lotus", 0)
@@ -124,7 +124,7 @@ func TestRiptideLaboratory(t *testing.T) {
 		g := gametest.NewTestGame(t)
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Riptide Laboratory")
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Prodigal Sorcerer") // a Human Wizard
-		g.ActivateAbility(1, core.PrecombatMain, gametest.PlayerA, "Riptide Laboratory", "Prodigal Sorcerer")
+		g.ActivateAbilityIndex(1, core.PrecombatMain, gametest.PlayerA, "Riptide Laboratory", 1, "Prodigal Sorcerer")
 		g.StopAt(1, core.BeginCombat)
 		g.Execute()
 		g.AssertPermanentCount(gametest.PlayerA, "Prodigal Sorcerer", 0)

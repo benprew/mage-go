@@ -247,45 +247,6 @@ func registerArtifacts() {
 		)
 	})
 
-	// Jalum Tome {3}
-	// Artifact
-	// {2}, {T}: Draw a card, then discard a card.
-	Register("Jalum Tome", func() *Card {
-		return NewArtifact("Jalum Tome", "{3}",
-			WithActivatedAbility(
-				// TODO: convert to pipeline — needs "draw then choose discard" step
-				FuncEffect("draw a card, then discard a card",
-					EffectProperties{},
-					func(g *Game, sourceID, controller uuid.UUID, _ []uuid.UUID) error {
-						p := g.GetPlayer(controller)
-						if p == nil {
-							return nil
-						}
-						p.DrawCard()
-						chosen := p.ChooseCardsFromHand(1, "discard", g)
-						for _, card := range chosen {
-							p.RemoveFromHand(card.ID())
-							p.AddToGraveyard(card)
-						}
-						return nil
-					}),
-				GenericCost(2),
-				WithCost(Tap()),
-			),
-		)
-	})
-
-	// Mightstone {4}
-	// Artifact
-	// Attacking creatures get +1/+0.
-	Register("Mightstone", func() *Card {
-		return NewArtifact("Mightstone", "{4}",
-			WithStaticAbility(
-				BoostAllCreaturesIncludingSelf(1, 0, IsAttacking),
-			),
-		)
-	})
-
 	// Millstone {2}
 	// Artifact
 	// {2}, {T}: Target player mills two cards.
@@ -550,20 +511,6 @@ func registerArtifacts() {
 		)
 	})
 
-	// Urza's Chalice {1}
-	// Artifact
-	// Whenever a player casts an artifact spell, you may pay {1}. If you do, you gain 1 life.
-	Register("Urza's Chalice", func() *Card {
-		return NewArtifact("Urza's Chalice", "{1}",
-			WithAbility(
-				NewTriggered(EvtSpellCast, true,
-					EffectIfPaid(ManaCostOf("{1}"), GainLife(1)),
-				).
-					SetConditionData(SpellCastIsType{Type: TypeArtifact}),
-			),
-		)
-	})
-
 	// Urza's Miter {3}
 	// Artifact
 	// Whenever an artifact you control is put into a graveyard from the battlefield, if it wasn't
@@ -620,14 +567,4 @@ func registerArtifacts() {
 		)
 	})
 
-	// Weakstone {4}
-	// Artifact
-	// Attacking creatures get -1/-0.
-	Register("Weakstone", func() *Card {
-		return NewArtifact("Weakstone", "{4}",
-			WithStaticAbility(
-				BoostAllCreaturesIncludingSelf(-1, 0, IsAttacking),
-			),
-		)
-	})
 }

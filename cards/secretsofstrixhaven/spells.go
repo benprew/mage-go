@@ -439,19 +439,6 @@ func registerSpells() {
 		)
 	})
 
-	// Chase Inspiration {U}
-	// Instant
-	// Target creature you control gets +0/+3 and gains hexproof until end of turn. (It can't be the target of spells or abilities your opponents control.)
-	Register("Chase Inspiration", func() *Card {
-		return NewInstant("Chase Inspiration", "{U}",
-			NewTargetedSpell(TargetControlledCreature(), CompositeEffects(
-				"+0/+3 and hexproof until end of turn",
-				Boost(Fixed(0), Fixed(3)),
-				GrantKeyword(Hexproof),
-			)),
-		)
-	})
-
 	// Chelonian Tackle {2}{G}
 	// Sorcery
 	// Target creature you control gets +0/+10 until end of turn. Then it fights up to one target creature an opponent controls. (Each deals damage equal to its power to the other.)
@@ -1385,18 +1372,6 @@ func registerSpells() {
 		return c
 	})
 
-	// Grapple with Death {1}{B}{G}
-	// Sorcery
-	// Destroy target artifact or creature. You gain 1 life.
-	Register("Grapple with Death", func() *Card {
-		return NewSorcery("Grapple with Death", "{1}{B}{G}",
-			NewTargetedSpell(TargetPermanent(Or(IsArtifact, IsCreature)),
-				DestroyTargetPermanent(),
-				GainLife(1),
-			),
-		)
-	})
-
 	// Group Project {1}{W}
 	// Sorcery
 	// Create a 2/2 red and white Spirit creature token.
@@ -1663,21 +1638,6 @@ func registerSpells() {
 		)
 	})
 
-	// Interjection {W}
-	// Instant
-	// Target creature gets +2/+2 and gains first strike until end of turn.
-	Register("Interjection", func() *Card {
-		return NewInstant("Interjection", "{W}",
-			NewTargetedSpell(
-				TargetCreature(),
-				CompositeEffects("target creature gets +2/+2 and gains first strike until end of turn",
-					Boost(Fixed(2), Fixed(2)),
-					GrantKeyword(FirstStrike),
-				),
-			),
-		)
-	})
-
 	// Killian's Confidence {W}{B}
 	// Sorcery
 	// Target creature gets +1/+1 until end of turn. Draw a card.
@@ -1848,21 +1808,6 @@ func registerSpells() {
 					return nil
 				},
 			)),
-		)
-	})
-
-	// Masterful Flourish {B}
-	// Instant
-	// Target creature you control gets +1/+0 and gains indestructible until end of turn. (Damage and effects that say "destroy" don't destroy it.)
-	Register("Masterful Flourish", func() *Card {
-		return NewInstant("Masterful Flourish", "{B}",
-			NewTargetedSpell(TargetControlledCreature(),
-				CompositeEffects(
-					"target creature you control gets +1/+0 and gains indestructible until end of turn",
-					Boost(Fixed(1), Fixed(0)),
-					GrantKeyword(Indestructible),
-				),
-			),
 		)
 	})
 
@@ -2104,28 +2049,6 @@ func registerSpells() {
 				),
 				Surveil(Fixed(2)),
 			),
-		)
-	})
-
-	// Oracle's Restoration {G}
-	// Sorcery
-	// Target creature you control gets +1/+1 until end of turn. You draw a card and gain 1 life.
-	Register("Oracle's Restoration", func() *Card {
-		return NewSorcery("Oracle's Restoration", "{G}",
-			NewTargetedSpell(TargetCreatureYouControl(), CompositeEffects(
-				"target creature gets +1/+1 until end of turn, draw a card, gain 1 life",
-				Boost(Fixed(1), Fixed(1)),
-				FuncEffect("draw a card", EffectProperties{Outcome: OutcomeBenefit, DrawCount: 1},
-					func(g *Game, _, controller uuid.UUID, _ []uuid.UUID) error {
-						p := g.GetPlayer(controller)
-						if p != nil {
-							g.PlayerDrawCard(p)
-						}
-						return nil
-					},
-				),
-				GainLife(1),
-			)),
 		)
 	})
 
@@ -2487,15 +2410,6 @@ func registerSpells() {
 		return c
 	})
 
-	// Quick Study {2}{U}
-	// Instant
-	// Draw two cards.
-	Register("Quick Study", func() *Card {
-		return NewInstant("Quick Study", "{2}{U}",
-			NewSpellAbility(DrawCards(Fixed(2))),
-		)
-	})
-
 	// Rabid Attack {1}{B}
 	// Instant
 	// Until end of turn, any number of target creatures you control each get +1/+0 and gain "When this creature dies, draw a card."
@@ -2585,42 +2499,6 @@ func registerSpells() {
 						if p != nil {
 							g.PlayerDrawCard(p)
 						}
-						return nil
-					},
-				),
-			),
-		)
-	})
-
-	// Rapturous Moment {4}{U}{R}
-	// Sorcery
-	// Draw three cards, then discard two cards. Add {U}{U}{R}{R}{R}.
-	Register("Rapturous Moment", func() *Card {
-		return NewSorcery("Rapturous Moment", "{4}{U}{R}",
-			NewSpellAbility(
-				FuncEffect(
-					"draw three cards, then discard two cards, add {U}{U}{R}{R}{R}",
-					EffectProperties{Outcome: OutcomeBenefit},
-					func(g *Game, _, controller uuid.UUID, _ []uuid.UUID) error {
-						p := g.GetPlayer(controller)
-						if p == nil {
-							return nil
-						}
-						g.PlayerDrawCard(p)
-						g.PlayerDrawCard(p)
-						g.PlayerDrawCard(p)
-						// Discard two cards.
-						hand := p.Hand()
-						if len(hand) > 0 {
-							count := min(len(hand), 2)
-							chosen := p.ChooseCardsFromHand(count, "discard two cards", g)
-							for _, c := range chosen {
-								g.PlayerDiscard(p, c.ID())
-							}
-						}
-						// Add {U}{U}{R}{R}{R}.
-						p.ManaPool().Add(Blue, 2)
-						p.ManaPool().Add(Red, 3)
 						return nil
 					},
 				),

@@ -65,10 +65,7 @@ func (zs *ZoneSystem) clone(ctx *gameCloneContext) ZoneSystem {
 			if snapshot == nil {
 				continue
 			}
-			copied := *snapshot
-			copied.Snapshot = ctx.permanent(snapshot.Snapshot)
-			copied.combatOpponents = slices.Clone(snapshot.combatOpponents)
-			clone.lki[id] = &copied
+			clone.lki[id] = ctx.cloneLKI(snapshot)
 		}
 	}
 
@@ -87,6 +84,17 @@ func (zs *ZoneSystem) clone(ctx *gameCloneContext) ZoneSystem {
 	}
 
 	return clone
+}
+
+func (ctx *gameCloneContext) cloneLKI(snapshot *PermanentLKI) *PermanentLKI {
+	if snapshot == nil {
+		return nil
+	}
+	cloned := *snapshot
+	cloned.Snapshot = ctx.permanent(snapshot.Snapshot)
+	cloned.combatOpponents = slices.Clone(snapshot.combatOpponents)
+	cloned.previous = ctx.cloneLKI(snapshot.previous)
+	return &cloned
 }
 
 // Battlefield returns the raw battlefield permanents slice.
@@ -477,6 +485,10 @@ func (zs *ZoneSystem) CaptureLKI(p *Permanent, g GameReader) {
 		owner = p.ControllerID()
 	}
 	snap := newGameCloneContext().permanent(p)
+	previous := zs.lki[p.ID()]
+	if previous != nil && previous.Snapshot != nil && previous.Snapshot.incarnationID == p.incarnationID {
+		previous = previous.previous
+	}
 	zs.lki[p.ID()] = &PermanentLKI{
 		ID:        p.ID(),
 		Name:      p.Name(),
@@ -485,6 +497,7 @@ func (zs *ZoneSystem) CaptureLKI(p *Permanent, g GameReader) {
 		Toughness: p.CurrentToughness(g),
 		IsToken:   isToken,
 		Snapshot:  snap,
+		previous:  previous,
 	}
 }
 
@@ -494,6 +507,15 @@ func (zs *ZoneSystem) LKI(id uuid.UUID) *PermanentLKI {
 		return nil
 	}
 	return zs.lki[id]
+}
+
+func (zs *ZoneSystem) lkiForIncarnation(id, incarnation uuid.UUID) *PermanentLKI {
+	for snapshot := zs.lki[id]; snapshot != nil; snapshot = snapshot.previous {
+		if snapshot.Snapshot != nil && snapshot.Snapshot.incarnationID == incarnation {
+			return snapshot
+		}
+	}
+	return nil
 }
 
 // LKIAbilities returns the captured runtime-abilities of an object from LKI.

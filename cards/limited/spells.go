@@ -331,12 +331,6 @@ func registerSpells() {
 
 	// ===== GREEN SPELLS =====
 
-	Register("Regrowth", func() *Card {
-		return NewSorcery("Regrowth", "{1}{G}",
-			NewTargetedSpell(TargetCardInYourGraveyard(), ReturnFromGraveyardToHandTarget()),
-		)
-	})
-
 	Register("Hurricane", func() *Card {
 		return NewSorcery("Hurricane", "{X}{G}",
 			NewSpellAbility(CompositeEffects(
@@ -390,15 +384,6 @@ func registerSpells() {
 				DealDamage(Fixed(4)),
 				DealDamageToPlayers(Fixed(2), SelectController()),
 			)),
-		)
-	})
-
-	// Tunnel {R}
-	// Instant
-	// Destroy target Wall. It can't be regenerated.
-	Register("Tunnel", func() *Card {
-		return NewInstant("Tunnel", "{R}",
-			NewTargetedSpell(TargetCreature(HasSubType("Wall")), DestroyTargetNoRegen()),
 		)
 	})
 

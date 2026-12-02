@@ -8,15 +8,26 @@ import (
 )
 
 func compileTriggerRule(node taggedNode) (mage.Ability, error) {
-	args, err := node.tuple(2)
+	count := 2
+	if node.Tag == "TriggerI" {
+		count = 3
+	}
+	args, err := node.tuple(count)
 	if err != nil {
 		return nil, err
 	}
-	spec, selfEntry, err := compileTrigger(args[0], node.argPath(0))
+	spec, scope, err := compileTrigger(args[0], node.argPath(0))
 	if err != nil {
 		return nil, err
 	}
-	target, effects, err := compileActions(args[1], node.argPath(1), compileScope{selfEntry: selfEntry})
+	var condition mage.ObjectFilter
+	if count == 3 {
+		condition, err = compileInterveningSourceFilter(args[1], node.argPath(1), scope)
+		if err != nil {
+			return nil, err
+		}
+	}
+	target, effects, err := compileActions(args[count-1], node.argPath(count-1), scope)
 	if err != nil {
 		return nil, err
 	}
@@ -24,91 +35,116 @@ func compileTriggerRule(node taggedNode) (mage.Ability, error) {
 	if target != nil {
 		parts = append(parts, mage.WithTarget(target))
 	}
-	return mage.NewTriggeredAbility(spec, parts...), nil
+	trigger := mage.NewTriggeredAbility(spec, parts...)
+	if count == 3 {
+		trigger.WithInterveningSourceFilter(condition)
+	}
+	return trigger, nil
 }
 
-func compileTrigger(raw json.RawMessage, path string) (mage.TriggerSpec, bool, error) {
+func compileInterveningSourceFilter(raw json.RawMessage, path string, scope compileScope) (mage.ObjectFilter, error) {
+	node, err := expectTag(raw, "_Condition", "PermanentPassesFilter", path)
+	if err != nil {
+		return mage.ObjectFilter{}, err
+	}
+	args, err := node.tuple(2)
+	if err != nil {
+		return mage.ObjectFilter{}, err
+	}
+	if err := requireNullaryTag(args[0], "_Permanent", "ThisPermanent", node.argPath(0)); err != nil {
+		return mage.ObjectFilter{}, err
+	}
+	return compileObjectFilter(args[1], "_Permanents", node.argPath(1), scope)
+}
+
+func compileTrigger(raw json.RawMessage, path string) (mage.TriggerSpec, compileScope, error) {
+	var scope compileScope
 	node, err := decodeTaggedNode(raw, "_Trigger", path)
 	if err != nil {
-		return nil, false, err
+		return nil, scope, err
 	}
 	switch node.Tag {
 	case "WhenAPermanentEntersTheBattlefield", "WhenAPermanentDies":
 		subject, err := decodeTaggedNode(node.Args, "_Permanents", node.argsPath())
 		if err != nil {
-			return nil, false, err
+			return nil, scope, err
 		}
 		filter, err := compileFilterNode(subject, compileScope{})
 		if err != nil {
-			return nil, false, err
+			return nil, scope, err
 		}
 		if node.Tag == "WhenAPermanentDies" {
-			return mage.WhenPermanentDies(filter), false, nil
+			return mage.WhenPermanentDies(filter), scope, nil
 		}
-		selfEntry := subject.Tag == "SinglePermanent" &&
+		scope.selfEntry = subject.Tag == "SinglePermanent" &&
 			requireNullaryTag(subject.Args, "_Permanent", "ThisPermanent", subject.argsPath()) == nil
-		return mage.WhenPermanentEntersBattlefield(filter), selfEntry, nil
+		return mage.WhenPermanentEntersBattlefield(filter), scope, nil
 	case "WhenAPlayerCastsASpell":
 		args, err := node.tuple(2)
 		if err != nil {
-			return nil, false, err
+			return nil, scope, err
 		}
-		who, err := decodeTaggedNode(args[0], "_Players", node.argPath(0))
+		players, err := compileTriggerPlayers(args[0], node.argPath(0))
 		if err != nil {
-			return nil, false, err
-		}
-		var players mage.PlayerSelector
-		switch who.Tag {
-		case "AnyPlayer":
-			if err := who.rejectArgs(); err != nil {
-				return nil, false, err
-			}
-			players = mage.SelectEachPlayer()
-		case "SinglePlayer":
-			if err := requireNullaryTag(who.Args, "_Player", "You", who.argsPath()); err != nil {
-				return nil, false, err
-			}
-			players = mage.SelectController()
-		default:
-			return nil, false, who.unsupported()
+			return nil, scope, err
 		}
 		filter, err := compileObjectFilter(args[1], "_Spells", node.argPath(1), compileScope{})
 		if err != nil {
-			return nil, false, err
+			return nil, scope, err
 		}
-		return mage.WhenPlayerCastsSpell(players, filter), false, nil
-	case "AtTheBeginningOfAPlayersUpkeep":
-		if err := requireControllerPlayers(node.Args, node.argsPath()); err != nil {
-			return nil, false, err
+		return mage.WhenPlayerCastsSpell(players, filter), compileScope{eventPlayer: true, eventSpell: true}, nil
+	case "AtTheBeginningOfAPlayersUpkeep", "AtTheBeginningOfAPlayersDrawStep", "AtTheBeginningOfAPlayersEndStep":
+		players, err := compileTriggerPlayers(node.Args, node.argsPath())
+		if err != nil {
+			return nil, scope, err
 		}
-		return mage.AtBeginningOfUpkeep(mage.SelectController()), false, nil
+		scope.eventPlayer = true
+		switch node.Tag {
+		case "AtTheBeginningOfAPlayersUpkeep":
+			return mage.AtBeginningOfUpkeep(players), scope, nil
+		case "AtTheBeginningOfAPlayersDrawStep":
+			return mage.AtBeginningOfDrawStep(players), scope, nil
+		default:
+			return mage.AtBeginningOfEndStep(players), scope, nil
+		}
 	case "Or":
 		children, err := node.nonemptyArgs("expected at least one trigger")
 		if err != nil {
-			return nil, false, err
+			return nil, scope, err
 		}
 		specs := make([]mage.TriggerSpec, len(children))
-		selfEntry := true
+		scope = compileScope{selfEntry: true, eventPlayer: true, eventSpell: true}
 		for i, child := range children {
-			spec, entry, err := compileTrigger(child, node.argPath(i))
+			spec, childScope, err := compileTrigger(child, node.argPath(i))
 			if err != nil {
-				return nil, false, err
+				return nil, scope, err
 			}
 			specs[i] = spec
-			selfEntry = selfEntry && entry
+			scope.selfEntry = scope.selfEntry && childScope.selfEntry
+			scope.eventPlayer = scope.eventPlayer && childScope.eventPlayer
+			scope.eventSpell = scope.eventSpell && childScope.eventSpell
 		}
-		return mage.TriggerOr(specs...), selfEntry, nil
+		return mage.TriggerOr(specs...), scope, nil
 	default:
-		return nil, false, node.unsupported()
+		return nil, scope, node.unsupported()
 	}
 }
 
-func compileOptionalPaymentCost(payment taggedNode) (*mage.ManaCostPayment, error) {
-	costNode, err := expectTag(payment.Args, "_Cost", "PayMana", payment.argsPath())
+func compileTriggerPlayers(raw json.RawMessage, path string) (mage.PlayerSelector, error) {
+	node, err := decodeTaggedNode(raw, "_Players", path)
 	if err != nil {
 		return nil, err
 	}
-	return compileManaPayment(costNode)
+	switch node.Tag {
+	case "AnyPlayer":
+		return mage.SelectEachPlayer(), node.rejectArgs()
+	case "Opponent":
+		return mage.SelectEachOpponent(), node.rejectArgs()
+	case "SinglePlayer":
+		return mage.SelectController(), requireNullaryTag(node.Args, "_Player", "You", node.argsPath())
+	default:
+		return nil, node.unsupported()
+	}
 }
 
 func compilePaymentBranch(branch taggedNode, scope compileScope) (mage.Effect, error) {

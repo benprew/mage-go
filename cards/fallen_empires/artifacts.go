@@ -3,7 +3,6 @@ package fallen_empires
 import (
 	"uuid"
 
-	"github.com/benprew/mage-go/pkg/mage/core"
 	. "github.com/benprew/mage-go/pkg/mage/dsl"
 )
 
@@ -101,69 +100,6 @@ func registerArtifacts() {
 				WithCost(Tap()),
 				WithCost(DiscardRandomCost(1)),
 				WithTarget(TargetCreature()),
-			),
-		)
-	}))
-
-	// Elven Lyre {2}
-	// Artifact
-	// {1}, {T}, Sacrifice this artifact: Target creature gets +2/+2 until end of turn.
-	Register("Elven Lyre", withExpansion(func() *Card {
-		return NewArtifact("Elven Lyre", "{2}",
-			WithActivatedAbility(
-				Boost(Fixed(2), Fixed(2)),
-				GenericCost(1),
-				WithCost(Tap()),
-				WithCost(SacrificeSourceCost()),
-				WithTarget(TargetCreature()),
-			),
-		)
-	}))
-
-	// Implements of Sacrifice {2}
-	// Artifact
-	// {1}, {T}, Sacrifice this artifact: Add two mana of any one color.
-	Register("Implements of Sacrifice", withExpansion(func() *Card {
-		return NewArtifact("Implements of Sacrifice", "{2}",
-			WithActivatedAbility(
-				AddAnyMana(2, core.Colorless),
-				GenericCost(1),
-				WithCost(Tap()),
-				WithCost(SacrificeSourceCost()),
-			),
-		)
-	}))
-
-	// Ring of Renewal {5}
-	// Artifact
-	// {5}, {T}: Discard a card at random, then draw two cards.
-	// TODO: convert to pipeline — needs DiscardRandom targeting controller (not opponent) + DrawCards step
-	Register("Ring of Renewal", withExpansion(func() *Card {
-		return NewArtifact("Ring of Renewal", "{5}",
-			WithActivatedAbility(
-				FuncEffect(
-					"discard a card at random, then draw two cards",
-					EffectProperties{Outcome: OutcomeBenefit, DrawCount: 2},
-					func(g *Game, sourceID, controller uuid.UUID, targets []uuid.UUID) error {
-						p := g.GetPlayer(controller)
-						if p == nil {
-							return nil
-						}
-						// Discard a card at random
-						hand := p.Hand()
-						if len(hand) > 0 {
-							idx := g.RandIntn(len(hand))
-							p.DiscardCard(hand[idx].ID())
-						}
-						// Then draw two cards
-						for range 2 {
-							g.PlayerDrawCard(p)
-						}
-						return nil
-					},
-				),
-				GenericCost(5),
-				WithCost(Tap()),
 			),
 		)
 	}))

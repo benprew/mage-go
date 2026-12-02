@@ -15,18 +15,6 @@ func init() {
 func registerCreatures() {
 	// ===== WHITE CREATURES =====
 
-	Register("Northern Paladin", func() *Card {
-		return NewCreature("Northern Paladin", "{2}{W}{W}", 3, 3,
-			WithSubTypes("Human", "Knight"),
-			WithActivatedAbility(
-				DestroyTargetPermanent(),
-				ManaCostOf("{W}{W}"),
-				WithCost(Tap()),
-				WithTarget(TargetPermanent(HasColorFilter(Black))),
-			),
-		)
-	})
-
 	// ===== BLUE CREATURES =====
 
 	Register("Pirate Ship", func() *Card {
@@ -95,18 +83,6 @@ func registerCreatures() {
 			// P/T equal to number of Plague Rats on the battlefield
 			WithStaticAbility(
 				PTEqualsCount(Named("Plague Rats")),
-			),
-		)
-	})
-
-	Register("Royal Assassin", func() *Card {
-		return NewCreature("Royal Assassin", "{1}{B}{B}", 1, 1,
-			WithSubTypes("Human", "Assassin"),
-			// {T}: Destroy target tapped creature
-			WithActivatedAbility(
-				DestroyTarget(),
-				Tap(),
-				WithTarget(TargetCreature(IsTapped)),
 			),
 		)
 	})
@@ -225,20 +201,6 @@ func registerCreatures() {
 	})
 
 	// ===== GREEN CREATURES =====
-
-	Register("Force of Nature", func() *Card {
-		return NewCreature("Force of Nature", "{2}{G}{G}{G}{G}", 8, 8,
-			WithSubTypes("Elemental"),
-			WithKeyword(Trample),
-			// At the beginning of your upkeep, Force of Nature deals 8 damage to you
-			// unless you pay {G}{G}{G}{G}.
-			WithAbility(NewTriggered(EvtUpkeep, false, UnlessTargetPays(
-				SelectController(), ManaCostOf("{G}{G}{G}{G}"),
-				"pay {G}{G}{G}{G} or Force of Nature deals 8 damage to you",
-				DealDamageToPlayers(Fixed(8), SelectController()),
-			)).SetConditionData(EventPlayerIsController{})),
-		)
-	})
 
 	Register("Fungusaur", func() *Card {
 		return NewCreature("Fungusaur", "{3}{G}", 2, 2,
@@ -510,20 +472,6 @@ func registerCreatures() {
 			// be dealt to you is dealt to Veteran Bodyguard instead.
 			WithStaticAbility(
 				BodyguardContinuous(),
-			),
-		)
-	})
-
-	// Dwarven Demolition Team {2}{R}
-	// Creature — Dwarf 1/1
-	// {T}: Destroy target Wall.
-	Register("Dwarven Demolition Team", func() *Card {
-		return NewCreature("Dwarven Demolition Team", "{2}{R}", 1, 1,
-			WithSubTypes("Dwarf"),
-			WithActivatedAbility(
-				DestroyTarget(),
-				Tap(),
-				WithTarget(TargetCreature(HasSubType("Wall"))),
 			),
 		)
 	})

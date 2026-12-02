@@ -31,7 +31,7 @@ func (s eventTriggerSpec) MatchesEvent(evt *GameEvent, ctx AbilityContext, g Gam
 	if s.players != nil && !slices.Contains(s.players.Select(filterEffectContext(ctx, g)), evt.PlayerID) {
 		return false
 	}
-	if s.event == EvtUpkeep || s.event == EvtEndStep {
+	if s.event == EvtUpkeep || s.event == EvtDrawStep || s.event == EvtEndStep {
 		return true
 	}
 	if s.spell {
@@ -70,6 +70,11 @@ func WhenPlayerCastsSpell(player PlayerSelector, spell ObjectFilter) TriggerSpec
 // AtBeginningOfUpkeep tests the active player at upkeep.
 func AtBeginningOfUpkeep(player PlayerSelector) TriggerSpec {
 	return eventTriggerSpec{event: EvtUpkeep, players: player}
+}
+
+// AtBeginningOfDrawStep tests the active player at the draw step.
+func AtBeginningOfDrawStep(player PlayerSelector) TriggerSpec {
+	return eventTriggerSpec{event: EvtDrawStep, players: player}
 }
 
 // AtBeginningOfEndStep tests the active player at the end step.

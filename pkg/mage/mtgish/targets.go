@@ -198,14 +198,21 @@ func compileFilterNode(node taggedNode, scope compileScope) (mage.ObjectFilter, 
 			return mage.ObjectFilter{}, err
 		}
 		return mage.ObjectHasCounter(counter), nil
-	case "IsUntapped":
+	case "IsTapped", "IsUntapped":
 		if family != "_Permanents" {
 			return mage.ObjectFilter{}, node.unsupported()
 		}
 		if err := node.rejectArgs(); err != nil {
 			return mage.ObjectFilter{}, err
 		}
+		if node.Tag == "IsTapped" {
+			return mage.IsTapped, nil
+		}
 		return mage.ObjectIsUntapped(), nil
+	case "IsAttacking":
+		if family == "_Permanents" {
+			return mage.IsAttacking, node.rejectArgs()
+		}
 	}
 	return mage.ObjectFilter{}, node.unsupported()
 }
@@ -255,6 +262,43 @@ func compilePlayer(raw json.RawMessage, path string, scope compileScope) (mage.P
 			return nil, err
 		}
 		return mage.TargetGroup(0), nil
+	case "Trigger_ThatPlayer":
+		if !scope.eventPlayer {
+			return nil, node.errorAt(node.path, InvalidInput, "no triggering player in this ability")
+		}
+		return mage.EventPlayer(), node.rejectArgs()
+	case "ControllerOfTargetSpell":
+		if err := scope.requireTarget(node, "TargetSpell"); err != nil {
+			return nil, err
+		}
+		return mage.SpellController(mage.TargetGroup(0)), nil
+	case "ControllerOfSpell":
+		spell, err := compileSpell(node.Args, node.argsPath(), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.SpellController(spell), nil
+	default:
+		return nil, node.unsupported()
+	}
+}
+
+func compileSpell(raw json.RawMessage, path string, scope compileScope) (mage.ObjectSelector, error) {
+	node, err := decodeTaggedNode(raw, "_Spell", path)
+	if err != nil {
+		return nil, err
+	}
+	switch node.Tag {
+	case "Ref_TargetSpell":
+		if err := scope.requireTarget(node, "TargetSpell"); err != nil {
+			return nil, err
+		}
+		return mage.TargetGroup(0), nil
+	case "Trigger_ThatSpell":
+		if !scope.eventSpell {
+			return nil, node.errorAt(node.path, InvalidInput, "no triggering spell in this ability")
+		}
+		return mage.EventSpell(), node.rejectArgs()
 	default:
 		return nil, node.unsupported()
 	}

@@ -55,23 +55,6 @@ func thrivingLand(name string, onColor Color) *Card {
 
 func registerLands() {
 
-	// Buried Ruin
-	// Land
-	// {T}: Add {C}.
-	// {2}, {T}, Sacrifice this land: Return target artifact card from your graveyard to your hand.
-	Register("Buried Ruin", func() *Card {
-		return NewLand("Buried Ruin",
-			WithManaAbility(Colorless),
-			WithActivatedAbility(
-				ReturnFromGraveyardToHandTarget(),
-				GenericCost(2),
-				WithCost(Tap()),
-				WithCost(SacrificeSourceCost()),
-				WithTarget(TargetCardInYourGraveyard(IsArtifactCard)),
-			),
-		)
-	})
-
 	// Phyrexian Tower
 	// Legendary Land
 	// {T}: Add {C}.
@@ -84,22 +67,6 @@ func registerLands() {
 				AddMana(Black, 2),
 				Tap(),
 				WithCost(SacrificeCreatureCost()),
-			),
-		)
-	})
-
-	// Riptide Laboratory
-	// Land
-	// {T}: Add {C}.
-	// {1}{U}, {T}: Return target Wizard you control to its owner's hand.
-	Register("Riptide Laboratory", func() *Card {
-		return NewLand("Riptide Laboratory",
-			WithManaAbility(Colorless),
-			WithActivatedAbility(
-				ReturnToHandTarget(),
-				ManaCostOf("{1}{U}"),
-				WithCost(Tap()),
-				WithTarget(TargetCreatureYouControl(HasSubType("Wizard"))),
 			),
 		)
 	})
