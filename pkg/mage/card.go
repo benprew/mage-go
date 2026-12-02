@@ -556,15 +556,16 @@ func NewEquipment(name, cost string, opts ...CardOption) *Card {
 
 // Permanent represents a card on the battlefield.
 type Permanent struct {
-	Card               *Card
-	incarnationID      uuid.UUID
-	computedController uuid.UUID
-	baseController     uuid.UUID
-	Tapped             bool
-	PhasedOut          bool // true when phased out (treated as though it doesn't exist)
-	Damage             int
-	deathtouchDamage   bool
-	worldSince         uint64
+	Card                *Card
+	incarnationID       uuid.UUID
+	computedController  uuid.UUID
+	baseController      uuid.UUID
+	Tapped              bool
+	PhasedOut           bool // true when phased out (treated as though it doesn't exist)
+	PhasedOutIndirectly bool // true when phased out indirectly with its host (CR 702.26g)
+	Damage              int
+	deathtouchDamage    bool
+	worldSince          uint64
 	// Counters is a fixed-size array indexed by CounterType, so cloning a
 	// Permanent is a memcpy instead of a map allocation. Absent counters are
 	// zero. To iterate, loop over [0, NumCounters) and skip zeros.
@@ -830,6 +831,12 @@ func (p *Permanent) CanBeTargetedBy(source *Card, sourceController uuid.UUID, g 
 	// "Can't be targeted by abilities from artifact sources" (Artifact Ward).
 	if source != nil && source.HasType(TypeArtifact) && p.HasAttr(AttrCantBeTargetedByArtifacts) {
 		return false
+	}
+	// "Can't be the target of spells" (Dense Foliage).
+	if p.HasAttr(AttrCantBeTargetedBySpells) && g != nil && source != nil {
+		if source.HasType(TypeInstant) || source.HasType(TypeSorcery) || g.FindPermanent(source.ID()) == nil {
+			return false
+		}
 	}
 	// "Can't be the target of spells unless it attacked or blocked this turn" (Lurker).
 	if p.HasAttr(AttrCantBeTargetedBySpellsUnlessAttackedOrBlocked) && g != nil && !g.PermanentAttackedOrBlockedThisTurn(p.ID()) {

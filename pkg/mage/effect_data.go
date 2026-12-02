@@ -38,7 +38,12 @@ type EffectContext struct {
 }
 
 func (ctx *EffectContext) abilityContext() AbilityContext {
-	ability := AbilityContext{SourceID: ctx.SourceID, Controller: ctx.Controller}
+	ability := AbilityContext{
+		SourceID:     ctx.SourceID,
+		Controller:   ctx.Controller,
+		targetGroups: ctx.TargetGroups,
+		triggerEvent: ctx.TriggerEvent,
+	}
 	if ctx.SourcePerm != nil {
 		ability.sourceIncarnation = ctx.SourcePerm.incarnationID
 	}

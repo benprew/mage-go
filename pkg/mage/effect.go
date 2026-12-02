@@ -425,6 +425,120 @@ func (v halfRoundUpValue) Resolve(ctx *EffectContext) int {
 }
 func (v halfRoundUpValue) Text() string { return "half " + v.inner.Text() + " rounded up" }
 
+type halfRoundDownValue struct {
+	inner ValueSource
+}
+
+// HalfRoundDown creates a ValueSource returning floor(inner / 2).
+func HalfRoundDown(inner ValueSource) ValueSource { return halfRoundDownValue{inner: inner} }
+func (v halfRoundDownValue) Resolve(ctx *EffectContext) int {
+	return v.inner.Resolve(ctx) / 2
+}
+func (v halfRoundDownValue) Text() string { return "half " + v.inner.Text() + " rounded down" }
+
+type objectStatValue struct {
+	sel  ObjectSelector
+	stat int
+}
+
+const (
+	objectStatPower = iota
+	objectStatToughness
+	objectStatManaValue
+)
+
+// ObjectPower creates a ValueSource that returns the power of the selected object.
+func ObjectPower(sel ObjectSelector) ValueSource {
+	return objectStatValue{sel: sel, stat: objectStatPower}
+}
+
+// ObjectToughness creates a ValueSource that returns the toughness of the selected object.
+func ObjectToughness(sel ObjectSelector) ValueSource {
+	return objectStatValue{sel: sel, stat: objectStatToughness}
+}
+
+// ObjectManaValue creates a ValueSource that returns the mana value of the selected object.
+func ObjectManaValue(sel ObjectSelector) ValueSource {
+	return objectStatValue{sel: sel, stat: objectStatManaValue}
+}
+
+func (v objectStatValue) Resolve(ctx *EffectContext) int {
+	if ctx == nil || ctx.Game == nil {
+		return 0
+	}
+	ids := v.sel.Select(ctx)
+	if len(ids) == 0 {
+		return 0
+	}
+	view := ctx.Game.LookupObject(ids[0])
+	if view == nil {
+		return 0
+	}
+	switch v.stat {
+	case objectStatToughness:
+		return view.ViewToughness()
+	case objectStatManaValue:
+		return view.ViewManaValue()
+	default:
+		return view.ViewPower()
+	}
+}
+
+func (v objectStatValue) Text() string {
+	switch v.stat {
+	case objectStatToughness:
+		return v.sel.Text() + "'s toughness"
+	case objectStatManaValue:
+		return v.sel.Text() + "'s mana value"
+	default:
+		return v.sel.Text() + "'s power"
+	}
+}
+
+type playerHandSizeValue struct {
+	player PlayerSelector
+}
+
+// PlayerHandSize returns the total number of cards in the selected players' hands.
+func PlayerHandSize(player PlayerSelector) ValueSource {
+	return playerHandSizeValue{player: player}
+}
+
+func (v playerHandSizeValue) Resolve(ctx *EffectContext) int {
+	if ctx == nil || ctx.Game == nil {
+		return 0
+	}
+	total := 0
+	for _, pid := range v.player.Select(ctx) {
+		if p := ctx.Game.GetPlayer(pid); p != nil {
+			total += len(p.Hand())
+		}
+	}
+	return total
+}
+
+func (v playerHandSizeValue) Text() string {
+	return "the number of cards in " + v.player.Text() + "'s hand"
+}
+
+type sacrificedPowerValue struct{}
+
+// SacrificedPower returns the power of the permanent last sacrificed as a cost.
+func SacrificedPower() ValueSource { return sacrificedPowerValue{} }
+
+func (sacrificedPowerValue) Resolve(ctx *EffectContext) int {
+	if ctx == nil || ctx.Game == nil {
+		return 0
+	}
+	snap := ctx.Game.LastSacrificed()
+	if snap == nil {
+		return 0
+	}
+	return snap.Power
+}
+
+func (sacrificedPowerValue) Text() string { return "the sacrificed creature's power" }
+
 // countBattlefieldValue is a ValueSource that counts permanents on the battlefield.
 // If who is nil, all permanents are counted regardless of controller.
 type countBattlefieldValue struct {

@@ -2,6 +2,7 @@ package mage
 
 import (
 	"fmt"
+	"slices"
 	"uuid"
 
 	"github.com/benprew/mage-go/pkg/catalog"
@@ -120,6 +121,22 @@ var IsAttacking = LivePermanentFilter("attacking", func(p *Permanent, g GameRead
 var IsBlocking = LivePermanentFilter("blocking", func(p *Permanent, g GameReader) bool {
 	return g.IsBlockingInCombat(p.ID())
 })
+
+// IsBlockingAttacker tests whether combat has the permanent blocking a selected attacker.
+func IsBlockingAttacker(attacker ObjectSelector) ObjectFilter {
+	return ContextObjectFilter("blocking "+attacker.Text(), func(o ObjectView, ctx AbilityContext, g GameReader) bool {
+		if g == nil {
+			return false
+		}
+		for _, atkID := range attacker.Select(filterEffectContext(ctx, g)) {
+			group := g.CombatGroupFor(atkID)
+			if group != nil && slices.Contains(group.BlockerIDs, o.ViewID()) {
+				return true
+			}
+		}
+		return false
+	})
+}
 
 // HasKeywordFilter tests for the given keyword.
 func HasKeywordFilter(kw Keyword) ObjectFilter {

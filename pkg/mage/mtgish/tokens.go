@@ -9,7 +9,7 @@ import (
 	"github.com/benprew/mage-go/pkg/mage/core"
 )
 
-func compileCreateTokens(action taggedNode) (mage.Effect, error) {
+func compileCreateTokens(action taggedNode, scope compileScope) (mage.Effect, error) {
 	args, err := action.tuple(2)
 	if err != nil {
 		return nil, err
@@ -37,18 +37,30 @@ func compileCreateTokens(action taggedNode) (mage.Effect, error) {
 		return nil, err
 	}
 	count := 1
+	var countSource mage.ValueSource
 	if token.Tag == "NumberTokens" {
 		args, err := token.tuple(2)
 		if err != nil {
 			return nil, err
 		}
 		countPath := token.argPath(0)
-		count, err = compileInteger(args[0], countPath)
+		countNode, err := decodeTaggedNode(args[0], "_GameNumber", countPath)
 		if err != nil {
 			return nil, err
 		}
-		if count <= 0 {
-			return nil, token.errorAt(countPath, InvalidInput, "token count must be positive")
+		if countNode.Tag == "Integer" {
+			count, err = countNode.integerArg()
+			if err != nil {
+				return nil, err
+			}
+			if count <= 0 {
+				return nil, token.errorAt(countPath, InvalidInput, "token count must be positive")
+			}
+		} else {
+			countSource, err = compileValueSource(args[0], countPath, scope)
+			if err != nil {
+				return nil, err
+			}
 		}
 		token, err = decodeTaggedNode(args[1], family, token.argPath(1))
 		if err != nil {
@@ -57,6 +69,9 @@ func compileCreateTokens(action taggedNode) (mage.Effect, error) {
 	}
 	switch token.Tag {
 	case "TreasureToken", "FoodToken":
+		if countSource != nil {
+			return nil, token.errorAt(token.path, UnsupportedConstruct, "dynamic token count is only supported for creature tokens")
+		}
 		if err := token.rejectArgs(); err != nil {
 			return nil, err
 		}
@@ -65,15 +80,15 @@ func compileCreateTokens(action taggedNode) (mage.Effect, error) {
 		}
 		return mage.CreateFoodTokens(count), nil
 	case "TokenWithPT":
-		return compileCreatureToken(token, count, false)
+		return compileCreatureToken(token, count, countSource, false)
 	case "NamedTokenWithPT":
-		return compileCreatureToken(token, count, true)
+		return compileCreatureToken(token, count, countSource, true)
 	default:
 		return nil, token.unsupported()
 	}
 }
 
-func compileCreatureToken(token taggedNode, count int, named bool) (mage.Effect, error) {
+func compileCreatureToken(token taggedNode, count int, countSource mage.ValueSource, named bool) (mage.Effect, error) {
 	var offset int
 	if named {
 		offset = 1
@@ -156,6 +171,9 @@ func compileCreatureToken(token taggedNode, count int, named bool) (mage.Effect,
 	abilities, err := compileKeywordList(rules, abilitiesPath)
 	if err != nil {
 		return nil, err
+	}
+	if countSource != nil {
+		return mage.CreateColoredTokensCount(countSource, name, power, toughness, colors, types, subtypes, abilities...), nil
 	}
 	return mage.CreateColoredTokens(count, name, power, toughness, colors, types, subtypes, abilities...), nil
 }

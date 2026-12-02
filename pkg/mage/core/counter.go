@@ -41,6 +41,7 @@ const (
 
 	// Generic P/T counters
 	P1P2 // +1/+2 (Armor Thrull)
+	P2P2 // +2/+2 (Chimera)
 	M2M2 // -2/-2 (Ebon Praetor)
 	M0M1 // -0/-1 (Takklemaggot, Lesser Werewolf)
 	M0M2 // -0/-2 (Spirit Shackle)
@@ -127,6 +128,8 @@ func (ct CounterType) String() string {
 		return "Vitality"
 	case P1P2:
 		return "+1/+2"
+	case P2P2:
+		return "+2/+2"
 	case M2M2:
 		return "-2/-2"
 	case M0M1:
@@ -159,7 +162,7 @@ func (ct CounterType) PowerBoost() int {
 	switch ct {
 	case P1P1, P1P0, P1P2:
 		return 1
-	case P2P0:
+	case P2P0, P2P2:
 		return 2
 	case M1M1:
 		return -1
@@ -175,7 +178,7 @@ func (ct CounterType) ToughnessBoost() int {
 	switch ct {
 	case P1P1, P0P1:
 		return 1
-	case P1P2, P0P2:
+	case P1P2, P0P2, P2P2:
 		return 2
 	case M1M1:
 		return -1

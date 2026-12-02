@@ -8,11 +8,18 @@ import (
 )
 
 func compileDamageSourceChoice(choice taggedNode) (core.Color, error) {
-	filter, err := expectTag(choice.Args, "_DamageSources", "IsColor", choice.argsPath())
+	filter, err := decodeTaggedNode(choice.Args, "_DamageSources", choice.argsPath())
 	if err != nil {
 		return 0, err
 	}
-	return compileColor(filter.Args, filter.argsPath())
+	switch filter.Tag {
+	case "AnyDamageSource":
+		return core.AnyColor, filter.rejectArgs()
+	case "IsColor":
+		return compileColor(filter.Args, filter.argsPath())
+	default:
+		return 0, filter.unsupported()
+	}
 }
 
 func validateSourcePrevention(prevention taggedNode) error {
@@ -93,12 +100,13 @@ func compileSingleDamageRecipient(raw json.RawMessage, path string, scope compil
 	}
 }
 
-func compileCombatPrevention(node taggedNode) (mage.Effect, error) {
+func compileCombatPrevention(node taggedNode, scope compileScope) (mage.Effect, error) {
 	args, err := node.tuple(3)
 	if err != nil {
 		return nil, err
 	}
-	if err := requireNullaryTag(args[0], "_EventPreventDamage", "CombatDamageWouldBeDealt", node.argPath(0)); err != nil {
+	event, err := decodeTaggedNode(args[0], "_EventPreventDamage", node.argPath(0))
+	if err != nil {
 		return nil, err
 	}
 	if err := requirePreventThatDamage(node, args[1], node.argPath(1)); err != nil {
@@ -107,7 +115,18 @@ func compileCombatPrevention(node taggedNode) (mage.Effect, error) {
 	if err := requireNullaryTag(args[2], "_Expiration", "UntilEndOfTurn", node.argPath(2)); err != nil {
 		return nil, err
 	}
-	return mage.PreventAllCombatDamage(), nil
+	switch event.Tag {
+	case "CombatDamageWouldBeDealt":
+		return mage.PreventAllCombatDamage(), event.rejectArgs()
+	case "CombatDamageWouldBeDealtByCreature":
+		perm, err := compilePermanent(event.Args, event.argsPath(), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.PreventCombatDamageByObjects(perm), nil
+	default:
+		return nil, event.unsupported()
+	}
 }
 
 func requirePreventThatDamage(prevention taggedNode, raw json.RawMessage, path string) error {

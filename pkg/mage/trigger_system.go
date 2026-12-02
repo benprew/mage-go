@@ -74,6 +74,7 @@ type createDelayedTriggerEffect struct {
 	eventType       EventType
 	effects         []Effect
 	matchController bool
+	remember        ObjectSelector
 }
 
 // CreateDelayedTrigger creates an effect that registers a one-shot delayed trigger.
@@ -82,6 +83,16 @@ func CreateDelayedTrigger(eventType EventType, effects []Effect, matchController
 		eventType:       eventType,
 		effects:         append([]Effect(nil), effects...),
 		matchController: matchController,
+	}
+}
+
+// CreateDelayedTriggerForObject creates a delayed trigger that retains the selected object.
+func CreateDelayedTriggerForObject(eventType EventType, effects []Effect, matchController bool, remember ObjectSelector) Effect {
+	return &createDelayedTriggerEffect{
+		eventType:       eventType,
+		effects:         append([]Effect(nil), effects...),
+		matchController: matchController,
+		remember:        remember,
 	}
 }
 
@@ -98,6 +109,11 @@ func (e *createDelayedTriggerEffect) Apply(ctx *EffectContext) error {
 	}
 	if e.matchController {
 		dt.MatchPlayerID = ctx.Controller
+	}
+	if e.remember != nil {
+		if ids := e.remember.Select(ctx); len(ids) > 0 {
+			dt.TargetID = ids[0]
+		}
 	}
 	ctx.Game.RegisterDelayedTrigger(dt)
 	return nil

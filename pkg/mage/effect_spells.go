@@ -173,17 +173,18 @@ const (
 
 // createTokenEffect creates one or more tokens on the battlefield.
 type createTokenEffect struct {
-	name       string
-	power      int
-	toughness  int
-	types      []CardType
-	subTypes   []string
-	keywords   []Keyword
-	colors     []Color
-	abilities  []Ability
-	count      int
-	entryMode  tokenEntryMode
-	predefined bool
+	name        string
+	power       int
+	toughness   int
+	types       []CardType
+	subTypes    []string
+	keywords    []Keyword
+	colors      []Color
+	abilities   []Ability
+	count       int
+	countSource ValueSource
+	entryMode   tokenEntryMode
+	predefined  bool
 }
 
 // CreateToken creates an effect that puts a token creature onto the battlefield.
@@ -224,6 +225,20 @@ func CreateColoredTokens(count int, name string, power, toughness int, colors []
 		keywords:  slices.Clone(keywords),
 		colors:    slices.Clone(colors),
 		count:     count,
+	}
+}
+
+// CreateColoredTokensCount creates a dynamic number of tokens with the supplied characteristics.
+func CreateColoredTokensCount(count ValueSource, name string, power, toughness int, colors []Color, types []CardType, subTypes []string, keywords ...Keyword) Effect {
+	return &createTokenEffect{
+		name:        name,
+		power:       power,
+		toughness:   toughness,
+		types:       slices.Clone(types),
+		subTypes:    slices.Clone(subTypes),
+		keywords:    slices.Clone(keywords),
+		colors:      slices.Clone(colors),
+		countSource: count,
 	}
 }
 
@@ -378,12 +393,19 @@ func ControlChangeTarget() Effect {
 	return GainControl()
 }
 
-// extraTurnEffect gives the controller an extra turn.
-type extraTurnEffect struct{}
+// extraTurnEffect gives a player an extra turn.
+type extraTurnEffect struct {
+	player PlayerSelector
+}
 
 // ExtraTurn creates an effect that gives the controller an extra turn (e.g. Time Walk).
 func ExtraTurn() Effect {
 	return &extraTurnEffect{}
+}
+
+// ExtraTurnForPlayer creates an effect that gives the selected player an extra turn.
+func ExtraTurnForPlayer(player PlayerSelector) Effect {
+	return &extraTurnEffect{player: player}
 }
 
 func (e *extraTurnEffect) Text() string { return "take an extra turn after this one" }
@@ -534,7 +556,14 @@ func (e *createTokenEffect) Apply(ctx *EffectContext) error {
 		}
 		ctx.Game.PutTokenOnBattlefieldBlocking(token, ctx.Controller, attackerID)
 	default:
-		ctx.Game.putTokensOnBattlefield(max(1, e.count), e.buildToken, ctx.Controller)
+		count := max(1, e.count)
+		if e.countSource != nil {
+			count = e.countSource.Resolve(ctx)
+			if count <= 0 {
+				return nil
+			}
+		}
+		ctx.Game.putTokensOnBattlefield(count, e.buildToken, ctx.Controller)
 	}
 	return nil
 }
@@ -570,8 +599,14 @@ func (*attachToTargetEffect) Apply(ctx *EffectContext) error {
 	return nil
 }
 
-func (*extraTurnEffect) Apply(ctx *EffectContext) error {
-	ctx.Game.GrantExtraTurn(ctx.Controller)
+func (e *extraTurnEffect) Apply(ctx *EffectContext) error {
+	if e.player == nil {
+		ctx.Game.GrantExtraTurn(ctx.Controller)
+		return nil
+	}
+	for _, pid := range e.player.Select(ctx) {
+		ctx.Game.GrantExtraTurn(pid)
+	}
 	return nil
 }
 

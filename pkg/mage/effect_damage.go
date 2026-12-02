@@ -291,6 +291,29 @@ func PreventCombatDamageToAndByTarget() Effect {
 	return &preventCombatDamageToAndByTargetEffect{}
 }
 
+type preventCombatDamageByObjectsEffect struct {
+	selector ObjectSelector
+}
+
+// PreventCombatDamageByObjects prevents all combat damage dealt by the selected
+// creatures this turn.
+func PreventCombatDamageByObjects(selector ObjectSelector) Effect {
+	return &preventCombatDamageByObjectsEffect{selector: selector}
+}
+
+func (*preventCombatDamageByObjectsEffect) Text() string {
+	return "prevent all combat damage that would be dealt by that creature this turn"
+}
+func (*preventCombatDamageByObjectsEffect) Properties() EffectProperties {
+	return EffectProperties{Outcome: OutcomeDetriment}
+}
+func (e *preventCombatDamageByObjectsEffect) Apply(ctx *EffectContext) error {
+	for _, id := range e.selector.Select(ctx) {
+		ctx.Game.PreventCombatDamageBy(id)
+	}
+	return nil
+}
+
 func (e *preventCombatDamageToAndByTargetEffect) Text() string {
 	return "prevent all combat damage that would be dealt to and dealt by target creature this turn"
 }

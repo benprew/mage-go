@@ -49,6 +49,7 @@ func (g *Game) spellGenericCostAdjustment(controller uuid.UUID, card *Card, targ
 			reduction += max(0, rules.SpellTypeCostReduction(kind))
 		}
 	}
+	increase += applyExternalCostIncreases(g, controller, card)
 	reduction += applySelfCostReductions(g, controller, card, targets, includePossibleReductions)
 	reduction += applyExternalCostReductions(g, controller, card)
 	return increase - reduction

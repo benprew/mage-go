@@ -19,6 +19,8 @@ type AbilityContext struct {
 	SourceID, Controller uuid.UUID
 	AbilityIndex         int
 	sourceIncarnation    uuid.UUID
+	targetGroups         [][]uuid.UUID
+	triggerEvent         *GameEvent
 }
 
 // BaseAbility provides common ability fields.

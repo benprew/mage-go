@@ -14,6 +14,8 @@ type TargetingContext struct {
 	XSpecified bool
 	// StackObjectID identifies the spell or ability that selects the target.
 	StackObjectID uuid.UUID
+	// TriggerEvent carries the triggering event for trigger target filters.
+	TriggerEvent *GameEvent
 }
 
 // ValueComparison retains the operator and value for inspection.

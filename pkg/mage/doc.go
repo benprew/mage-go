@@ -668,9 +668,18 @@
 // graveyard; countered or fizzled spells still go to the graveyard.
 // [FlankingTrigger] implements CR 702.25 with stacked independent triggers.
 // [CumulativeUpkeepTrigger] implements CR 702.24 for mana and life payments.
+// [Phasing] implements CR 702.26 during the controller's untap step, phasing
+// out permanents with phasing and phasing in directly phased-out permanents
+// together with their indirectly phased-out attachments. [PhaseOutObjects]
+// phases out selected permanents directly.
 // [AttachedObject] selects an Aura's attached permanent using live state or LKI.
 // [SearchLibrary] searches, moves matching cards, and shuffles in CR order.
-// [CreateDelayedTrigger] schedules one-shot delayed triggers for later steps.
+// [CreateDelayedTrigger] and [CreateDelayedTriggerForObject] schedule one-shot
+// delayed triggers for later steps, optionally retaining a remembered object.
+// [IncreaseSpellCostStatic], [ReduceSpellCostForPlayersStatic], and
+// [NoMaxHandSizeForPlayers] apply static player-scoped rules per cycle.
+// [RevokeAttrFromMatchingPermanents] removes attributes across matching
+// permanents while on the battlefield.
 // TapForMana checks activation restrictions and records activation counts and
 // events for ActionDefinition mana abilities. Production metadata describes
 // potential output; it does not grant permission to activate an ability.

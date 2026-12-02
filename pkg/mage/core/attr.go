@@ -25,6 +25,7 @@ const (
 	AttrCantActivate                  // permanent's activated abilities (including mana abilities) can't be activated (Linvala, Keeper of Silence)
 	AttrAssignsDamageEqualToToughness // permanent assigns combat damage equal to its toughness rather than its power (Doran the Siege Tower / Assault Formation)
 	AttrCantBeTargetedBySpellsUnlessAttackedOrBlocked
+	AttrCantBeTargetedBySpells
 	AttrDamageCantBePreventedOrRedirected
 	AttrCantBeBlockedByMoreThanOne // permanent can't be blocked by more than one creature
 
@@ -72,6 +73,7 @@ const (
 	Shadow
 	CanBlockShadow
 	Flanking
+	Phasing
 
 	// AttrPrepared marks a permanent as "prepared" (Secrets of Strixhaven custom
 	// keyword). A creature that "enters prepared" gains a sorcery-speed activated
@@ -126,6 +128,7 @@ func IsAbilityAttr(a Attr) bool {
 		AttrCantActivate,
 		AttrAssignsDamageEqualToToughness,
 		AttrCantBeTargetedBySpellsUnlessAttackedOrBlocked,
+		AttrCantBeTargetedBySpells,
 		AttrDamageCantBePreventedOrRedirected,
 		AttrCantBeBlockedByMoreThanOne:
 		return true
@@ -170,6 +173,8 @@ func (a Attr) String() string {
 		return "Assigns Combat Damage Equal to Toughness"
 	case AttrCantBeTargetedBySpellsUnlessAttackedOrBlocked:
 		return "Can't Be Targeted by Spells Unless Attacked or Blocked"
+	case AttrCantBeTargetedBySpells:
+		return "Can't Be Targeted by Spells"
 	case AttrDamageCantBePreventedOrRedirected:
 		return "Damage Can't Be Prevented or Redirected"
 	case AttrCantBeBlockedByMoreThanOne:
@@ -252,6 +257,8 @@ func (a Attr) String() string {
 		return "Can Block Shadow"
 	case Flanking:
 		return "Flanking"
+	case Phasing:
+		return "Phasing"
 	case AttrPrepared:
 		return "Prepared"
 	default:

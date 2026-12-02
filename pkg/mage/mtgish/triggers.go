@@ -70,7 +70,7 @@ func compileTrigger(raw json.RawMessage, path string, aura bool) (mage.TriggerSp
 		return nil, scope, err
 	}
 	switch node.Tag {
-	case "WhenAPermanentEntersTheBattlefield", "WhenAPermanentDies":
+	case "WhenAPermanentEntersTheBattlefield", "WhenAPermanentDies", "WhenAPermanentLeavesTheBattlefield":
 		subject, err := decodeTaggedNode(node.Args, "_Permanents", node.argsPath())
 		if err != nil {
 			return nil, scope, err
@@ -79,19 +79,129 @@ func compileTrigger(raw json.RawMessage, path string, aura bool) (mage.TriggerSp
 		if err != nil {
 			return nil, scope, err
 		}
-		if node.Tag == "WhenAPermanentDies" {
+		scope.eventPermanent = true
+		switch node.Tag {
+		case "WhenAPermanentDies":
 			return mage.WhenPermanentDies(filter), scope, nil
+		case "WhenAPermanentLeavesTheBattlefield":
+			return mage.WhenPermanentLeavesBattlefield(filter), scope, nil
+		default:
+			scope.selfEntry = isSingleThisPermanent(subject)
+			return mage.WhenPermanentEntersBattlefield(filter), scope, nil
 		}
-		scope.selfEntry = subject.Tag == "SinglePermanent" &&
-			requireNullaryTag(subject.Args, "_Permanent", "ThisPermanent", subject.argsPath()) == nil
-		return mage.WhenPermanentEntersBattlefield(filter), scope, nil
-	case "WhenACreatureAttacks":
+	case "WhenAPermanentIsPutIntoAPlayersGraveyard":
+		args, err := node.tuple(2)
+		if err != nil {
+			return nil, scope, err
+		}
+		filter, err := compileObjectFilter(args[0], "_Permanents", node.argPath(0), compileScope{aura: aura})
+		if err != nil {
+			return nil, scope, err
+		}
+		owners, err := compileTriggerPlayers(args[1], node.argPath(1))
+		if err != nil {
+			return nil, scope, err
+		}
+		scope.eventPermanent = true
+		scope.eventGraveyardCard = true
+		return mage.WhenPermanentPutIntoGraveyard(filter, owners), scope, nil
+	case "WhenACreatureAttacks", "WhenACreatureBlocks":
 		filter, err := compileObjectFilter(node.Args, "_Permanents", node.argsPath(), compileScope{aura: aura})
 		if err != nil {
 			return nil, scope, err
 		}
 		scope.eventCreature = true
+		if node.Tag == "WhenACreatureBlocks" {
+			return mage.WhenCreatureBlocks(filter), scope, nil
+		}
+		scope.eventDefendingPlayer = true
 		return mage.WhenCreatureAttacks(filter), scope, nil
+	case "WhenAPlayerPlaysALand":
+		args, err := node.tuple(2)
+		if err != nil {
+			return nil, scope, err
+		}
+		players, err := compileTriggerPlayers(args[0], node.argPath(0))
+		if err != nil {
+			return nil, scope, err
+		}
+		filter, err := compileObjectFilter(args[1], "_Permanents", node.argPath(1), compileScope{aura: aura})
+		if err != nil {
+			return nil, scope, err
+		}
+		scope.eventPlayer = true
+		scope.eventPermanent = true
+		return mage.WhenLandPlayed(players, filter), scope, nil
+	case "WhenACreatureBecomesBlocked", "WhenACreatureAttacksAndIsntBlocked":
+		subject, err := decodeTaggedNode(node.Args, "_Permanents", node.argsPath())
+		if err != nil {
+			return nil, scope, err
+		}
+		if !isSingleThisPermanent(subject) {
+			return nil, scope, subject.errorAt(subject.path, UnsupportedConstruct, "expected ThisPermanent for combat state trigger")
+		}
+		filter, err := compileFilterNode(subject, compileScope{aura: aura})
+		if err != nil {
+			return nil, scope, err
+		}
+		scope.selfCombat = true
+		scope.eventPlayer = true
+		if node.Tag == "WhenACreatureAttacksAndIsntBlocked" {
+			return mage.WhenSourceAttacksAndIsntBlocked(filter), scope, nil
+		}
+		return mage.WhenSourceBecomesBlocked(filter), scope, nil
+	case "WhenACreatureBecomesBlockedByACreature":
+		args, err := node.tuple(2)
+		if err != nil {
+			return nil, scope, err
+		}
+		attackerFilter, err := compileObjectFilter(args[0], "_Permanents", node.argPath(0), compileScope{aura: aura})
+		if err != nil {
+			return nil, scope, err
+		}
+		blockerFilter, err := compileObjectFilter(args[1], "_Permanents", node.argPath(1), compileScope{aura: aura})
+		if err != nil {
+			return nil, scope, err
+		}
+		scope.eventBlockedByPair = true
+		return mage.WhenCreatureBlocksPair(blockerFilter, attackerFilter), scope, nil
+	case "WhenACreatureBlocksACreature":
+		args, err := node.tuple(2)
+		if err != nil {
+			return nil, scope, err
+		}
+		blockerFilter, err := compileObjectFilter(args[0], "_Permanents", node.argPath(0), compileScope{aura: aura})
+		if err != nil {
+			return nil, scope, err
+		}
+		attackerFilter, err := compileObjectFilter(args[1], "_Permanents", node.argPath(1), compileScope{aura: aura})
+		if err != nil {
+			return nil, scope, err
+		}
+		scope.eventBlockerPair = true
+		return mage.WhenCreatureBlocksPair(blockerFilter, attackerFilter), scope, nil
+	case "WhenAPermanentBecomesTheTargetOfASpellOrAbility":
+		args, err := node.tuple(2)
+		if err != nil {
+			return nil, scope, err
+		}
+		filter, err := compileObjectFilter(args[0], "_Permanents", node.argPath(0), compileScope{aura: aura})
+		if err != nil {
+			return nil, scope, err
+		}
+		if err := requireNullaryTag(args[1], "_SpellsAndAbilities", "AnySpellOrAbility", node.argPath(1)); err != nil {
+			return nil, scope, err
+		}
+		scope.eventTargetPermanent = true
+		return mage.WhenPermanentBecomesTarget(filter), scope, nil
+	case "WhenAPermanentIsDealtDamage":
+		filter, err := compileObjectFilter(node.Args, "_Permanents", node.argsPath(), compileScope{aura: aura})
+		if err != nil {
+			return nil, scope, err
+		}
+		scope.eventTargetPermanent = true
+		scope.eventDamageAmount = true
+		return mage.WhenPermanentIsDealtDamage(filter), scope, nil
 	case "WhenAPermanentDealsDamageToAPlayer", "WhenAPermanentDealsCombatDamageToAPlayer":
 		args, err := node.tuple(2)
 		if err != nil {
@@ -142,7 +252,21 @@ func compileTrigger(raw json.RawMessage, path string, aura bool) (mage.TriggerSp
 			return nil, scope, err
 		}
 		specs := make([]mage.TriggerSpec, len(children))
-		scope = compileScope{aura: aura, selfEntry: true, eventPlayer: true, eventDamagePlayer: true, eventCreature: true, eventSpell: true}
+		scope = compileScope{
+			aura:                 aura,
+			selfEntry:            true,
+			selfCombat:           true,
+			eventPlayer:          true,
+			eventDamagePlayer:    true,
+			eventCreature:        true,
+			eventPermanent:       true,
+			eventTargetPermanent: true,
+			eventBlockerPair:     true,
+			eventBlockedByPair:   true,
+			eventDamageAmount:    true,
+			eventGraveyardCard:   true,
+			eventSpell:           true,
+		}
 		for i, child := range children {
 			spec, childScope, err := compileTrigger(child, node.argPath(i), aura)
 			if err != nil {
@@ -150,15 +274,27 @@ func compileTrigger(raw json.RawMessage, path string, aura bool) (mage.TriggerSp
 			}
 			specs[i] = spec
 			scope.selfEntry = scope.selfEntry && childScope.selfEntry
+			scope.selfCombat = scope.selfCombat && childScope.selfCombat
 			scope.eventPlayer = scope.eventPlayer && childScope.eventPlayer
 			scope.eventDamagePlayer = scope.eventDamagePlayer && childScope.eventDamagePlayer
 			scope.eventCreature = scope.eventCreature && childScope.eventCreature
+			scope.eventPermanent = scope.eventPermanent && childScope.eventPermanent
+			scope.eventTargetPermanent = scope.eventTargetPermanent && childScope.eventTargetPermanent
+			scope.eventBlockerPair = scope.eventBlockerPair && childScope.eventBlockerPair
+			scope.eventBlockedByPair = scope.eventBlockedByPair && childScope.eventBlockedByPair
+			scope.eventDamageAmount = scope.eventDamageAmount && childScope.eventDamageAmount
+			scope.eventGraveyardCard = scope.eventGraveyardCard && childScope.eventGraveyardCard
 			scope.eventSpell = scope.eventSpell && childScope.eventSpell
 		}
 		return mage.TriggerOr(specs...), scope, nil
 	default:
 		return nil, scope, node.unsupported()
 	}
+}
+
+func isSingleThisPermanent(subject taggedNode) bool {
+	return subject.Tag == "SinglePermanent" &&
+		requireNullaryTag(subject.Args, "_Permanent", "ThisPermanent", subject.argsPath()) == nil
 }
 
 func compileTriggerPlayers(raw json.RawMessage, path string) (mage.PlayerSelector, error) {

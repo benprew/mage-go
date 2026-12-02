@@ -187,6 +187,128 @@ func ReturnSourceToHand() Effect {
 	return &returnSourceToHandEffect{}
 }
 
+type putGraveyardCardToBattlefieldEffect struct {
+	selector     ObjectSelector
+	entersTapped bool
+}
+
+// PutGraveyardCardToBattlefield moves selected graveyard cards to the battlefield
+// under the effect controller's control.
+func PutGraveyardCardToBattlefield(selector ObjectSelector, entersTapped bool) Effect {
+	return &putGraveyardCardToBattlefieldEffect{selector: selector, entersTapped: entersTapped}
+}
+
+func (e *putGraveyardCardToBattlefieldEffect) Text() string {
+	return "put card from graveyard onto the battlefield"
+}
+func (e *putGraveyardCardToBattlefieldEffect) Properties() EffectProperties {
+	return EffectProperties{Outcome: OutcomeBenefit}
+}
+func (e *putGraveyardCardToBattlefieldEffect) Apply(ctx *EffectContext) error {
+	for _, id := range e.selector.Select(ctx) {
+		for _, p := range ctx.Game.AllPlayers() {
+			if card, ok := ctx.Game.MoveFromGraveyard(p.PlayerID(), id, ZoneBattlefield); ok {
+				ctx.Game.putOnBattlefield(card, ctx.Controller, nil, uuid.Nil(), false, battlefieldEntryOptions{
+					tapped: e.entersTapped,
+					from:   ZoneGraveyard,
+				})
+				break
+			}
+		}
+	}
+	return nil
+}
+
+type putGraveyardCardOnTopOfLibraryEffect struct {
+	selector ObjectSelector
+}
+
+// PutGraveyardCardOnTopOfLibrary moves selected graveyard cards to the top of
+// their owners' libraries.
+func PutGraveyardCardOnTopOfLibrary(selector ObjectSelector) Effect {
+	return &putGraveyardCardOnTopOfLibraryEffect{selector: selector}
+}
+
+func (e *putGraveyardCardOnTopOfLibraryEffect) Text() string {
+	return "put card from graveyard on top of its owner's library"
+}
+func (e *putGraveyardCardOnTopOfLibraryEffect) Properties() EffectProperties {
+	return EffectProperties{Outcome: OutcomeBenefit}
+}
+func (e *putGraveyardCardOnTopOfLibraryEffect) Apply(ctx *EffectContext) error {
+	for _, id := range e.selector.Select(ctx) {
+		for _, p := range ctx.Game.AllPlayers() {
+			if card, ok := ctx.Game.MoveFromGraveyard(p.PlayerID(), id, ZoneLibrary); ok {
+				owner := ctx.Game.GetPlayer(card.Owner())
+				if owner == nil {
+					owner = p
+				}
+				owner.SetLibrary(append([]*Card{card}, owner.Library()...))
+				break
+			}
+		}
+	}
+	return nil
+}
+
+type returnMatchingToHandEffect struct {
+	player PlayerSelector
+	filter ObjectFilter
+}
+
+// ReturnMatchingToHandEffect makes each selected player return a matching
+// permanent they control to its owner's hand.
+func ReturnMatchingToHandEffect(player PlayerSelector, filter ObjectFilter) Effect {
+	return &returnMatchingToHandEffect{player: player, filter: filter}
+}
+
+func (e *returnMatchingToHandEffect) Text() string {
+	return "return a " + e.filter.Text() + " you control to its owner's hand"
+}
+func (e *returnMatchingToHandEffect) Properties() EffectProperties {
+	return EffectProperties{Outcome: OutcomeDetriment}
+}
+func (e *returnMatchingToHandEffect) Apply(ctx *EffectContext) error {
+	ability := ctx.abilityContext()
+	for _, pid := range e.player.Select(ctx) {
+		p := ctx.Game.GetPlayer(pid)
+		if p == nil {
+			continue
+		}
+		var candidates []*Permanent
+		for _, perm := range ctx.Game.AllBattlefield() {
+			if !perm.PhasedOut && perm.ControllerID() == pid && e.filter.Match(perm, ctx.Game, ability) {
+				candidates = append(candidates, perm)
+			}
+		}
+		if len(candidates) == 0 {
+			continue
+		}
+		chosen := p.ChoosePermanent(candidates, e.Text(), ctx.Game)
+		if chosen == nil {
+			chosen = candidates[0]
+		}
+		isToken := chosen.IsToken
+		chosenID := chosen.ID()
+		chosenController := chosen.ControllerID()
+		card := chosen.Card
+		ctx.Game.RemoveFromBattlefield(chosen)
+		if !isToken {
+			if owner := ctx.Game.GetPlayer(card.Owner()); owner != nil {
+				owner.AddToHand(card)
+			}
+		}
+		ctx.Game.FireEvent(GameEvent{
+			Type:     EvtZoneChange,
+			SourceID: chosenID,
+			PlayerID: chosenController,
+			FromZone: ZoneBattlefield,
+			ToZone:   ZoneHand,
+		})
+	}
+	return nil
+}
+
 func (e *returnSourceToHandEffect) Text() string {
 	return "return this card to its owner's hand"
 }

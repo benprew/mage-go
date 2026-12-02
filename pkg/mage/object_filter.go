@@ -258,7 +258,10 @@ func ObjectOwnedBy(sel PlayerSelector) ObjectFilter {
 
 func filterEffectContext(ctx AbilityContext, reader GameReader) *EffectContext {
 	g, _ := reader.(*Game)
-	return NewEffectContext(g, ctx.SourceID, ctx.Controller, nil)
+	ec := NewEffectContext(g, ctx.SourceID, ctx.Controller, nil)
+	ec.TargetGroups = ctx.targetGroups
+	ec.TriggerEvent = ctx.triggerEvent
+	return ec
 }
 
 func abilityContextForSource(g GameReader, sourceID uuid.UUID) AbilityContext {

@@ -8,6 +8,10 @@ import (
 )
 
 func compileCosts(raw json.RawMessage, path string, scope compileScope) ([]mage.Cost, error) {
+	return compileCostsWithScope(raw, path, &scope)
+}
+
+func compileCostsWithScope(raw json.RawMessage, path string, scope *compileScope) ([]mage.Cost, error) {
 	node, err := decodeTaggedNode(raw, "_Cost", path)
 	if err != nil {
 		return nil, err
@@ -21,7 +25,7 @@ func compileCosts(raw json.RawMessage, path string, scope compileScope) ([]mage.
 		}
 		costs := make([]mage.Cost, 0, len(parts))
 		for i, part := range parts {
-			child, err := compileCosts(part, node.argPath(i), scope)
+			child, err := compileCostsWithScope(part, node.argPath(i), scope)
 			if err != nil {
 				return nil, err
 			}
@@ -30,6 +34,14 @@ func compileCosts(raw json.RawMessage, path string, scope compileScope) ([]mage.
 		return costs, nil
 	case "PayMana":
 		cost, err = compileManaPayment(node)
+	case "PayManaX":
+		if !scope.allowXCost {
+			return nil, node.unsupported()
+		}
+		cost, err = compileManaXPayment(node)
+		if err == nil {
+			scope.hasX = true
+		}
 	case "PayLife":
 		amount, err := compileInteger(node.Args, node.argsPath())
 		if err != nil {
@@ -46,7 +58,7 @@ func compileCosts(raw json.RawMessage, path string, scope compileScope) ([]mage.
 	case "DiscardACardAtRandom":
 		cost, err = mage.DiscardRandomCost(1), node.rejectArgs()
 	case "DiscardACardOfType":
-		filter, err := compileObjectFilter(node.Args, "_Cards", node.argsPath(), scope)
+		filter, err := compileObjectFilter(node.Args, "_Cards", node.argsPath(), *scope)
 		if err != nil {
 			return nil, err
 		}
@@ -60,24 +72,37 @@ func compileCosts(raw json.RawMessage, path string, scope compileScope) ([]mage.
 			return nil, node.errorAt(node.argsPath(), InvalidInput, "discard cost must be positive")
 		}
 		cost = mage.DiscardCost(amount)
-	case "TapPermanent", "SacrificePermanent":
-		if err := requireNullaryTag(node.Args, "_Permanent", "ThisPermanent", node.argsPath()); err != nil {
+	case "TapPermanent", "SacrificePermanent", "PutPermanentIntoItsOwnersHand":
+		perm, err := decodeTaggedNode(node.Args, "_Permanent", node.argsPath())
+		if err != nil {
 			return nil, err
 		}
 		if scope.spell {
 			return nil, node.unsupported()
 		}
-		if node.Tag == "TapPermanent" {
+		isSelf := perm.Tag == "ThisPermanent" || (node.Tag == "SacrificePermanent" && perm.Tag == "Trigger_ThatCreature" && scope.selfCombat)
+		if !isSelf {
+			return nil, perm.unsupported()
+		}
+		if err := perm.rejectArgs(); err != nil {
+			return nil, err
+		}
+		switch node.Tag {
+		case "TapPermanent":
 			cost = mage.Tap()
-		} else {
+		case "SacrificePermanent":
 			cost = mage.SacrificeSourceCost()
+			scope.sacrificedCost = true
+		case "PutPermanentIntoItsOwnersHand":
+			cost = mage.ReturnSourceToHandCost()
 		}
 	case "SacrificeAPermanent":
-		filter, err := compileObjectFilter(node.Args, "_Permanents", node.argsPath(), scope)
+		filter, err := compileObjectFilter(node.Args, "_Permanents", node.argsPath(), *scope)
 		if err != nil {
 			return nil, err
 		}
 		cost = mage.SacrificeMatchingIncludingSourceCost(filter, "Sacrifice a "+filter.Text())
+		scope.sacrificedCost = true
 	case "SacrificeNumberPermanents":
 		args, err := node.tuple(2)
 		if err != nil {
@@ -90,25 +115,26 @@ func compileCosts(raw json.RawMessage, path string, scope compileScope) ([]mage.
 		if amount <= 0 {
 			return nil, node.errorAt(node.argPath(0), InvalidInput, "sacrifice count must be positive")
 		}
-		filter, err := compileObjectFilter(args[1], "_Permanents", node.argPath(1), scope)
+		filter, err := compileObjectFilter(args[1], "_Permanents", node.argPath(1), *scope)
 		if err != nil {
 			return nil, err
 		}
 		cost = mage.SacrificeNMatchingIncludingSourceCost(amount, filter, fmt.Sprintf("Sacrifice %d %s", amount, filter.Text()))
+		scope.sacrificedCost = true
 	case "PutAPermanentIntoItsOwnersHand":
-		filter, err := compileObjectFilter(node.Args, "_Permanents", node.argsPath(), scope)
+		filter, err := compileObjectFilter(node.Args, "_Permanents", node.argsPath(), *scope)
 		if err != nil {
 			return nil, err
 		}
 		cost = mage.ReturnMatchingToHandCost(filter, "Return a "+filter.Text()+" you control to its owner's hand")
 	case "TapAPermanent":
-		filter, err := compileObjectFilter(node.Args, "_Permanents", node.argsPath(), scope)
+		filter, err := compileObjectFilter(node.Args, "_Permanents", node.argsPath(), *scope)
 		if err != nil {
 			return nil, err
 		}
 		cost = mage.TapMatchingIncludingSourceCost(filter, "Tap an untapped "+filter.Text()+" you control")
 	case "Exile":
-		cost, err = compileExileCost(node, scope)
+		cost, err = compileExileCost(node, *scope)
 	default:
 		return nil, node.unsupported()
 	}
@@ -187,6 +213,40 @@ func compileManaPayment(node taggedNode) (*mage.ManaCostPayment, error) {
 	cost, err := mtgishBaseManaCost(symbols, node.argsPath())
 	if err != nil {
 		return nil, err
+	}
+	return &mage.ManaCostPayment{MC: cost}, nil
+}
+
+func compileManaXPayment(node taggedNode) (*mage.ManaCostPayment, error) {
+	args, err := node.tuple(2)
+	if err != nil {
+		return nil, err
+	}
+	if err := requireNullaryTag(args[1], "_GameNumber", "ValueX", node.argPath(1)); err != nil {
+		return nil, err
+	}
+	symbolsPath := node.argPath(0)
+	var raw []json.RawMessage
+	if err := decodeValue(args[0], symbolsPath, &raw); err != nil {
+		return nil, withNode(err, node)
+	}
+	if len(raw) == 0 {
+		return nil, node.errorAt(symbolsPath, InvalidInput, "expected at least one mana symbol")
+	}
+	symbols := make([]MtgishManaSymbol, len(raw))
+	for i, part := range raw {
+		symbol, err := decodeManaSymbol(part, indexPath(symbolsPath, i))
+		if err != nil {
+			return nil, err
+		}
+		symbols[i] = symbol
+	}
+	cost, err := mtgishBaseManaCost(symbols, symbolsPath)
+	if err != nil {
+		return nil, err
+	}
+	if !cost.HasX {
+		return nil, node.errorAt(symbolsPath, InvalidInput, "PayManaX requires an X mana symbol")
 	}
 	return &mage.ManaCostPayment{MC: cost}, nil
 }

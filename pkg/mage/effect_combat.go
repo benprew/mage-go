@@ -299,6 +299,30 @@ func (e *tapOrUntapObjectsEffect) Apply(ctx *EffectContext) error {
 	return nil
 }
 
+type phaseOutObjectsEffect struct {
+	selector ObjectSelector
+}
+
+// PhaseOutObjects phases out each selected permanent (CR 702.26).
+func PhaseOutObjects(selector ObjectSelector) Effect {
+	return &phaseOutObjectsEffect{selector: selector}
+}
+
+func (e *phaseOutObjectsEffect) Text() string { return "Phase out " + e.selector.Text() }
+func (e *phaseOutObjectsEffect) Properties() EffectProperties {
+	return EffectProperties{}
+}
+func (e *phaseOutObjectsEffect) Apply(ctx *EffectContext) error {
+	perms := resolvePermanents(ctx, e.selector)
+	for _, perm := range perms {
+		ctx.Game.PhaseOut(perm.ID())
+	}
+	if len(perms) > 0 {
+		ctx.Game.ApplyContinuousEffects()
+	}
+	return nil
+}
+
 // markDestroyAtEOTAfterNActivationsEffect tracks pump activations using Charge
 // counters. When the count reaches the threshold, sets DestroyAtEndOfTurn.
 type markDestroyAtEOTAfterNActivationsEffect struct {

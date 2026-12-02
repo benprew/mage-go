@@ -12,9 +12,9 @@ func compileEffect(node taggedNode, scope compileScope) (mage.Effect, error) {
 	case "PutCounters":
 		return compileCounterPlacement(node, scope)
 	case "CreateTokens":
-		return compileCreateTokens(node)
+		return compileCreateTokens(node, scope)
 	case "CreatePreventDamageUntil":
-		return compileCombatPrevention(node)
+		return compileCombatPrevention(node, scope)
 	case "SpellDealsDamage":
 		return compileDamage(node, scope, true)
 	case "PermanentDealsDamage":
@@ -43,17 +43,22 @@ func compileEffect(node taggedNode, scope compileScope) (mage.Effect, error) {
 			if scope.selfEntry {
 				return mage.SacrificeSource(), perm.rejectArgs()
 			}
-		case "HostPermanent":
-			if scope.aura {
-				if err := perm.rejectArgs(); err != nil {
-					return nil, err
-				}
-				return mage.MoveObjects(mage.AttachedObject(), core.ZoneGraveyard, mage.AsSacrificeBy(mage.ObjectController(mage.AttachedObject()))), nil
+		default:
+			objects, err := compilePermanent(node.Args, node.argsPath(), scope)
+			if err != nil {
+				return nil, err
 			}
+			return mage.MoveObjects(objects, core.ZoneGraveyard, mage.AsSacrificeBy(mage.ObjectController(objects))), nil
 		}
 		return nil, perm.unsupported()
 	case "PutPermanentIntoItsOwnersHand":
 		objects, err := compilePermanent(node.Args, node.argsPath(), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.MoveObjects(objects, core.ZoneHand), nil
+	case "PutEachPermanentIntoItsOwnersHand":
+		objects, err := compileBattlefieldObjects(node.Args, node.argsPath(), scope)
 		if err != nil {
 			return nil, err
 		}
@@ -64,6 +69,22 @@ func compileEffect(node taggedNode, scope compileScope) (mage.Effect, error) {
 			return nil, err
 		}
 		return mage.MoveObjects(objects, core.ZoneLibrary), nil
+	case "PutGraveyardCardOntoBattlefield":
+		return compilePutGraveyardCardOntoBattlefield(node, scope)
+	case "PutGraveyardCardOnTopOfLibrary":
+		card, err := compileGraveyardCard(node.Args, node.argsPath(), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.PutGraveyardCardOnTopOfLibrary(card), nil
+	case "ReturnGraveyardCardToHand":
+		if !scope.fromGraveyard {
+			return nil, node.unsupported()
+		}
+		if err := requireNullaryTag(node.Args, "_CardInGraveyards", "ThisGraveyardCard", node.argsPath()); err != nil {
+			return nil, err
+		}
+		return mage.ReturnSourceToHand(), nil
 	case "Exile":
 		return compileExileAction(node, scope)
 	case "DestroyPermanent":
@@ -104,6 +125,12 @@ func compileEffect(node taggedNode, scope compileScope) (mage.Effect, error) {
 			return nil, err
 		}
 		return mage.TapOrUntapObjects(objects), nil
+	case "PhaseOutPermanent":
+		objects, err := compilePermanent(node.Args, node.argsPath(), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.PhaseOutObjects(objects), nil
 	case "PermanentDoesntUntapDuringControllersNextUntap":
 		objects, err := compilePermanent(node.Args, node.argsPath(), scope)
 		if err != nil {
@@ -115,7 +142,7 @@ func compileEffect(node taggedNode, scope compileScope) (mage.Effect, error) {
 			return nil, err
 		}
 		return mage.ReturnFromGraveyardToHandTarget(), nil
-	case "DrawACard", "DrawNumberCards", "GainLife", "LoseLife", "DiscardACard", "DiscardACardAtRandom", "DiscardNumberCards", "MillNumberCards", "SacrificeAPermanent", "SacrificeNumberPermanents":
+	case "DrawACard", "DrawNumberCards", "GainLife", "GainLifeForEach", "LoseLife", "DiscardACard", "DiscardACardAtRandom", "DiscardNumberCards", "MillNumberCards", "SacrificeAPermanent", "SacrificeNumberPermanents", "PutAPermanentIntoItsOwnersHand", "GainControlOfPermanent", "GainControlOfPermanentUntil", "TakeAnExtraTurn":
 		return compilePlayerEffect(node, mage.SelectController(), scope)
 	case "PlayerAction":
 		args, err := node.tuple(2)
@@ -220,6 +247,14 @@ func compileExileAction(node taggedNode, scope compileScope) (mage.Effect, error
 		objects, err = compilePermanent(item.Args, item.argsPath(), scope)
 	case "EachPermanent":
 		objects, err = compileBattlefieldObjects(item.Args, item.argsPath(), scope)
+	case "CardInGraveyards":
+		if !scope.fromGraveyard {
+			return nil, item.unsupported()
+		}
+		if err := requireNullaryTag(item.Args, "_CardInGraveyards", "ThisGraveyardCard", item.argsPath()); err != nil {
+			return nil, err
+		}
+		return mage.ExileSourceFromGraveyard(), nil
 	default:
 		return nil, item.unsupported()
 	}
@@ -240,6 +275,20 @@ func compilePlayerEffect(node taggedNode, player mage.PlayerSelector, scope comp
 		return compilePlayerAmount(node, player, scope, mage.DrawForPlayers)
 	case "GainLife":
 		return compilePlayerAmount(node, player, scope, mage.GainLifeForPlayers)
+	case "GainLifeForEach":
+		args, err := node.tuple(2)
+		if err != nil {
+			return nil, err
+		}
+		perUnit, err := compileValueSource(args[0], node.argPath(0), scope)
+		if err != nil {
+			return nil, err
+		}
+		count, err := compileValueSource(args[1], node.argPath(1), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.GainLifeForPlayers(player, mage.Mul(perUnit, count)), nil
 	case "LoseLife":
 		return compilePlayerAmount(node, player, scope, mage.LoseLifeForPlayers)
 	case "MillNumberCards":
@@ -281,9 +330,108 @@ func compilePlayerEffect(node taggedNode, player mage.PlayerSelector, scope comp
 			return nil, err
 		}
 		return mage.SacrificeMatchingEffect(player, filter, count), nil
+	case "PutAPermanentIntoItsOwnersHand":
+		filter, err := compileObjectFilter(node.Args, "_Permanents", node.argsPath(), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.ReturnMatchingToHandEffect(player, filter), nil
+	case "GainControlOfPermanent":
+		perm, err := compilePermanent(node.Args, node.argsPath(), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.GainControl().Targeting(perm).ForPlayer(player), nil
+	case "GainControlOfPermanentUntil":
+		args, err := node.tuple(2)
+		if err != nil {
+			return nil, err
+		}
+		perm, err := compilePermanent(args[0], node.argPath(0), scope)
+		if err != nil {
+			return nil, err
+		}
+		if err := requireNullaryTag(args[1], "_Expiration", "UntilEndOfTurn", node.argPath(1)); err != nil {
+			return nil, err
+		}
+		return mage.GainControl().Targeting(perm).ForPlayer(player).Until(core.EndOfTurn), nil
+	case "TakeAnExtraTurn":
+		if err := node.rejectArgs(); err != nil {
+			return nil, err
+		}
+		return mage.ExtraTurnForPlayer(player), nil
 	default:
 		return nil, node.unsupported()
 	}
+}
+
+func compilePlayerActions(node taggedNode, scope compileScope) ([]mage.Effect, error) {
+	args, err := node.tuple(2)
+	if err != nil {
+		return nil, err
+	}
+	player, err := compilePlayer(args[0], node.argPath(0), scope)
+	if err != nil {
+		return nil, err
+	}
+	listPath := node.argPath(1)
+	var rawActions []json.RawMessage
+	if err := decodeValue(args[1], listPath, &rawActions); err != nil {
+		return nil, withNode(err, node)
+	}
+	if len(rawActions) == 0 {
+		return nil, node.errorAt(listPath, InvalidInput, "expected at least one player action")
+	}
+	effects := make([]mage.Effect, 0, len(rawActions))
+	for i, raw := range rawActions {
+		act, err := decodeTaggedNode(raw, "_Action", indexPath(listPath, i))
+		if err != nil {
+			return nil, err
+		}
+		eff, err := compilePlayerEffect(act, player, scope)
+		if err != nil {
+			return nil, err
+		}
+		effects = append(effects, eff)
+	}
+	return effects, nil
+}
+
+func compilePutGraveyardCardOntoBattlefield(node taggedNode, scope compileScope) (mage.Effect, error) {
+	args, err := node.tuple(2)
+	if err != nil {
+		return nil, err
+	}
+	card, err := compileGraveyardCard(args[0], node.argPath(0), scope)
+	if err != nil {
+		return nil, err
+	}
+	flagsPath := node.argPath(1)
+	var rawFlags []json.RawMessage
+	if err := decodeValue(args[1], flagsPath, &rawFlags); err != nil {
+		return nil, withNode(err, node)
+	}
+	entersTapped := false
+	for i, rawFlag := range rawFlags {
+		flag, err := decodeTaggedNode(rawFlag, "_EnterFlag", indexPath(flagsPath, i))
+		if err != nil {
+			return nil, err
+		}
+		switch flag.Tag {
+		case "EntersNormally":
+			if err := flag.rejectArgs(); err != nil {
+				return nil, err
+			}
+		case "EntersTapped":
+			if err := flag.rejectArgs(); err != nil {
+				return nil, err
+			}
+			entersTapped = true
+		default:
+			return nil, flag.unsupported()
+		}
+	}
+	return mage.PutGraveyardCardToBattlefield(card, entersTapped), nil
 }
 
 func compilePlayerAmount[E mage.Effect](node taggedNode, player mage.PlayerSelector, scope compileScope, build func(mage.PlayerSelector, mage.ValueSource) E) (mage.Effect, error) {
@@ -315,36 +463,104 @@ func compileDamage(node taggedNode, scope compileScope, fromSpell bool) (mage.Ef
 			return nil, err
 		}
 	}
-	amount, err := compileValueSource(args[1], node.argPath(1), scope)
+	recipient, err := compileDamageRecipient(args[2], node.argPath(2), scope)
 	if err != nil {
 		return nil, err
 	}
-	path := node.argPath(2)
-	ref, err := decodeTaggedNode(args[2], "_DamageRecipient", path)
-	if err != nil {
-		return nil, err
+	amountScope := scope
+	if ref, decErr := decodeTaggedNode(args[2], "_DamageRecipient", node.argPath(2)); decErr == nil && ref.Tag == "Player" {
+		if ps, ok := recipient.(mage.PlayerSelector); ok {
+			amountScope.damageTargetPlayer = ps
+		}
 	}
-	var recipient mage.DamageRecipientSelector
-	switch ref.Tag {
-	case "Ref_AnyTarget":
-		err = scope.requireTarget(ref, "AnyTarget")
-		recipient = mage.TargetGroup(0)
-	case "Ref_TargetPlayerOrPermanent":
-		err = scope.requireTarget(ref, "TargetPlayerOrPermanent")
-		recipient = mage.TargetGroup(0)
-	case "Permanent":
-		recipient, err = compilePermanent(ref.Args, ref.argsPath(), scope)
-	case "EachPermanent":
-		recipient, err = compileBattlefieldObjects(ref.Args, ref.argsPath(), scope)
-	case "Player":
-		recipient, err = compilePlayer(ref.Args, ref.argsPath(), scope)
-	default:
-		return nil, ref.unsupported()
-	}
+	amount, err := compileValueSource(args[1], node.argPath(1), amountScope)
 	if err != nil {
 		return nil, err
 	}
 	return mage.DealDamageFrom(source, recipient, amount), nil
+}
+
+func compileMultipleDamage(node taggedNode, scope compileScope) ([]mage.Effect, error) {
+	args, err := node.tuple(2)
+	if err != nil {
+		return nil, err
+	}
+	source, err := compilePermanent(args[0], node.argPath(0), scope)
+	if err != nil {
+		return nil, err
+	}
+	listPath := node.argPath(1)
+	var items []json.RawMessage
+	if err := decodeValue(args[1], listPath, &items); err != nil {
+		return nil, withNode(err, node)
+	}
+	if len(items) == 0 {
+		return nil, node.errorAt(listPath, InvalidInput, "expected at least one damage recipient")
+	}
+	effects := make([]mage.Effect, 0, len(items))
+	for i, raw := range items {
+		item, err := expectTag(raw, "_DamageToRecipients", "DamageToRecipients", indexPath(listPath, i))
+		if err != nil {
+			return nil, err
+		}
+		dArgs, err := item.tuple(2)
+		if err != nil {
+			return nil, err
+		}
+		amount, err := compileValueSource(dArgs[0], item.argPath(0), scope)
+		if err != nil {
+			return nil, err
+		}
+		recipient, err := compileDamageRecipient(dArgs[1], item.argPath(1), scope)
+		if err != nil {
+			return nil, err
+		}
+		effects = append(effects, mage.DealDamageFrom(source, recipient, amount))
+	}
+	return effects, nil
+}
+
+func compileDamageRecipient(raw json.RawMessage, path string, scope compileScope) (mage.DamageRecipientSelector, error) {
+	ref, err := decodeTaggedNode(raw, "_DamageRecipient", path)
+	if err != nil {
+		return nil, err
+	}
+	switch ref.Tag {
+	case "Ref_AnyTarget":
+		if err := scope.requireTarget(ref, "AnyTarget"); err != nil {
+			return nil, err
+		}
+		return mage.TargetGroup(0), nil
+	case "Ref_TargetPlayerOrPermanent":
+		if err := scope.requireTarget(ref, "TargetPlayerOrPermanent"); err != nil {
+			return nil, err
+		}
+		return mage.TargetGroup(0), nil
+	case "Permanent":
+		return compilePermanent(ref.Args, ref.argsPath(), scope)
+	case "EachPermanent":
+		return compileBattlefieldObjects(ref.Args, ref.argsPath(), scope)
+	case "Player":
+		return compilePlayer(ref.Args, ref.argsPath(), scope)
+	case "EachPlayer":
+		return compileTriggerPlayers(ref.Args, ref.argsPath())
+	case "MultipleRecipients":
+		parts, err := ref.nonemptyArgs("expected at least one damage recipient")
+		if err != nil {
+			return nil, err
+		}
+		selectors := make([]mage.ObjectSelector, len(parts))
+		for i, part := range parts {
+			sel, err := compileDamageRecipient(part, ref.argPath(i), scope)
+			if err != nil {
+				return nil, err
+			}
+			selectors[i] = sel
+		}
+		return mage.CombineObjectSelectors(selectors...), nil
+	default:
+		return nil, ref.unsupported()
+	}
 }
 
 func compileFutureTrigger(node taggedNode, scope compileScope) (mage.Effect, error) {
@@ -383,13 +599,27 @@ func compileFutureTrigger(node taggedNode, scope compileScope) (mage.Effect, err
 	default:
 		return nil, when.unsupported()
 	}
-	delayedScope := compileScope{aura: scope.aura}
+	delayedScope := compileScope{
+		aura:       scope.aura,
+		selfCombat: scope.selfCombat,
+	}
+	var remember mage.ObjectSelector
+	if !scope.selfCombat && scope.eventCreature {
+		remember = mage.EventSource()
+		delayedScope.rememberedCreature = true
+	} else if scope.eventPermanent {
+		remember = mage.EventSource()
+		delayedScope.rememberedPermanent = true
+	}
 	target, effects, err := compileActions(args[1], node.argPath(1), delayedScope)
 	if err != nil {
 		return nil, err
 	}
 	if target != nil {
 		return nil, node.errorAt(node.argPath(1), UnsupportedConstruct, "targeted delayed triggers are not supported")
+	}
+	if remember != nil {
+		return mage.CreateDelayedTriggerForObject(eventType, effects, matchController, remember), nil
 	}
 	return mage.CreateDelayedTrigger(eventType, effects, matchController), nil
 }

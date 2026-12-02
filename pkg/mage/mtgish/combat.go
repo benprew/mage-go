@@ -151,6 +151,64 @@ func compileLandwalkWaiver(node taggedNode) (mage.Ability, error) {
 	return mage.StaticAbility(mage.NullifyLandwalkEffect(waived)), nil
 }
 
+func compileEachPermanentRuleEffect(node taggedNode) (mage.Ability, error) {
+	args, err := node.tuple(2)
+	if err != nil {
+		return nil, err
+	}
+	rulesPath := node.argPath(1)
+	var rawRules []json.RawMessage
+	if err := decodeValue(args[1], rulesPath, &rawRules); err != nil {
+		return nil, withNode(err, node)
+	}
+	if len(rawRules) == 0 {
+		return nil, node.errorAt(rulesPath, InvalidInput, "expected at least one permanent rule")
+	}
+	if len(rawRules) == 1 {
+		if first, err := decodeTaggedNode(rawRules[0], "_PermanentRule", indexPath(rulesPath, 0)); err == nil && first.Tag == "CanBeBlockedAsThoughItDidntHave" {
+			return compileLandwalkWaiver(node)
+		}
+	}
+	filter, err := compileObjectFilter(args[0], "_Permanents", node.argPath(0), compileScope{})
+	if err != nil {
+		return nil, err
+	}
+	effects := make([]mage.ContinuousEffect, 0, len(rawRules))
+	for i, raw := range rawRules {
+		rule, err := decodeTaggedNode(raw, "_PermanentRule", indexPath(rulesPath, i))
+		if err != nil {
+			return nil, err
+		}
+		if attr, ok := grantedPermanentRuleAttrs[rule.Tag]; ok {
+			if err := rule.rejectArgs(); err != nil {
+				return nil, err
+			}
+			effects = append(effects, mage.GrantKeywordToMatchingPermanents(attr, filter))
+			continue
+		}
+		switch rule.Tag {
+		case "CantAttack":
+			if err := rule.rejectArgs(); err != nil {
+				return nil, err
+			}
+			effects = append(effects, mage.RevokeAttrFromMatchingPermanents(core.AttrCanAttack, filter))
+		case "CantBlock":
+			if err := rule.rejectArgs(); err != nil {
+				return nil, err
+			}
+			effects = append(effects, mage.RevokeAttrFromMatchingPermanents(core.AttrCanBlock, filter))
+		case "CantBeTheTargetOfSpells":
+			if err := requireNullaryTag(rule.Args, "_Spells", "AnySpell", rule.argsPath()); err != nil {
+				return nil, err
+			}
+			effects = append(effects, mage.GrantKeywordToMatchingPermanents(core.AttrCantBeTargetedBySpells, filter))
+		default:
+			return nil, rule.unsupported()
+		}
+	}
+	return mage.StaticAbility(effects...), nil
+}
+
 func compilePermanentRuleEffect(node taggedNode, spec *mage.CardDefinitionSpec) (mage.Ability, error) {
 	args, err := node.tuple(2)
 	if err != nil {

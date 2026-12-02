@@ -731,6 +731,11 @@ func targetFilter(filters []ObjectFilter) ObjectFilter {
 	}
 }
 
+// TargetNPermanents requires exactly n distinct target permanents matching all filters.
+func TargetNPermanents(n int, filters ...ObjectFilter) Target {
+	return &countBoundTarget{inner: TargetPermanent(filters...), count: n}
+}
+
 // TargetXPermanents requires exactly the announced value of X in distinct
 // target permanents matching all filters.
 func TargetXPermanents(filters ...ObjectFilter) Target {
@@ -780,7 +785,7 @@ func (t *PermanentTarget) Possible(controller uuid.UUID, sourceCard *Card, g *Ga
 // PossibleWithContext checks targets with explicit announcement values.
 func (t *PermanentTarget) PossibleWithContext(controller uuid.UUID, sourceCard *Card, g *Game, ctx TargetingContext) []uuid.UUID {
 	var result []uuid.UUID
-	ability := AbilityContext{Controller: controller}
+	ability := AbilityContext{Controller: controller, triggerEvent: ctx.TriggerEvent}
 	if sourceCard != nil {
 		ability.SourceID = sourceCard.ID()
 	}

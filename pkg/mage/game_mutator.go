@@ -357,6 +357,15 @@ func (g *Game) PreventCombatDamageToAndBy(creatureID uuid.UUID) {
 	})
 }
 
+// PreventCombatDamageBy adds a replacement effect preventing all combat damage dealt by creatureID this turn.
+func (g *Game) PreventCombatDamageBy(creatureID uuid.UUID) {
+	g.effects.AddReplacement(&creatureCombatDamagePreventionReplacement{
+		sourceID: uuid.Nil(), duration: EndOfTurn,
+		creatureID:  creatureID,
+		dealtByOnly: true,
+	})
+}
+
 // PreventDamageToPlayerByCreaturesWithFlying adds a replacement effect preventing all damage dealt to playerID by creatures with flying this turn.
 func (g *Game) PreventDamageToPlayerByCreaturesWithFlying(playerID uuid.UUID) {
 	g.effects.AddReplacement(&playerDamageFromFlyingCreaturesPreventionReplacement{

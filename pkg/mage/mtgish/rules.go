@@ -9,15 +9,29 @@ import (
 )
 
 type compileScope struct {
-	spell             bool
-	aura              bool
-	hasX              bool
-	target            string
-	selfEntry         bool
-	eventPlayer       bool
-	eventDamagePlayer bool
-	eventCreature     bool
-	eventSpell        bool
+	spell                bool
+	aura                 bool
+	fromGraveyard        bool
+	hasX                 bool
+	allowXCost           bool
+	sacrificedCost       bool
+	target               string
+	selfEntry            bool
+	selfCombat           bool
+	rememberedCreature   bool
+	rememberedPermanent  bool
+	eventPlayer          bool
+	eventDefendingPlayer bool
+	eventDamagePlayer    bool
+	eventCreature        bool
+	eventPermanent       bool
+	eventTargetPermanent bool
+	eventBlockerPair     bool
+	eventBlockedByPair   bool
+	eventDamageAmount    bool
+	eventGraveyardCard   bool
+	eventSpell           bool
+	damageTargetPlayer   mage.PlayerSelector
 }
 
 func (s compileScope) requireTarget(node taggedNode, kind string) error {
@@ -257,6 +271,12 @@ func compileActionList(raw json.RawMessage, path string, scope compileScope) ([]
 				return nil, err
 			}
 			compiler.effects = append(compiler.effects, production...)
+		case "CreatePermanentLayerEffect":
+			layers, err := compileIndefiniteLayers(node, scope)
+			if err != nil {
+				return nil, err
+			}
+			compiler.effects = append(compiler.effects, layers...)
 		case "CreatePermanentLayerEffectUntil":
 			layers, err := compileTemporaryLayers(node, scope, false)
 			if err != nil {
@@ -270,11 +290,29 @@ func compileActionList(raw json.RawMessage, path string, scope compileScope) ([]
 			}
 			compiler.effects = append(compiler.effects, layers...)
 		case "CreatePermanentRuleEffectUntil":
-			rules, err := compileTemporaryRules(node, scope)
+			rules, err := compileTemporaryRules(node, scope, false)
 			if err != nil {
 				return nil, err
 			}
 			compiler.effects = append(compiler.effects, rules...)
+		case "CreateEachPermanentRuleEffectUntil":
+			rules, err := compileTemporaryRules(node, scope, true)
+			if err != nil {
+				return nil, err
+			}
+			compiler.effects = append(compiler.effects, rules...)
+		case "PlayerActions":
+			actions, err := compilePlayerActions(node, scope)
+			if err != nil {
+				return nil, err
+			}
+			compiler.effects = append(compiler.effects, actions...)
+		case "PermanentDealsMultipleDamage":
+			damages, err := compileMultipleDamage(node, scope)
+			if err != nil {
+				return nil, err
+			}
+			compiler.effects = append(compiler.effects, damages...)
 		default:
 			effect, err := compileEffect(node, scope)
 			if err != nil {
@@ -377,6 +415,66 @@ func compileValueSource(raw json.RawMessage, path string, scope compileScope) (m
 			return nil, err
 		}
 		return mage.XValue(), nil
+	case "Trigger_AmountOfDamageDealt":
+		if !scope.eventDamageAmount {
+			return nil, node.errorAt(node.path, InvalidInput, "no triggering damage amount in this ability")
+		}
+		if err := node.rejectArgs(); err != nil {
+			return nil, err
+		}
+		return mage.EventAmount(), nil
+	case "TheNumberOfPermanentsOnTheBattlefield":
+		filter, err := compileObjectFilter(node.Args, "_Permanents", node.argsPath(), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.CountBattlefield(nil, filter), nil
+	case "PowerOfPermanent":
+		perm, err := compilePermanent(node.Args, node.argsPath(), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.ObjectPower(perm), nil
+	case "ToughnessOfPermanent":
+		perm, err := compilePermanent(node.Args, node.argsPath(), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.ObjectToughness(perm), nil
+	case "ManaValueOfPermanent":
+		perm, err := compilePermanent(node.Args, node.argsPath(), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.ObjectManaValue(perm), nil
+	case "TheNumberOfCardsInPlayersHand":
+		player, err := compilePlayer(node.Args, node.argsPath(), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.PlayerHandSize(player), nil
+	case "ToughnessOfDeadPermanent":
+		if !scope.eventCreature && !scope.eventPermanent {
+			return nil, node.errorAt(node.path, InvalidInput, "no dead permanent in this ability")
+		}
+		if err := node.rejectArgs(); err != nil {
+			return nil, err
+		}
+		return mage.ObjectToughness(mage.EventSource()), nil
+	case "PowerOfTheSacrificedCreature":
+		if !scope.sacrificedCost {
+			return nil, node.errorAt(node.path, InvalidInput, "no sacrificed creature cost in this ability")
+		}
+		if err := node.rejectArgs(); err != nil {
+			return nil, err
+		}
+		return mage.SacrificedPower(), nil
+	case "HalfRoundedDown":
+		inner, err := compileValueSource(node.Args, node.argsPath(), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.HalfRoundDown(inner), nil
 	default:
 		return nil, node.unsupported()
 	}

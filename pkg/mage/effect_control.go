@@ -238,6 +238,7 @@ func shareExchangePermanentType(first, second *Permanent) bool {
 // GainControlEffect creates continuous control effects when it resolves.
 type GainControlEffect struct {
 	selector      ObjectSelector
+	newController PlayerSelector
 	duration      Duration
 	conditions    []ControlConditionData
 	tapMaintained bool
@@ -250,6 +251,12 @@ func GainControl() *GainControlEffect {
 
 func (e *GainControlEffect) Targeting(selector ObjectSelector) *GainControlEffect {
 	e.selector = selector
+	return e
+}
+
+// ForPlayer sets the player who gains control instead of the ability controller.
+func (e *GainControlEffect) ForPlayer(player PlayerSelector) *GainControlEffect {
+	e.newController = player
 	return e
 }
 
@@ -278,11 +285,19 @@ func (e *GainControlEffect) Apply(ctx *EffectContext) error {
 	if len(perms) == 0 {
 		return fmt.Errorf("no target for control change")
 	}
+	controllerID := ctx.Controller
+	if e.newController != nil {
+		ids := e.newController.Select(ctx)
+		if len(ids) == 0 {
+			return nil
+		}
+		controllerID = ids[0]
+	}
 	for _, perm := range perms {
 		ctx.Game.AddControlEffect(ControlEffectSpec{
 			SourceID:      ctx.SourceID,
 			TargetID:      perm.ID(),
-			ControllerID:  ctx.Controller,
+			ControllerID:  controllerID,
 			Duration:      e.duration,
 			Conditions:    e.conditions,
 			TapMaintained: e.tapMaintained,

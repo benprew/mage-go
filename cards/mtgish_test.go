@@ -23,6 +23,10 @@ func TestRegisteredMtgishDefinitions(t *testing.T) {
 		"Jandor's Saddlebags", "Ley Druid",
 		"Capsize", "Dauthi Marauder", "Cadaverous Knight", "Adarkar Wastes",
 		"Acidic Sliver", "Enlightened Tutor", "Wasteland", "Emerald Medallion", "Chaos Charm",
+		"Sandbar Crocodile", "Teferi's Veil", "Elvish Berserker", "Sidar Jabari",
+		"Brass-Talon Chimera", "Altar of Dementia", "Fireslinger", "Snake Basket",
+		"Reckless Spite", "Breath of Life", "Hammer of Bogardan", "Evacuation",
+		"Time Warp", "Invulnerability", "Dense Foliage", "Chill", "Aura of Silence", "Horn of Greed",
 	} {
 		t.Run(name, func(t *testing.T) {
 			owner := uuid.New()

@@ -1940,7 +1940,7 @@ func (g *Game) chooseTriggerTargets(pt *pendingTrigger, declared []Target) []uui
 			continue
 		}
 
-		possible := PossibleTargets(t, pt.controller, sourceCard, g, TargetingContext{X: 0, XSpecified: true})
+		possible := PossibleTargets(t, pt.controller, sourceCard, g, TargetingContext{X: 0, XSpecified: true, TriggerEvent: pt.event})
 		if len(possible) == 0 {
 			if t.Min() > 0 {
 				out = append(out, uuid.Nil())
@@ -2119,7 +2119,7 @@ func (g *Game) ResolveStackObject(obj *StackObject) {
 	resolvedTargets := make([]uuid.UUID, len(obj.Targets))
 	hasRealTarget := false
 	anyLegal := false
-	targeting := TargetingContext{X: obj.XValue, XSpecified: true, StackObjectID: obj.ID}
+	targeting := TargetingContext{X: obj.XValue, XSpecified: true, StackObjectID: obj.ID, TriggerEvent: obj.TriggerEvent}
 	for i, t := range obj.Targets {
 		if t != uuid.Nil() {
 			hasRealTarget = true
@@ -2740,12 +2740,15 @@ func (g *Game) doUntap() {
 	// Island Sanctuary: clear protection at the start of the player's turn
 	g.effects.Rules.ClearSanctuary(activeID)
 
+	// CR 502.1 / 702.26a: phasing occurs before untapping.
+	g.doPhasing(activeID)
+
 	// Snapshot the active player's untapped land count before the untap loop
 	// runs (CR 502.1 happens at the very start of the turn). Power Surge and
 	// similar effects read this at upkeep.
 	count := 0
 	for _, p := range g.zones.battlefield {
-		if p.ControllerID() == activeID && p.HasType(TypeLand) && !p.Tapped {
+		if !p.PhasedOut && p.ControllerID() == activeID && p.HasType(TypeLand) && !p.Tapped {
 			count++
 		}
 	}
@@ -2777,6 +2780,9 @@ func (g *Game) doUntap() {
 	}
 
 	for i, p := range g.zones.battlefield {
+		if p.PhasedOut {
+			continue
+		}
 		if p.ControllerID() == activeID {
 			if p.HasAttr(AttrDoesNotUntap) || (i < len(restricted) && restricted[i]) {
 				// Does not untap — skip
@@ -2824,6 +2830,40 @@ func (g *Game) doUntap() {
 		g.FireEvent(GameEvent{Type: EvtBecameUntapped, SourceID: id})
 	}
 	g.trackers.Turn.ResetLandsPlayed()
+}
+
+func (g *Game) doPhasing(activeID uuid.UUID) {
+	var toPhaseOut []uuid.UUID
+	var toPhaseIn []uuid.UUID
+	phaseInSet := make(map[uuid.UUID]bool)
+	for _, p := range g.zones.battlefield {
+		if p.PhasedOut {
+			if !p.PhasedOutIndirectly && p.ControllerID() == activeID {
+				toPhaseIn = append(toPhaseIn, p.ID())
+				phaseInSet[p.ID()] = true
+			}
+			continue
+		}
+		if p.ControllerID() == activeID && p.HasKeyword(Phasing) {
+			toPhaseOut = append(toPhaseOut, p.ID())
+		}
+	}
+	if len(phaseInSet) > 0 {
+		for _, p := range g.zones.battlefield {
+			if p.PhasedOut && p.PhasedOutIndirectly && phaseInSet[p.AttachedTo] {
+				toPhaseIn = append(toPhaseIn, p.ID())
+			}
+		}
+	}
+	for _, id := range toPhaseOut {
+		g.PhaseOut(id)
+	}
+	if len(toPhaseIn) > 0 {
+		g.PhaseIn(toPhaseIn)
+	}
+	if len(toPhaseOut) > 0 || len(toPhaseIn) > 0 {
+		g.effects.Apply(g)
+	}
 }
 
 // TODO this should "tell" turn to do upkeep actions and give turn a list of actions to do
@@ -2941,6 +2981,7 @@ func (g *Game) doDeclareAttackers() {
 			Type:     EvtDeclaredAttacker,
 			SourceID: id,
 			PlayerID: active.PlayerID(),
+			TargetID: defender.PlayerID(),
 		})
 	}
 

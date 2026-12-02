@@ -283,6 +283,57 @@ func RememberedObject(index int) ObjectSelector {
 	return objectReference{kind: "remembered", index: index}
 }
 
+type combinedObjectSelector struct {
+	selectors []ObjectSelector
+}
+
+// CombineObjectSelectors selects the deduplicated union of objects from all selectors.
+func CombineObjectSelectors(selectors ...ObjectSelector) ObjectSelector {
+	return combinedObjectSelector{selectors: slices.Clone(selectors)}
+}
+
+func (combinedObjectSelector) Text() string { return "each selected recipient" }
+func (s combinedObjectSelector) Select(ctx *EffectContext) []uuid.UUID {
+	var ids []uuid.UUID
+	for _, sel := range s.selectors {
+		for _, id := range sel.Select(ctx) {
+			if !slices.Contains(ids, id) {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids
+}
+
+type playerOrControllerReference struct {
+	sel Selector
+}
+
+// PlayerOrObjectController selects each player ID directly or each permanent's controller.
+func PlayerOrObjectController(sel Selector) PlayerSelector {
+	return playerOrControllerReference{sel: sel}
+}
+
+func (playerOrControllerReference) Text() string { return "that player or that permanent's controller" }
+func (s playerOrControllerReference) Select(ctx *EffectContext) []uuid.UUID {
+	if ctx == nil || ctx.Game == nil {
+		return nil
+	}
+	var players []uuid.UUID
+	for _, id := range s.sel.Select(ctx) {
+		var playerID uuid.UUID
+		if p := ctx.Game.GetPlayer(id); p != nil {
+			playerID = p.PlayerID()
+		} else if obj := ctx.Game.LookupObject(id); obj != nil {
+			playerID = obj.ViewController()
+		}
+		if playerID != uuid.Nil() && !slices.Contains(players, playerID) {
+			players = append(players, playerID)
+		}
+	}
+	return players
+}
+
 type eventSnapshotAmount struct{}
 
 func (eventSnapshotAmount) Text() string { return "that much" }

@@ -19,8 +19,9 @@ func Compile(card MtgishCard) (*mage.CardDefinition, error) {
 		return nil, err
 	}
 	hasSpellActions := false
+	spellSacrificed := false
 	for i, raw := range card.Rules {
-		ability, err := compileRule(raw, indexPath("/Rules", i), hasSpellActions, &spec)
+		ability, err := compileRule(raw, indexPath("/Rules", i), hasSpellActions, &spellSacrificed, &spec)
 		if err != nil {
 			return nil, withCard(err, card.Name)
 		}
@@ -198,7 +199,7 @@ func requireNullaryTag(raw json.RawMessage, family, tag, path string) error {
 	return node.rejectArgs()
 }
 
-func compileRule(raw json.RawMessage, path string, hasSpellActions bool, spec *mage.CardDefinitionSpec) (mage.Ability, error) {
+func compileRule(raw json.RawMessage, path string, hasSpellActions bool, spellSacrificed *bool, spec *mage.CardDefinitionSpec) (mage.Ability, error) {
 	if err := validateJSONDepth(raw, path, 2); err != nil {
 		return nil, err
 	}
@@ -239,11 +240,22 @@ func compileRule(raw json.RawMessage, path string, hasSpellActions bool, spec *m
 	case "CumulativeUpkeep":
 		return compileCumulativeUpkeep(node)
 	case "PlayerEffect":
-		return compilePlayerEffectRule(node)
+		return compilePlayerEffectRule(node, false)
+	case "EachPlayerEffect":
+		return compilePlayerEffectRule(node, true)
 	case "PermanentRuleEffect":
 		return compilePermanentRuleEffect(node, spec)
 	case "EachPermanentRuleEffect":
-		return compileLandwalkWaiver(node)
+		return compileEachPermanentRuleEffect(node)
+	case "FromGraveyard":
+		inner, err := decodeTaggedNode(node.Args, "_Rule", node.argsPath())
+		if err != nil {
+			return nil, err
+		}
+		if inner.Tag != "Activated" && inner.Tag != "ActivatedWithModifiers" {
+			return nil, inner.unsupported()
+		}
+		return compileActivatedRuleWithZone(inner, false, true)
 	case "TriggerA", "TriggerI":
 		return compileTriggerRule(node, isAura(spec))
 	case "EnchantPermanent":
@@ -259,9 +271,13 @@ func compileRule(raw json.RawMessage, path string, hasSpellActions bool, spec *m
 		if err := node.requireArgs(); err != nil {
 			return nil, err
 		}
-		return compileActionDefinition(node.Args, node.argsPath(), mage.ActionSpell, nil, compileScope{spell: true, hasX: spec.ManaCost.HasX})
+		return compileActionDefinition(node.Args, node.argsPath(), mage.ActionSpell, nil, compileScope{
+			spell:          true,
+			hasX:           spec.ManaCost.HasX,
+			sacrificedCost: *spellSacrificed,
+		})
 	case "CastEffect":
-		return nil, compileCastEffect(node, spec)
+		return nil, compileCastEffect(node, spellSacrificed, spec)
 	case "Buyback":
 		return nil, compileBuyback(node, spec)
 	case "Activated", "ActivatedWithModifiers":
@@ -273,16 +289,20 @@ func compileRule(raw json.RawMessage, path string, hasSpellActions bool, spec *m
 	}
 }
 
-func compileCastEffect(node taggedNode, spec *mage.CardDefinitionSpec) error {
+func compileCastEffect(node taggedNode, spellSacrificed *bool, spec *mage.CardDefinitionSpec) error {
 	effect, err := decodeTaggedNode(node.Args, "_CastEffect", node.argsPath())
 	if err != nil {
 		return err
 	}
 	switch effect.Tag {
 	case "AdditionalCastingCost":
-		costs, err := compileCosts(effect.Args, effect.argsPath(), compileScope{spell: true})
+		scope := compileScope{spell: true}
+		costs, err := compileCostsWithScope(effect.Args, effect.argsPath(), &scope)
 		if err != nil {
 			return err
+		}
+		if scope.sacrificedCost {
+			*spellSacrificed = true
 		}
 		spec.AdditionalCosts = append(spec.AdditionalCosts, costs...)
 		return nil
@@ -329,13 +349,45 @@ func compileCumulativeUpkeep(node taggedNode) (mage.Ability, error) {
 	}
 }
 
-func compilePlayerEffectRule(node taggedNode) (mage.Ability, error) {
+func compilePlayerEffectRule(node taggedNode, each bool) (mage.Ability, error) {
 	args, err := node.tuple(2)
 	if err != nil {
 		return nil, err
 	}
-	if err := requireNullaryTag(args[0], "_Player", "You", node.argPath(0)); err != nil {
-		return nil, err
+	var players mage.PlayerSelector
+	var isYou, isAll bool
+	if each {
+		pNode, err := decodeTaggedNode(args[0], "_Players", node.argPath(0))
+		if err != nil {
+			return nil, err
+		}
+		switch pNode.Tag {
+		case "AnyPlayer":
+			if err := pNode.rejectArgs(); err != nil {
+				return nil, err
+			}
+			players = mage.SelectEachPlayer()
+			isAll = true
+		case "Opponent":
+			if err := pNode.rejectArgs(); err != nil {
+				return nil, err
+			}
+			players = mage.SelectEachOpponent()
+		case "SinglePlayer":
+			if err := requireNullaryTag(pNode.Args, "_Player", "You", pNode.argsPath()); err != nil {
+				return nil, err
+			}
+			players = mage.SelectController()
+			isYou = true
+		default:
+			return nil, pNode.unsupported()
+		}
+	} else {
+		if err := requireNullaryTag(args[0], "_Player", "You", node.argPath(0)); err != nil {
+			return nil, err
+		}
+		players = mage.SelectController()
+		isYou = true
 	}
 	listPath := node.argPath(1)
 	var rawEffects []json.RawMessage
@@ -377,13 +429,51 @@ func compilePlayerEffectRule(node taggedNode) (mage.Ability, error) {
 			if amount <= 0 {
 				return nil, sym.errorAt(sym.argsPath(), InvalidInput, "cost reduction must be positive")
 			}
-			effects = append(effects, mage.ReduceSpellCostStatic(mage.SpellMatchesFilter(filter), mage.FixedAmount(amount), nil))
+			if isYou {
+				effects = append(effects, mage.ReduceSpellCostStatic(mage.SpellMatchesFilter(filter), mage.FixedAmount(amount), nil))
+			} else {
+				effects = append(effects, mage.ReduceSpellCostForPlayersStatic(players, mage.SpellMatchesFilter(filter), mage.FixedAmount(amount)))
+			}
+		case "IncreaseSpellCost":
+			incArgs, err := eff.tuple(2)
+			if err != nil {
+				return nil, err
+			}
+			filter, err := compileObjectFilter(incArgs[0], "_Spells", eff.argPath(0), compileScope{})
+			if err != nil {
+				return nil, err
+			}
+			costNode, err := expectTag(incArgs[1], "_Cost", "PayMana", eff.argPath(1))
+			if err != nil {
+				return nil, err
+			}
+			payment, err := compileManaPayment(costNode)
+			if err != nil {
+				return nil, err
+			}
+			mc := payment.MC
+			if mc.Generic <= 0 || mc.White != 0 || mc.Blue != 0 || mc.Black != 0 || mc.Red != 0 || mc.Green != 0 || mc.Colorless != 0 || mc.HasX || len(mc.Hybrid) != 0 {
+				return nil, costNode.errorAt(costNode.argsPath(), UnsupportedConstruct, "only generic mana spell cost increases are supported")
+			}
+			effects = append(effects, mage.IncreaseSpellCostStatic(players, mage.SpellMatchesFilter(filter), mage.FixedAmount(mc.Generic)))
 		case "MayCastSpellsAsThoughTheyHadFlash":
 			filter, err := compileObjectFilter(eff.Args, "_Spells", eff.argsPath(), compileScope{})
 			if err != nil {
 				return nil, err
 			}
-			effects = append(effects, mage.CastAsThoughHadFlash(filter))
+			switch {
+			case isYou:
+				effects = append(effects, mage.CastAsThoughHadFlash(filter))
+			case isAll:
+				effects = append(effects, mage.CastAsThoughHadFlashGlobal(filter))
+			default:
+				return nil, eff.unsupported()
+			}
+		case "HasNoMaximumHandSize":
+			if err := eff.rejectArgs(); err != nil {
+				return nil, err
+			}
+			effects = append(effects, mage.NoMaxHandSizeForPlayers(players))
 		default:
 			return nil, eff.unsupported()
 		}
@@ -397,7 +487,7 @@ var keywords = map[string]core.Attr{
 	"Haste": core.Haste, "Hexproof": core.Hexproof, "Indestructible": core.Indestructible,
 	"Lifelink": core.Lifelink, "Menace": core.Menace, "Reach": core.Reach,
 	"Shroud": core.Shroud, "Trample": core.Trample, "Vigilance": core.Vigilance,
-	"Banding": core.Banding, "Fear": core.Fear, "Shadow": core.Shadow,
+	"Banding": core.Banding, "Fear": core.Fear, "Shadow": core.Shadow, "Phasing": core.Phasing,
 }
 
 var basicLandColors = map[string]core.Color{

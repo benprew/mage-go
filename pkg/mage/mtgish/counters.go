@@ -9,6 +9,7 @@ import (
 )
 
 var namedCounters = map[string]core.CounterType{
+	"AgeCounter":     core.Age,
 	"ChargeCounter":  core.Charge,
 	"JavelinCounter": core.Javelin,
 	"SporeCounter":   core.Spore,
@@ -16,7 +17,7 @@ var namedCounters = map[string]core.CounterType{
 
 var powerToughnessCounters = map[[2]int]core.CounterType{
 	{1, 0}: core.P1P0, {1, 1}: core.P1P1, {1, 2}: core.P1P2,
-	{0, 1}: core.P0P1, {0, 2}: core.P0P2, {2, 0}: core.P2P0,
+	{0, 1}: core.P0P1, {0, 2}: core.P0P2, {2, 0}: core.P2P0, {2, 2}: core.P2P2,
 	{-1, -1}: core.M1M1, {-2, -2}: core.M2M2, {0, -1}: core.M0M1, {0, -2}: core.M0M2,
 }
 
@@ -104,6 +105,19 @@ func compileCounterPlacement(action taggedNode, scope compileScope) (mage.Effect
 		each = true
 	case "NumberCountersOfTypeOnEachPermanent":
 		numbered, each = true, true
+	case "ACounterOfTypeOnPlayer":
+		args, err := node.tuple(2)
+		if err != nil {
+			return nil, err
+		}
+		if err := requireNullaryTag(args[0], "_CounterType", "PoisonCounter", node.argPath(0)); err != nil {
+			return nil, err
+		}
+		player, err := compilePlayer(args[1], node.argPath(1), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.PoisonTargetPlayer(1).Targeting(player), nil
 	default:
 		return nil, node.unsupported()
 	}

@@ -34,6 +34,7 @@ type GameRules struct {
 	entersTappedRules        []func(*Permanent) bool // filters registered by continuous effects (Kismet, etc.)
 	untapRestrictions        []untapRestriction
 	SpellCostReducers        []SpellCostReducer          // conditional generic-cost reducers registered each Apply() cycle
+	SpellCostIncreasers      []SpellCostReducer          // conditional generic-cost increasers registered each Apply() cycle
 	UncounterableFilters     []uncounterableEntry        // static "can't be countered" filters (Allosaurus Shepherd, Vexing Shusher)
 	FlashGrants              []flashGrantEntry           // continuous "you may cast X spells as though they had flash" grants (Rattlechains, Vedalken Orrery, Leyline of Anticipation)
 	cantCastSpells           map[uuid.UUID]bool          // players forbidden from casting spells this Apply() cycle (Angelic Arbiter, etc.)
@@ -97,6 +98,9 @@ func (r *GameRules) Clone() *GameRules {
 	if len(r.SpellCostReducers) > 0 {
 		clone.SpellCostReducers = slices.Clone(r.SpellCostReducers)
 	}
+	if len(r.SpellCostIncreasers) > 0 {
+		clone.SpellCostIncreasers = slices.Clone(r.SpellCostIncreasers)
+	}
 	if len(r.expansionCastBlock) > 0 {
 		clone.expansionCastBlock = slices.Clone(r.expansionCastBlock)
 	}
@@ -135,6 +139,7 @@ func (r *GameRules) ResetPerCycle() {
 	clear(r.untapRestrictions)
 	r.untapRestrictions = r.untapRestrictions[:0]
 	r.SpellCostReducers = r.SpellCostReducers[:0]
+	r.SpellCostIncreasers = r.SpellCostIncreasers[:0]
 	r.UncounterableFilters = r.UncounterableFilters[:0]
 	r.FlashGrants = r.FlashGrants[:0]
 	clear(r.cantCastSpells)
@@ -258,6 +263,12 @@ func (r *GameRules) AddUncounterableFilter(sourceID uuid.UUID, filter Uncountera
 // Apply() cycle. Cleared by ResetPerCycle.
 func (r *GameRules) AddSpellCostReducer(red SpellCostReducer) {
 	r.SpellCostReducers = append(r.SpellCostReducers, red)
+}
+
+// AddSpellCostIncreaser registers a conditional spell-cost increaser for this
+// Apply() cycle. Cleared by ResetPerCycle.
+func (r *GameRules) AddSpellCostIncreaser(inc SpellCostReducer) {
+	r.SpellCostIncreasers = append(r.SpellCostIncreasers, inc)
 }
 
 // AddEntersTappedRule registers a filter that causes matching permanents to enter tapped.

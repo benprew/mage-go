@@ -948,6 +948,42 @@ func (c *returnToHandCost) Text() string {
 	return "Return a permanent you control to its owner's hand"
 }
 
+type returnSourceToHandCost struct{}
+
+// ReturnSourceToHandCost creates a cost that returns the source permanent to its owner's hand.
+func ReturnSourceToHandCost() Cost { return &returnSourceToHandCost{} }
+
+func (*returnSourceToHandCost) CanPay(sourceID, _ uuid.UUID, g *Game) bool {
+	return g.FindPermanent(sourceID) != nil
+}
+
+func (*returnSourceToHandCost) Pay(sourceID, _ uuid.UUID, g *Game) error {
+	perm := g.FindPermanent(sourceID)
+	if perm == nil {
+		return ErrSourceNotFound
+	}
+	isToken := perm.IsToken
+	permID := perm.ID()
+	controller := perm.ControllerID()
+	card := perm.Card
+	g.RemoveFromBattlefield(perm)
+	if !isToken {
+		if owner := g.GetPlayer(card.Owner()); owner != nil {
+			owner.AddToHand(card)
+		}
+	}
+	g.FireEvent(GameEvent{
+		Type:     EvtZoneChange,
+		SourceID: permID,
+		PlayerID: controller,
+		FromZone: ZoneBattlefield,
+		ToZone:   ZoneHand,
+	})
+	return nil
+}
+
+func (*returnSourceToHandCost) Text() string { return "Return ~ to its owner's hand" }
+
 // exileSourceCost requires exiling the source permanent.
 type exileSourceCost struct{}
 

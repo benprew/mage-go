@@ -200,7 +200,8 @@ func (r *fogReplacement) Clone() ReplacementEffect {
 
 type creatureCombatDamagePreventionReplacement struct {
 	replacementBase
-	creatureID uuid.UUID
+	creatureID  uuid.UUID
+	dealtByOnly bool
 }
 
 func (r *creatureCombatDamagePreventionReplacement) Matches(a Action, _ GameReader) bool {
@@ -208,7 +209,13 @@ func (r *creatureCombatDamagePreventionReplacement) Matches(a Action, _ GameRead
 	case *DamageToPlayerAction:
 		return act.IsCombatDamage() && act.ActionSource() == r.creatureID
 	case *DamageToCreatureAction:
-		return act.IsCombatDamage() && (act.ActionSource() == r.creatureID || act.PermanentID() == r.creatureID)
+		if !act.IsCombatDamage() {
+			return false
+		}
+		if r.dealtByOnly {
+			return act.ActionSource() == r.creatureID
+		}
+		return act.ActionSource() == r.creatureID || act.PermanentID() == r.creatureID
 	}
 	return false
 }
@@ -319,7 +326,15 @@ func (r *sourcePreventionReplacement) Matches(a Action, g GameReader) bool {
 		return false
 	}
 	if r.color == AnyColor {
-		return true
+		if r.source.incarnation == uuid.Nil() && r.source.spell == uuid.Nil() {
+			return true
+		}
+		game, ok := g.(*Game)
+		if !ok || act.Amount() <= 0 {
+			return false
+		}
+		source, _ := game.currentDamageSource(act.ActionSource())
+		return source == r.source
 	}
 	game, ok := g.(*Game)
 	if !ok || act.Amount() <= 0 {

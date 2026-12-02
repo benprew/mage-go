@@ -614,6 +614,13 @@ func GrantKeywordToMatchingPermanents(keyword Keyword, filter ObjectFilter) Cont
 	})
 }
 
+// RevokeAttrFromMatchingPermanents removes an attribute from each matching permanent.
+func RevokeAttrFromMatchingPermanents(attr Attr, filter ObjectFilter) ContinuousEffect {
+	return matchingPermanentsEffect(LayerAbility, filter, func(g *Game, p *Permanent) {
+		g.effects.RevokeAttr(p.ID(), attr)
+	})
+}
+
 func matchingPermanentsEffect(layer Layer, filter ObjectFilter, apply func(*Game, *Permanent)) ContinuousEffect {
 	return FuncContinuousEffect(layer, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		source := g.FindPermanent(sourceID)

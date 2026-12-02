@@ -282,6 +282,7 @@ func (zs *ZoneSystem) PhaseOut(id uuid.UUID) []uuid.UUID {
 		return nil
 	}
 	perm.PhasedOut = true
+	perm.PhasedOutIndirectly = false
 	phased := []uuid.UUID{id}
 	for _, p := range zs.battlefield {
 		if p.PhasedOut || p.AttachedTo != id {
@@ -295,6 +296,7 @@ func (zs *ZoneSystem) PhaseOut(id uuid.UUID) []uuid.UUID {
 			continue
 		}
 		att.PhasedOut = true
+		att.PhasedOutIndirectly = true
 		phased = append(phased, att.ID())
 	}
 	return phased
@@ -307,6 +309,7 @@ func (zs *ZoneSystem) PhaseIn(ids []uuid.UUID) {
 		perm := zs.MutablePermanentIncludingPhased(id)
 		if perm != nil && perm.PhasedOut {
 			perm.PhasedOut = false
+			perm.PhasedOutIndirectly = false
 		}
 	}
 }

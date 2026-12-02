@@ -68,19 +68,24 @@ func SpellMatchesFilter(filter ObjectFilter) SpellPredicate {
 // installed by ReduceSpellCostStatic while the source permanent is on the
 // battlefield, and consulted at cast time.
 type SpellCostReducer struct {
-	SourceID   uuid.UUID
-	Controller uuid.UUID // the player whose spells are affected (typically the source's controller)
-	Filter     SpellPredicate
-	Amount     SpellAmount
-	Condition  SpellCondition
-	Label      string
+	SourceID          uuid.UUID
+	Controller        uuid.UUID // the player whose spells are affected (zero means all players)
+	ExcludeController bool      // if true, applies to players other than Controller
+	Filter            SpellPredicate
+	Amount            SpellAmount
+	Condition         SpellCondition
+	Label             string
 }
 
 // applies reports whether this reducer should reduce the cost of the given
 // cast. The cast's sourceID is the *card being cast*; the reducer's own
 // SourceID is the permanent that registered it.
 func (r *SpellCostReducer) applies(g *Game, casterID uuid.UUID, card *Card) bool {
-	if r.Controller != uuid.Nil() && r.Controller != casterID {
+	if r.ExcludeController {
+		if r.Controller != uuid.Nil() && r.Controller == casterID {
+			return false
+		}
+	} else if r.Controller != uuid.Nil() && r.Controller != casterID {
 		return false
 	}
 	if r.Filter != nil && !r.Filter(g, casterID, card, r.SourceID) {
@@ -327,6 +332,57 @@ func ReduceSpellCostStaticLabeled(label string, filter SpellPredicate, amount Sp
 	})
 }
 
+// ReduceSpellCostForPlayersStatic reduces the generic cost of matching spells
+// cast by players selected by players.
+func ReduceSpellCostForPlayersStatic(players PlayerSelector, filter SpellPredicate, amount SpellAmount) ContinuousEffect {
+	return spellCostModifierForPlayersStatic(players, filter, amount, false)
+}
+
+// IncreaseSpellCostStatic increases the generic cost of matching spells cast
+// by players selected by players.
+func IncreaseSpellCostStatic(players PlayerSelector, filter SpellPredicate, amount SpellAmount) ContinuousEffect {
+	return spellCostModifierForPlayersStatic(players, filter, amount, true)
+}
+
+func spellCostModifierForPlayersStatic(players PlayerSelector, filter SpellPredicate, amount SpellAmount, increase bool) ContinuousEffect {
+	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		perm := g.FindPermanent(sourceID)
+		if perm == nil {
+			return nil
+		}
+		ctx := NewEffectContext(g, sourceID, perm.ControllerID(), nil)
+		for _, pid := range players.Select(ctx) {
+			entry := SpellCostReducer{
+				SourceID:   sourceID,
+				Controller: pid,
+				Filter:     filter,
+				Amount:     amount,
+			}
+			if increase {
+				g.effects.Rules.AddSpellCostIncreaser(entry)
+			} else {
+				g.effects.Rules.AddSpellCostReducer(entry)
+			}
+		}
+		return nil
+	})
+}
+
+// NoMaxHandSizeForPlayers removes the maximum hand size for selected players.
+func NoMaxHandSizeForPlayers(players PlayerSelector) ContinuousEffect {
+	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		perm := g.FindPermanent(sourceID)
+		if perm == nil {
+			return nil
+		}
+		ctx := NewEffectContext(g, sourceID, perm.ControllerID(), nil)
+		for _, pid := range players.Select(ctx) {
+			g.effects.Rules.SetMaxHandSize(pid, -1)
+		}
+		return nil
+	})
+}
+
 // ---------------------------------------------------------------------------
 // Self cost reduction ability (intrinsic to casting card)
 // ---------------------------------------------------------------------------
@@ -449,6 +505,19 @@ func applyExternalCostReductions(g *Game, controller uuid.UUID, card *Card) int 
 		}
 		n := r.Amount(g, controller, card, r.SourceID)
 		if n > 0 {
+			total += n
+		}
+	}
+	return total
+}
+
+func applyExternalCostIncreases(g *Game, controller uuid.UUID, card *Card) int {
+	total := 0
+	for _, inc := range g.effects.Rules.SpellCostIncreasers {
+		if !inc.applies(g, controller, card) || inc.Amount == nil {
+			continue
+		}
+		if n := inc.Amount(g, controller, card, inc.SourceID); n > 0 {
 			total += n
 		}
 	}

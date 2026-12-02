@@ -62,6 +62,124 @@ func WhenCreatureAttacks(filter ObjectFilter) TriggerSpec {
 	return eventTriggerSpec{event: EvtDeclaredAttacker, objects: ObjectAnd(IsCardType(TypeCreature), filter)}
 }
 
+type creatureBlocksSpec struct {
+	filter ObjectFilter
+}
+
+func (s creatureBlocksSpec) MatchesEventType(t EventType) bool { return t == EvtDeclaredBlocker }
+func (s creatureBlocksSpec) MatchesEvent(evt *GameEvent, ctx AbilityContext, g GameReader) bool {
+	if evt == nil || evt.Type != EvtDeclaredBlocker || !evt.Flag {
+		return false
+	}
+	return ObjectAnd(IsCardType(TypeCreature), s.filter).Match(g.LookupObject(evt.SourceID), g, ctx)
+}
+
+// WhenCreatureBlocks tests once per combat when a matching creature blocks (CR 509.3a).
+func WhenCreatureBlocks(filter ObjectFilter) TriggerSpec {
+	return creatureBlocksSpec{filter: filter}
+}
+
+type sourceCombatStateSpec struct {
+	filter    ObjectFilter
+	unblocked bool
+}
+
+func (s sourceCombatStateSpec) MatchesEventType(t EventType) bool { return t == EvtBlockersDecl }
+func (s sourceCombatStateSpec) MatchesEvent(evt *GameEvent, ctx AbilityContext, g GameReader) bool {
+	if evt == nil || evt.Type != EvtBlockersDecl || !g.IsAttackingInCombat(ctx.SourceID) {
+		return false
+	}
+	group := g.CombatGroupFor(ctx.SourceID)
+	if group == nil || group.Blocked == s.unblocked {
+		return false
+	}
+	return s.filter.Match(g.LookupObject(ctx.SourceID), g, ctx)
+}
+
+// WhenSourceBecomesBlocked tests once per combat when the source becomes blocked.
+func WhenSourceBecomesBlocked(filter ObjectFilter) TriggerSpec {
+	return sourceCombatStateSpec{filter: filter}
+}
+
+// WhenSourceAttacksAndIsntBlocked tests once per combat when the source attacks and is not blocked.
+func WhenSourceAttacksAndIsntBlocked(filter ObjectFilter) TriggerSpec {
+	return sourceCombatStateSpec{filter: filter, unblocked: true}
+}
+
+type blockPairSpec struct {
+	blocker  ObjectFilter
+	attacker ObjectFilter
+}
+
+func (s blockPairSpec) MatchesEventType(t EventType) bool { return t == EvtDeclaredBlocker }
+func (s blockPairSpec) MatchesEvent(evt *GameEvent, ctx AbilityContext, g GameReader) bool {
+	if evt == nil || evt.Type != EvtDeclaredBlocker {
+		return false
+	}
+	return s.blocker.Match(g.LookupObject(evt.SourceID), g, ctx) &&
+		s.attacker.Match(g.LookupObject(evt.TargetID), g, ctx)
+}
+
+// WhenCreatureBlocksPair tests each blocker-attacker pair as blockers are declared.
+func WhenCreatureBlocksPair(blockerFilter, attackerFilter ObjectFilter) TriggerSpec {
+	return blockPairSpec{blocker: blockerFilter, attacker: attackerFilter}
+}
+
+type permanentTargetEventSpec struct {
+	event  EventType
+	filter ObjectFilter
+	damage bool
+}
+
+func (s permanentTargetEventSpec) MatchesEventType(t EventType) bool { return t == s.event }
+func (s permanentTargetEventSpec) MatchesEvent(evt *GameEvent, ctx AbilityContext, g GameReader) bool {
+	if evt == nil || evt.Type != s.event {
+		return false
+	}
+	if s.damage && evt.Amount <= 0 {
+		return false
+	}
+	if g.GetPlayer(evt.TargetID) != nil {
+		return false
+	}
+	return s.filter.Match(g.LookupObject(evt.TargetID), g, ctx)
+}
+
+// WhenPermanentBecomesTarget tests when a matching permanent becomes the target of a spell or ability.
+func WhenPermanentBecomesTarget(filter ObjectFilter) TriggerSpec {
+	return permanentTargetEventSpec{event: EvtBecomesTarget, filter: filter}
+}
+
+// WhenPermanentIsDealtDamage tests when a matching permanent is dealt damage.
+func WhenPermanentIsDealtDamage(filter ObjectFilter) TriggerSpec {
+	return permanentTargetEventSpec{event: EvtDamageDealt, filter: filter, damage: true}
+}
+
+type permanentPutIntoGraveyardSpec struct {
+	objects ObjectFilter
+	owners  PlayerSelector
+}
+
+func (s permanentPutIntoGraveyardSpec) MatchesEventType(t EventType) bool { return t == EvtZoneChange }
+func (s permanentPutIntoGraveyardSpec) MatchesEvent(evt *GameEvent, ctx AbilityContext, g GameReader) bool {
+	if evt == nil || evt.Type != EvtZoneChange || evt.FromZone != ZoneBattlefield || evt.ToZone != ZoneGraveyard {
+		return false
+	}
+	obj := g.LookupObject(evt.SourceID)
+	if obj == nil || !s.objects.Match(obj, g, ctx) {
+		return false
+	}
+	if s.owners == nil {
+		return true
+	}
+	return slices.Contains(s.owners.Select(filterEffectContext(ctx, g)), obj.ViewOwner())
+}
+
+// WhenPermanentPutIntoGraveyard tests when a matching permanent is put into a matching player's graveyard from the battlefield.
+func WhenPermanentPutIntoGraveyard(filter ObjectFilter, owners PlayerSelector) TriggerSpec {
+	return permanentPutIntoGraveyardSpec{objects: filter, owners: owners}
+}
+
 type damageToPlayerTriggerSpec struct {
 	objects    ObjectFilter
 	players    PlayerSelector
@@ -108,6 +226,11 @@ func AtBeginningOfDrawStep(player PlayerSelector) TriggerSpec {
 // AtBeginningOfEndStep tests the active player at the end step.
 func AtBeginningOfEndStep(player PlayerSelector) TriggerSpec {
 	return eventTriggerSpec{event: EvtEndStep, players: player}
+}
+
+// WhenLandPlayed tests when a matching player plays a matching land.
+func WhenLandPlayed(players PlayerSelector, filter ObjectFilter) TriggerSpec {
+	return eventTriggerSpec{event: EvtLandPlayed, players: players, objects: filter}
 }
 
 type orTriggerSpec struct{ specs []TriggerSpec }

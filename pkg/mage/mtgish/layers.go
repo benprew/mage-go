@@ -54,7 +54,7 @@ func compileStaticLayers(node taggedNode, spec *mage.CardDefinitionSpec, host bo
 	}
 	effects := make([]mage.ContinuousEffect, 0, len(layers))
 	for i, raw := range layers {
-		change, err := decodeLayerChange(raw, "_StaticLayerEffect", indexPath(path, i))
+		change, err := decodeLayerChange(raw, "_StaticLayerEffect", indexPath(path, i), compileScope{})
 		if err != nil {
 			return nil, err
 		}
@@ -96,6 +96,18 @@ func compileStaticLayers(node taggedNode, spec *mage.CardDefinitionSpec, host bo
 	return mage.StaticAbility(effects...), nil
 }
 
+func compileIndefiniteLayers(node taggedNode, scope compileScope) ([]mage.Effect, error) {
+	args, err := node.tuple(2)
+	if err != nil {
+		return nil, err
+	}
+	target, err := compilePermanent(args[0], node.argPath(0), scope)
+	if err != nil {
+		return nil, err
+	}
+	return compileLayerEffectList(node, target, args[1], node.argPath(1), core.Indefinite, scope)
+}
+
 func compileTemporaryLayers(node taggedNode, scope compileScope, each bool) ([]mage.Effect, error) {
 	args, err := node.tuple(3)
 	if err != nil {
@@ -110,20 +122,23 @@ func compileTemporaryLayers(node taggedNode, scope compileScope, each bool) ([]m
 	if err != nil {
 		return nil, err
 	}
-	path := node.argPath(1)
-	var layers []json.RawMessage
-	if err := decodeValue(args[1], path, &layers); err != nil {
-		return nil, err
-	}
-	if len(layers) == 0 {
-		return nil, node.errorAt(path, InvalidInput, "expected at least one temporary layer effect")
-	}
 	if err := requireNullaryTag(args[2], "_Expiration", "UntilEndOfTurn", node.argPath(2)); err != nil {
 		return nil, err
 	}
+	return compileLayerEffectList(node, target, args[1], node.argPath(1), core.EndOfTurn, scope)
+}
+
+func compileLayerEffectList(node taggedNode, target mage.ObjectSelector, rawLayers json.RawMessage, path string, duration core.Duration, scope compileScope) ([]mage.Effect, error) {
+	var layers []json.RawMessage
+	if err := decodeValue(rawLayers, path, &layers); err != nil {
+		return nil, err
+	}
+	if len(layers) == 0 {
+		return nil, node.errorAt(path, InvalidInput, "expected at least one layer effect")
+	}
 	effects := make([]mage.Effect, 0, len(layers))
 	for i, raw := range layers {
-		change, err := decodeLayerChange(raw, "_LayerEffect", indexPath(path, i))
+		change, err := decodeLayerChange(raw, "_LayerEffect", indexPath(path, i), scope)
 		if err != nil {
 			return nil, err
 		}
@@ -131,27 +146,38 @@ func compileTemporaryLayers(node taggedNode, scope compileScope, each bool) ([]m
 			return nil, node.errorAt(indexPath(path, i), UnsupportedConstruct, "temporary SetController is not supported")
 		}
 		if change.keywords == nil && change.abilities == nil && change.revokedKeywords == nil {
-			effects = append(effects, mage.Boost(mage.Fixed(change.power), mage.Fixed(change.toughness)).Targeting(target).Until(core.EndOfTurn))
+			pVal := mage.Fixed(change.power)
+			tVal := mage.Fixed(change.toughness)
+			if change.scale != nil {
+				pVal = mage.Mul(pVal, change.scale)
+				tVal = mage.Mul(tVal, change.scale)
+			}
+			effects = append(effects, mage.Boost(pVal, tVal).Targeting(target).Until(duration))
 		}
 		for _, attr := range change.keywords {
-			effects = append(effects, mage.GrantKeyword(attr).Targeting(target).Until(core.EndOfTurn))
+			effects = append(effects, mage.GrantKeyword(attr).Targeting(target).Until(duration))
 		}
 		for _, attr := range change.revokedKeywords {
-			effects = append(effects, mage.RevokeAttrUntil(attr, target, core.EndOfTurn))
+			effects = append(effects, mage.RevokeAttrUntil(attr, target, duration))
 		}
 		for _, ability := range change.abilities {
-			effects = append(effects, mage.GrantAbilityUntil(ability, target, core.EndOfTurn))
+			effects = append(effects, mage.GrantAbilityUntil(ability, target, duration))
 		}
 	}
 	return effects, nil
 }
 
-func compileTemporaryRules(node taggedNode, scope compileScope) ([]mage.Effect, error) {
+func compileTemporaryRules(node taggedNode, scope compileScope, each bool) ([]mage.Effect, error) {
 	args, err := node.tuple(3)
 	if err != nil {
 		return nil, err
 	}
-	target, err := compilePermanent(args[0], node.argPath(0), scope)
+	var target mage.ObjectSelector
+	if each {
+		target, err = compileBattlefieldObjects(args[0], node.argPath(0), scope)
+	} else {
+		target, err = compilePermanent(args[0], node.argPath(0), scope)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -204,13 +230,14 @@ func compileTemporaryRules(node taggedNode, scope compileScope) ([]mage.Effect, 
 
 type layerChange struct {
 	power, toughness int
+	scale            mage.ValueSource
 	keywords         []core.Attr
 	revokedKeywords  []core.Attr
 	abilities        []mage.Ability
 	setControl       bool
 }
 
-func decodeLayerChange(raw json.RawMessage, family, path string) (layerChange, error) {
+func decodeLayerChange(raw json.RawMessage, family, path string, scope compileScope) (layerChange, error) {
 	layer, err := decodeTaggedNode(raw, family, path)
 	if err != nil {
 		return layerChange{}, err
@@ -219,6 +246,26 @@ func decodeLayerChange(raw json.RawMessage, family, path string) (layerChange, e
 	case "AdjustPT":
 		power, toughness, err := compilePTValues(layer)
 		return layerChange{power: power, toughness: toughness}, err
+	case "AdjustPTForEach":
+		if family != "_LayerEffect" {
+			return layerChange{}, layer.unsupported()
+		}
+		args, err := layer.tuple(3)
+		if err != nil {
+			return layerChange{}, err
+		}
+		var rawPower, rawToughness int32
+		if err := decodeValue(args[0], layer.argPath(0), &rawPower); err != nil {
+			return layerChange{}, withNode(err, layer)
+		}
+		if err := decodeValue(args[1], layer.argPath(1), &rawToughness); err != nil {
+			return layerChange{}, withNode(err, layer)
+		}
+		scale, err := compileValueSource(args[2], layer.argPath(2), scope)
+		if err != nil {
+			return layerChange{}, err
+		}
+		return layerChange{power: int(rawPower), toughness: int(rawToughness), scale: scale}, nil
 	case "AddAbility":
 		keywords, abilities, err := compileGrantedAbilities(layer)
 		return layerChange{keywords: keywords, abilities: abilities}, err
