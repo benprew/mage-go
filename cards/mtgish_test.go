@@ -4,6 +4,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/benprew/mage-go/pkg/catalog"
 	"github.com/benprew/mage-go/pkg/mage"
 )
 
@@ -19,6 +20,7 @@ func TestRegisteredMtgishDefinitions(t *testing.T) {
 		"Dragon Fodder", "Lifecrafter's Gift", "Mirrodin's Core", "Cathars' Crusade",
 		"Force Spike", "Disrupting Scepter", "Howling Mine", "Nether Void", "Ball Lightning",
 		"Charging Strifeknight", "Feral Hydra", "Library of Alexandria", "Onulet", "Svyelunite Priest",
+		"Jandor's Saddlebags", "Ley Druid",
 	} {
 		t.Run(name, func(t *testing.T) {
 			owner := uuid.New()
@@ -32,6 +34,36 @@ func TestRegisteredMtgishDefinitions(t *testing.T) {
 			}
 			if card.Name() != name || card.Owner() != owner || card.Definition() != other.Definition() || card.ID() == other.ID() {
 				t.Fatal("registry must create separate instances from the same definition")
+			}
+		})
+	}
+}
+
+func TestImportedSetRegistration(t *testing.T) {
+	for _, tt := range []struct {
+		code, setName, collectorNumber, cardName string
+	}{
+		{"MIR", "Mirage", "60", "Daring Apprentice"},
+		{"VIS", "Visions", "12", "Longbow Archer"},
+		{"WTH", "Weatherlight", "153", "Mind Stone"},
+		{"TMP", "Tempest", "315", "Ancient Tomb"},
+		{"STH", "Stronghold", "33", "Hesitation"},
+		{"EXO", "Exodus", "126", "Spike Hatcher"},
+		{"5ED", "Fifth Edition", "12", "Blinking Spirit"},
+		{"6ED", "Classic Sixth Edition", "165", "Anaba Shaman"},
+		{"POR", "Portal", "120", "Burning Cloak"},
+	} {
+		t.Run(tt.code, func(t *testing.T) {
+			set, ok := catalog.Global().GetSetInfo(tt.code)
+			if !ok || set.Name != tt.setName {
+				t.Fatalf("set %s = %q, want %q", tt.code, set.Name, tt.setName)
+			}
+			printing, ok := catalog.Global().CardBySetAndNumber(tt.code, tt.collectorNumber)
+			if !ok || printing.Name != tt.cardName {
+				t.Fatalf("printing %s:%s = %q, want %q", tt.code, tt.collectorNumber, printing.Name, tt.cardName)
+			}
+			if _, err := mage.CreateInstance(printing.Name, uuid.New()); err != nil {
+				t.Fatal(err)
 			}
 		})
 	}

@@ -16,6 +16,9 @@ weatherlight WTH Weatherlight
 tempest TMP Tempest
 stronghold STH Stronghold
 exodus EXO Exodus
+fifthedition 5ED "Fifth Edition"
+sixthedition 6ED "Classic Sixth Edition"
+portal POR Portal
 urzassaga USG "Urza's Saga"
 urzaslegacy ULG "Urza's Legacy"
 urzasdestiny UDS "Urza's Destiny"

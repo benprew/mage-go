@@ -307,18 +307,6 @@ func registerCreatures() {
 		)
 	})
 
-	Register("Ley Druid", func() *Card {
-		return NewCreature("Ley Druid", "{2}{G}", 1, 1,
-			WithSubTypes("Human", "Druid"),
-			// {T}: Untap target land
-			WithActivatedAbility(
-				UntapTarget(),
-				Tap(),
-				WithTarget(TargetLand()),
-			),
-		)
-	})
-
 	Register("Sea Serpent", func() *Card {
 		return NewCreature("Sea Serpent", "{5}{U}", 5, 5,
 			WithSubTypes("Serpent"),

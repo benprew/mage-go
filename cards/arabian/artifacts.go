@@ -222,18 +222,6 @@ func registerArtifacts() {
 		)
 	})
 
-	// Oracle: "{3}, {T}: Untap target creature."
-	Register("Jandor's Saddlebags", func() *Card {
-		return NewArtifact("Jandor's Saddlebags", "{2}",
-			WithActivatedAbility(
-				UntapTarget(),
-				Tap(),
-				WithCost(ManaCostOf("{3}")),
-				WithTarget(TargetCreature()),
-			),
-		)
-	})
-
 	// Oracle: "Remove Jeweled Bird from your deck before playing if you're not playing
 	// for ante. {T}: Ante Jeweled Bird. If you do, put all other cards you own from
 	// the ante zone into your graveyard, then draw a card."

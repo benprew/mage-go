@@ -86,8 +86,10 @@ The fixtures come from top-level `Card` records in
 `~/src/mtgish/data/mtgish.lines.json` at revision
 `da793be0568aadfdf6e2a7c3154229c8f80406b4`. The source snapshot has SHA-256
 `f2513283c1ffd32ab954bdc10a4bd78a495f297f532c68b8c69d6f05f1e95d06`.
-The set-owned `cards/<set>/mtgish.jsonl` files contain original records from
-the same snapshot. Tests use the checked fixtures.
+The set-owned `cards/<set>/mtgish.jsonl` files contain original mtgish records.
+The Mirage and Tempest blocks, Fifth Edition, Classic Sixth Edition, and Portal
+use records from revision `edf770321d09dddfdb98946728579ceed2ed5d65`.
+Tests use the checked fixtures.
 [Migration gameplay fixtures](migration.jsonl)
 
 | Fixture | Oracle text |
