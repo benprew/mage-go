@@ -49,49 +49,11 @@ func (e *SnapshotAttachedData) Apply(ctx *EffectContext) error {
 // Gathered-permanent operations: tap, untap, damage, regen, prevention
 // ---------------------------------------------------------------------------
 
-// TapGatheredData taps a var-bound permanent.
-type TapGatheredData struct{ VarName string }
+// TapGathered taps a var-bound permanent.
+func TapGathered(v string) Effect { return TapObjects(VarObject(v)) }
 
-func TapGathered(v string) Effect { return &TapGatheredData{VarName: v} }
-
-func (e *TapGatheredData) Text() string { return "tap" }
-func (e *TapGatheredData) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeDetriment}
-}
-
-func (e *TapGatheredData) Apply(ctx *EffectContext) error {
-	id := ctx.TryGetUUID(e.VarName)
-	if id == uuid.Nil() {
-		return nil
-	}
-	perm := ctx.Game.FindPermanent(id)
-	if perm != nil {
-		ctx.Game.TapPermanent(perm)
-	}
-	return nil
-}
-
-// UntapGatheredData untaps a var-bound permanent.
-type UntapGatheredData struct{ VarName string }
-
-func UntapGathered(v string) Effect { return &UntapGatheredData{VarName: v} }
-
-func (e *UntapGatheredData) Text() string { return "untap" }
-func (e *UntapGatheredData) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeBenefit}
-}
-
-func (e *UntapGatheredData) Apply(ctx *EffectContext) error {
-	id := ctx.TryGetUUID(e.VarName)
-	if id == uuid.Nil() {
-		return nil
-	}
-	perm := ctx.Game.FindPermanent(id)
-	if perm != nil {
-		ctx.Game.UntapPermanent(perm)
-	}
-	return nil
-}
+// UntapGathered untaps a var-bound permanent.
+func UntapGathered(v string) Effect { return UntapObjects(VarObject(v)) }
 
 // DealDamageToGatheredData deals damage to a var-bound permanent.
 type DealDamageToGatheredData struct {

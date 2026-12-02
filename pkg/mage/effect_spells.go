@@ -9,20 +9,30 @@ import (
 	. "github.com/benprew/mage-go/pkg/mage/core"
 )
 
-// counterSpellEffect counters a target spell on the stack.
-type counterSpellEffect struct{ selector ObjectSelector }
+// counterSpellEffect counters selected spells on the stack that satisfy an optional predicate.
+type counterSpellEffect struct {
+	selector ObjectSelector
+	match    func(*StackObject, *EffectContext) bool
+	text     string
+}
 
 // CounterSpell creates an effect that counters a target spell on the stack.
 func CounterSpell() Effect {
-	return &counterSpellEffect{}
+	return CounterSelectedSpell(legacyFirstReference{})
 }
 
 // CounterSelectedSpell counters the selected spell on the stack.
 func CounterSelectedSpell(selector ObjectSelector) Effect {
+	if selector == nil {
+		selector = legacyFirstReference{}
+	}
 	return &counterSpellEffect{selector: selector}
 }
 
 func (e *counterSpellEffect) Text() string {
+	if e.text != "" {
+		return e.text
+	}
 	if ref, ok := e.selector.(objectReference); ok && ref.kind == "event spell" {
 		return "counter that spell"
 	}
@@ -32,38 +42,26 @@ func (e *counterSpellEffect) Properties() EffectProperties {
 	return EffectProperties{Outcome: OutcomeDetriment}
 }
 
-// counterSpellIfColorEffect counters a target spell only if it matches a specific color.
-type counterSpellIfColorEffect struct {
-	color Color
-}
-
-// CounterSpellIfColor creates an effect that counters a target spell only if it matches the given color
-// (e.g. Blue Elemental Blast, Red Elemental Blast).
+// CounterSpellIfColor creates an effect that counters a target spell only if it matches the given color.
 func CounterSpellIfColor(c Color) Effect {
-	return &counterSpellIfColorEffect{color: c}
+	return &counterSpellEffect{
+		selector: legacyFirstReference{},
+		text:     fmt.Sprintf("Counter target %s spell", c),
+		match: func(obj *StackObject, _ *EffectContext) bool {
+			return obj.Card != nil && slices.Contains(obj.Card.Colors(), c)
+		},
+	}
 }
-
-func (e *counterSpellIfColorEffect) Text() string {
-	return fmt.Sprintf("Counter target %s spell", e.color)
-}
-func (e *counterSpellIfColorEffect) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeDetriment}
-}
-
-// counterSpellIfXMeetsOrExceedsCMCEffect counters a spell only if X >= its CMC.
-type counterSpellIfXMeetsOrExceedsCMCEffect struct{}
 
 // CounterSpellIfXMeetsCMC counters a target spell if X is at least its mana value.
-// Use a target filter when X must equal the mana value.
 func CounterSpellIfXMeetsCMC() Effect {
-	return &counterSpellIfXMeetsOrExceedsCMCEffect{}
-}
-
-func (e *counterSpellIfXMeetsOrExceedsCMCEffect) Text() string {
-	return "Counter target spell if X >= its mana value"
-}
-func (e *counterSpellIfXMeetsOrExceedsCMCEffect) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeDetriment}
+	return &counterSpellEffect{
+		selector: legacyFirstReference{},
+		text:     "Counter target spell if X >= its mana value",
+		match: func(obj *StackObject, ctx *EffectContext) bool {
+			return obj.Card != nil && ctx.XValue >= obj.Card.ManaCost().CMC()
+		},
+	}
 }
 
 // powerSinkEffect counters a spell unless its controller pays X mana.
@@ -114,17 +112,27 @@ func (e *addAnyManaEffect) Text() string {
 }
 func (e *addAnyManaEffect) Properties() EffectProperties { return EffectProperties{} }
 
-// createTokenEffect creates a token creature on the battlefield.
+type tokenEntryMode int
+
+const (
+	tokenEntryNormal tokenEntryMode = iota
+	tokenEntryAttacking
+	tokenEntryBlocking
+)
+
+// createTokenEffect creates one or more tokens on the battlefield.
 type createTokenEffect struct {
-	name      string
-	power     int
-	toughness int
-	types     []CardType
-	subTypes  []string
-	keywords  []Keyword
-	colors    []Color
-	abilities []Ability
-	count     int
+	name       string
+	power      int
+	toughness  int
+	types      []CardType
+	subTypes   []string
+	keywords   []Keyword
+	colors     []Color
+	abilities  []Ability
+	count      int
+	entryMode  tokenEntryMode
+	predefined bool
 }
 
 // CreateToken creates an effect that puts a token creature onto the battlefield.
@@ -137,17 +145,7 @@ func CreateTokens(count int, name string, power, toughness int, types []CardType
 	return CreateColoredTokens(max(1, count), name, power, toughness, nil, types, subTypes, keywords...)
 }
 
-// TokenWithAbilities decorates a token-creation effect (CreateToken /
-// CreateTokens / CreateColoredToken) with extra abilities that each created
-// token instance carries. Used by spells whose Oracle text grants the token
-// itself a triggered or static ability — e.g. Dance with Devils' "When this
-// token dies, it deals 1 damage to any target." Per CR 111.10 / 113.3, those
-// abilities exist on the token object (not on the creating spell), and they
-// continue to work after the spell that made the token has resolved.
-//
-// Decomposition rationale: keeps the four base CreateToken* constructors
-// minimal (no abilities slot in their signatures) and treats "abilities on
-// the token" as an orthogonal concern attached after construction.
+// TokenWithAbilities decorates a token-creation effect with extra abilities on each token.
 func TokenWithAbilities(base Effect, abilities ...Ability) Effect {
 	t, ok := base.(*createTokenEffect)
 	if !ok {
@@ -178,107 +176,64 @@ func CreateColoredTokens(count int, name string, power, toughness int, colors []
 	}
 }
 
+// CreateTokenAttacking creates a token creature that enters attacking the defending player.
+func CreateTokenAttacking(name string, power, toughness int, types []CardType, subTypes []string, keywords ...Keyword) Effect {
+	return &createTokenEffect{
+		name:      name,
+		power:     power,
+		toughness: toughness,
+		types:     slices.Clone(types),
+		subTypes:  slices.Clone(subTypes),
+		keywords:  slices.Clone(keywords),
+		count:     1,
+		entryMode: tokenEntryAttacking,
+	}
+}
+
+// CreateTokenBlocking creates a token creature that enters blocking a target attacking creature.
+func CreateTokenBlocking(name string, power, toughness int, types []CardType, subTypes []string, keywords ...Keyword) Effect {
+	return &createTokenEffect{
+		name:      name,
+		power:     power,
+		toughness: toughness,
+		types:     slices.Clone(types),
+		subTypes:  slices.Clone(subTypes),
+		keywords:  slices.Clone(keywords),
+		count:     1,
+		entryMode: tokenEntryBlocking,
+	}
+}
+
 func (e *createTokenEffect) Text() string {
+	if e.predefined {
+		if e.count <= 1 {
+			return fmt.Sprintf("create a %s token", e.name)
+		}
+		return fmt.Sprintf("create %d %s tokens", e.count, e.name)
+	}
+	if e.entryMode == tokenEntryAttacking {
+		return fmt.Sprintf("create a %d/%d %s token attacking defending player", e.power, e.toughness, e.name)
+	}
+	if e.entryMode == tokenEntryBlocking {
+		return fmt.Sprintf("create a %d/%d %s token blocking target attacker", e.power, e.toughness, e.name)
+	}
 	name := strings.TrimSuffix(e.name, " Token")
 	if e.count == 1 {
 		return fmt.Sprintf("create a %d/%d %s token", e.power, e.toughness, name)
 	}
 	return fmt.Sprintf("create %d %d/%d %s tokens", e.count, e.power, e.toughness, name)
 }
+
 func (e *createTokenEffect) Properties() EffectProperties {
 	return EffectProperties{Outcome: OutcomeBenefit, TokenPower: e.power, TokenToughness: e.toughness}
 }
 
-// createTokenAttackingEffect creates a token creature that enters the
-// battlefield attacking the defending player (CR 508.4). AttacksTrigger does
-// not fire for such tokens (CR 508.3a).
-type createTokenAttackingEffect struct {
-	name      string
-	power     int
-	toughness int
-	types     []CardType
-	subTypes  []string
-	keywords  []Keyword
-}
-
-// CreateTokenAttacking creates an effect that puts a creature token onto the
-// battlefield attacking the defending player (the controller's opponent in a
-// 2-player game). Per CR 508.4, such a creature is "attacking" but never
-// "attacked"; AttacksTrigger abilities do not fire.
-func CreateTokenAttacking(name string, power, toughness int, types []CardType, subTypes []string, keywords ...Keyword) Effect {
-	return &createTokenAttackingEffect{
-		name:      name,
-		power:     power,
-		toughness: toughness,
-		types:     types,
-		subTypes:  subTypes,
-		keywords:  keywords,
+func (e *createTokenEffect) buildToken() *Card {
+	token := NewToken(e.name, e.power, e.toughness, e.types, e.subTypes, e.colors, e.keywords...)
+	for _, a := range e.abilities {
+		token.AddAbility(a)
 	}
-}
-
-func (e *createTokenAttackingEffect) Apply(ctx *EffectContext) error {
-	token := NewToken(e.name, e.power, e.toughness, e.types, e.subTypes, nil, e.keywords...)
-	token.SetOwner(ctx.Controller)
-	var defenderID uuid.UUID
-	for _, p := range ctx.Game.AllPlayers() {
-		if p.PlayerID() != ctx.Controller {
-			defenderID = p.PlayerID()
-			break
-		}
-	}
-	ctx.Game.PutTokenOnBattlefieldAttacking(token, ctx.Controller, defenderID)
-	return nil
-}
-
-func (e *createTokenAttackingEffect) Text() string {
-	return fmt.Sprintf("create a %d/%d %s token attacking defending player", e.power, e.toughness, e.name)
-}
-func (e *createTokenAttackingEffect) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeBenefit, TokenPower: e.power, TokenToughness: e.toughness}
-}
-
-// createTokenBlockingEffect creates a token creature that enters the
-// battlefield blocking a target attacking creature (CR 509.4). The single
-// target is the attacker the token will block.
-type createTokenBlockingEffect struct {
-	name      string
-	power     int
-	toughness int
-	types     []CardType
-	subTypes  []string
-	keywords  []Keyword
-}
-
-// CreateTokenBlocking creates an effect that puts a creature token onto the
-// battlefield blocking a target attacking creature. Per CR 509.4 the token is
-// "blocking" but never "blocked"; BlocksTrigger abilities do not fire.
-func CreateTokenBlocking(name string, power, toughness int, types []CardType, subTypes []string, keywords ...Keyword) Effect {
-	return &createTokenBlockingEffect{
-		name:      name,
-		power:     power,
-		toughness: toughness,
-		types:     types,
-		subTypes:  subTypes,
-		keywords:  keywords,
-	}
-}
-
-func (e *createTokenBlockingEffect) Apply(ctx *EffectContext) error {
-	token := NewToken(e.name, e.power, e.toughness, e.types, e.subTypes, nil, e.keywords...)
-	token.SetOwner(ctx.Controller)
-	var attackerID uuid.UUID
-	if len(ctx.legacyTargets()) > 0 {
-		attackerID = ctx.legacyTargets()[0]
-	}
-	ctx.Game.PutTokenOnBattlefieldBlocking(token, ctx.Controller, attackerID)
-	return nil
-}
-
-func (e *createTokenBlockingEffect) Text() string {
-	return fmt.Sprintf("create a %d/%d %s token blocking target attacker", e.power, e.toughness, e.name)
-}
-func (e *createTokenBlockingEffect) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeBenefit, TokenPower: e.power, TokenToughness: e.toughness}
+	return token
 }
 
 // cloneTargetEffect copies target permanent's characteristics onto the source
@@ -400,22 +355,11 @@ func (e *changeColorEffect) Text() string {
 }
 func (e *changeColorEffect) Properties() EffectProperties { return EffectProperties{} }
 
-// counterUnlessPayEffect counters a target spell unless its controller pays a cost.
-type counterUnlessPayEffect struct {
-	cost string
-}
-
 // CounterUnlessPay creates an effect that counters a target spell unless its
-// controller pays the specified mana cost (e.g. Force Spike, Mana Leak).
+// controller pays the specified mana cost.
 func CounterUnlessPay(cost string) Effect {
-	return &counterUnlessPayEffect{cost: cost}
-}
-
-func (e *counterUnlessPayEffect) Text() string {
-	return fmt.Sprintf("Counter target spell unless its controller pays %s", e.cost)
-}
-func (e *counterUnlessPayEffect) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeDetriment}
+	text := fmt.Sprintf("Counter target spell unless its controller pays %s", cost)
+	return newIfPlayerPays(SpellController(legacyFirstReference{}), ManaCostOf(cost), text, "", nil, CounterSpell())
 }
 
 // forcefieldEffect activates a Forcefield shield on the controller for this turn.
@@ -437,48 +381,14 @@ func (e *forcefieldEffect) Properties() EffectProperties {
 // --- exec functions ---
 
 func (e *counterSpellEffect) Apply(ctx *EffectContext) error {
-	if e.selector != nil {
-		for _, id := range e.selector.Select(ctx) {
-			ctx.Game.CounterSpellOnStack(id)
+	for _, id := range e.selector.Select(ctx) {
+		if e.match != nil {
+			obj := ctx.Game.findStackSpell(id)
+			if obj == nil || !e.match(obj, ctx) {
+				continue
+			}
 		}
-		return nil
-	}
-	if len(ctx.legacyTargets()) == 0 {
-		return fmt.Errorf("no target spell to counter")
-	}
-	ctx.Game.CounterSpellOnStack(ctx.legacyTargets()[0])
-	return nil
-}
-
-func (e *counterSpellIfColorEffect) Apply(ctx *EffectContext) error {
-	if len(ctx.legacyTargets()) == 0 {
-		return nil
-	}
-	// Find the spell on the stack
-	obj := ctx.Game.FindStackObject(ctx.legacyTargets()[0])
-	if obj == nil || obj.Card == nil {
-		return nil
-	}
-	// Check if the spell has the required color
-	if slices.Contains(obj.Card.Colors(), e.color) {
-		ctx.Game.CounterSpellOnStack(ctx.legacyTargets()[0])
-		return nil
-	}
-	// Color doesn't match, spell is NOT countered
-	return nil
-}
-
-func (*counterSpellIfXMeetsOrExceedsCMCEffect) Apply(ctx *EffectContext) error {
-	if len(ctx.legacyTargets()) == 0 {
-		return nil
-	}
-	obj := ctx.Game.FindStackObject(ctx.legacyTargets()[0])
-	if obj == nil || obj.Card == nil {
-		return nil
-	}
-	cmc := obj.Card.ManaCost().CMC()
-	if ctx.XValue >= cmc {
-		ctx.Game.CounterSpellOnStack(ctx.legacyTargets()[0])
+		ctx.Game.CounterSpellOnStack(id)
 	}
 	return nil
 }
@@ -534,13 +444,29 @@ func (e *addAnyManaEffect) Apply(ctx *EffectContext) error {
 }
 
 func (e *createTokenEffect) Apply(ctx *EffectContext) error {
-	ctx.Game.putTokensOnBattlefield(e.count, func() *Card {
-		token := NewToken(e.name, e.power, e.toughness, e.types, e.subTypes, e.colors, e.keywords...)
-		for _, a := range e.abilities {
-			token.AddAbility(a)
+	switch e.entryMode {
+	case tokenEntryAttacking:
+		token := e.buildToken()
+		token.SetOwner(ctx.Controller)
+		var defenderID uuid.UUID
+		for _, p := range ctx.Game.AllPlayers() {
+			if p.PlayerID() != ctx.Controller {
+				defenderID = p.PlayerID()
+				break
+			}
 		}
-		return token
-	}, ctx.Controller)
+		ctx.Game.PutTokenOnBattlefieldAttacking(token, ctx.Controller, defenderID)
+	case tokenEntryBlocking:
+		token := e.buildToken()
+		token.SetOwner(ctx.Controller)
+		var attackerID uuid.UUID
+		if len(ctx.legacyTargets()) > 0 {
+			attackerID = ctx.legacyTargets()[0]
+		}
+		ctx.Game.PutTokenOnBattlefieldBlocking(token, ctx.Controller, attackerID)
+	default:
+		ctx.Game.putTokensOnBattlefield(max(1, e.count), e.buildToken, ctx.Controller)
+	}
 	return nil
 }
 
@@ -585,25 +511,6 @@ func (e *changeColorEffect) Apply(ctx *EffectContext) error {
 		return nil
 	}
 	ctx.Game.ChangeObjectColor(ctx.legacyTargets()[0], e.color)
-	return nil
-}
-
-func (e *counterUnlessPayEffect) Apply(ctx *EffectContext) error {
-	if len(ctx.legacyTargets()) == 0 {
-		return nil
-	}
-	obj := ctx.Game.FindStackObject(ctx.legacyTargets()[0])
-	if obj == nil {
-		return nil
-	}
-	spellController := ctx.Game.GetPlayer(obj.Controller)
-	if spellController == nil {
-		return nil
-	}
-	if ctx.Game.TryPayMana(obj.Controller, e.cost) {
-		return nil // paid, spell resolves
-	}
-	ctx.Game.CounterSpellOnStack(ctx.legacyTargets()[0])
 	return nil
 }
 

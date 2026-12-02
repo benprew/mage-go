@@ -216,3 +216,91 @@ func TestSpellControllerAndCounterPreferSpellOverAbilityWithSameSourceID(t *test
 		t.Fatal("unrelated ability with the same source ID was countered instead of the spell")
 	}
 }
+
+func TestObjectControllerSelectsStackSpellController(t *testing.T) {
+	a, b := NewBasePlayer("A"), NewBasePlayer("B")
+	g := NewGame(a, b)
+	spellCard := NewInstant("Stack Spell", "{0}", nil)
+	spellCard.SetOwner(b.PlayerID())
+	b.AddToHand(spellCard)
+	if err := g.CastSpellByID(b.PlayerID(), spellCard.ID(), nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	ctx := NewEffectContext(g, uuid.New(), a.PlayerID(), []uuid.UUID{spellCard.ID()})
+	ctx.TargetGroups = [][]uuid.UUID{{spellCard.ID()}}
+	got := ObjectController(TargetGroup(0)).Select(ctx)
+	if len(got) != 1 || got[0] != b.PlayerID() {
+		t.Fatalf("ObjectController(spell) = %v, want [%s]", got, b.PlayerID())
+	}
+}
+
+func TestIfPlayerPaysDefaultTextAndPromptForPaidOnly(t *testing.T) {
+	effect := IfPlayerPays(SelectController(), ManaCostOf("{2}"), "", DrawCards(Fixed(1)), nil)
+	if got := effect.Text(); got != "target player draws 1 card(s) if you pay {2}" {
+		t.Fatalf("Text = %q", got)
+	}
+	p := &countingPaymentPlayer{BasePlayer: NewBasePlayer("A")}
+	g := NewGame(p, NewBasePlayer("B"))
+	p.ManaPool().Add(Colorless, 2)
+	p.AddToLibrary(NewLand("Draw Land"))
+	if err := ApplyEffect(g, effect, uuid.Nil(), p.PlayerID(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if p.offers != 1 || len(p.Hand()) != 1 {
+		t.Fatalf("offers=%d hand=%d, want 1 and 1", p.offers, len(p.Hand()))
+	}
+}
+
+func TestCounterUnlessPayAllowsDeclining(t *testing.T) {
+	a, b := NewBasePlayer("A"), NewBasePlayer("B")
+	g := NewGame(a, b)
+	spell := NewInstant("Declined Spell", "{0}", nil)
+	spell.SetOwner(b.PlayerID())
+	b.AddToHand(spell)
+	b.ManaPool().Add(Colorless, 2)
+	if err := g.CastSpellByID(b.PlayerID(), spell.ID(), nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	// BasePlayer.ChooseMayAbility returns false, so caster declines to pay {2}.
+	if err := ApplyEffect(g, CounterUnlessPay("{2}"), uuid.Nil(), a.PlayerID(), []uuid.UUID{spell.ID()}); err != nil {
+		t.Fatal(err)
+	}
+	if g.FindStackObject(spell.ID()) != nil {
+		t.Fatal("spell was not countered after caster declined to pay")
+	}
+	if got := b.ManaPool().TotalMana(); got != 2 {
+		t.Fatalf("remaining mana = %d, want 2", got)
+	}
+}
+
+func TestTapAndUntapObjectsSelectors(t *testing.T) {
+	a := NewBasePlayer("A")
+	g := NewGame(a, NewBasePlayer("B"))
+	source := g.PutOnBattlefield(NewArtifact("Source", "{1}"), a.PlayerID())
+	target := g.PutOnBattlefield(NewCreature("Target", "{1}", 2, 2), a.PlayerID())
+
+	if err := ApplyEffect(g, TapObjects(SourceObject()), source.ID(), a.PlayerID(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if !source.Tapped {
+		t.Fatal("TapObjects(SourceObject()) did not tap source")
+	}
+	if err := ApplyEffect(g, UntapObjects(SourceObject()), source.ID(), a.PlayerID(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if source.Tapped {
+		t.Fatal("UntapObjects(SourceObject()) did not untap source")
+	}
+	if err := ApplyEffect(g, TapObjects(FirstTarget()), source.ID(), a.PlayerID(), []uuid.UUID{target.ID()}); err != nil {
+		t.Fatal(err)
+	}
+	if !target.Tapped {
+		t.Fatal("TapObjects(FirstTarget()) did not tap target")
+	}
+	if err := ApplyEffect(g, UntapObjects(FirstTarget()), source.ID(), a.PlayerID(), []uuid.UUID{target.ID()}); err != nil {
+		t.Fatal(err)
+	}
+	if target.Tapped {
+		t.Fatal("UntapObjects(FirstTarget()) did not untap target")
+	}
+}

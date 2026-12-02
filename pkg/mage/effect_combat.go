@@ -2,48 +2,89 @@ package mage
 
 import (
 	"fmt"
+	"uuid"
 
 	. "github.com/benprew/mage-go/pkg/mage/core"
 )
 
-// untapTargetEffect untaps a target permanent.
-type untapTargetEffect struct{}
+type tapObjectsEffect struct {
+	selector ObjectSelector
+	untap    bool
+	text     string
+}
+
+// TapObjects creates an effect that taps the selected permanents.
+func TapObjects(selector ObjectSelector) Effect {
+	if selector == nil {
+		selector = legacyFirstReference{}
+	}
+	return &tapObjectsEffect{selector: selector}
+}
+
+// UntapObjects creates an effect that untaps the selected permanents.
+func UntapObjects(selector ObjectSelector) Effect {
+	if selector == nil {
+		selector = legacyFirstReference{}
+	}
+	return &tapObjectsEffect{selector: selector, untap: true}
+}
+
+func (e *tapObjectsEffect) Text() string {
+	if e.text != "" {
+		return e.text
+	}
+	if e.untap {
+		if isSourceSelector(e.selector) {
+			return "Untap this permanent"
+		}
+		return "untap target permanent"
+	}
+	if isAttachedSelector(e.selector) {
+		return "Tap enchanted creature"
+	}
+	if isMassSelector(e.selector) {
+		return "tap matching permanents"
+	}
+	return "tap target permanent"
+}
+
+func (e *tapObjectsEffect) Properties() EffectProperties {
+	if e.untap {
+		if isSourceSelector(e.selector) {
+			return EffectProperties{}
+		}
+		return EffectProperties{Outcome: OutcomeBenefit}
+	}
+	return EffectProperties{Outcome: OutcomeDetriment, Taps: true, Mass: isMassSelector(e.selector)}
+}
+
+func (e *tapObjectsEffect) Apply(ctx *EffectContext) error {
+	for _, perm := range resolvePermanents(ctx, e.selector) {
+		if e.untap {
+			ctx.Game.UntapPermanent(perm)
+		} else {
+			ctx.Game.TapPermanent(perm)
+		}
+	}
+	return nil
+}
 
 // UntapTarget creates an effect that untaps a target permanent.
 func UntapTarget() Effect {
-	return &untapTargetEffect{}
+	return UntapObjects(legacyFirstReference{})
 }
 
 // UntapTargetStep returns the Effect for use as a pipeline/ForEach inner step.
-func UntapTargetStep() Effect { return &untapTargetEffect{} }
-
-func (e *untapTargetEffect) Text() string { return "untap target permanent" }
-func (e *untapTargetEffect) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeBenefit}
-}
-
-// untapSourceEffect untaps the source permanent.
-type untapSourceEffect struct{}
+func UntapTargetStep() Effect { return UntapTarget() }
 
 // UntapSource creates an effect that untaps the source permanent.
 func UntapSource() Effect {
-	return &untapSourceEffect{}
+	return UntapObjects(SourceObject())
 }
-
-func (e *untapSourceEffect) Text() string                 { return "Untap this permanent" }
-func (e *untapSourceEffect) Properties() EffectProperties { return EffectProperties{} }
-
-// tapAttachedCreatureEffect taps the creature attached to the source aura.
-type tapAttachedCreatureEffect struct{}
 
 // TapAttachedCreature creates an effect that taps the creature the source aura is attached to.
 func TapAttachedCreature() Effect {
-	return &tapAttachedCreatureEffect{}
-}
-
-func (e *tapAttachedCreatureEffect) Text() string { return "Tap enchanted creature" }
-func (e *tapAttachedCreatureEffect) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeDetriment, Taps: true}
+	return TapObjects(ToAttached())
 }
 
 // tapOrUntapTargetEffect lets you tap or untap a target permanent.
@@ -59,15 +100,29 @@ func (e *tapOrUntapTargetEffect) Text() string {
 }
 func (e *tapOrUntapTargetEffect) Properties() EffectProperties { return EffectProperties{} }
 
-// tapAllLandsEffect taps all lands target player controls.
-type tapAllLandsEffect struct{}
+type controlledBattlefieldObjects struct {
+	player PlayerSelector
+	filter ObjectFilter
+}
 
-// TapAllLands creates an effect that taps all lands a target player controls (e.g. Mana Short).
-func TapAllLands() Effect { return &tapAllLandsEffect{} }
+func (controlledBattlefieldObjects) Text() string { return "matching permanents" }
+func (s controlledBattlefieldObjects) Select(ctx *EffectContext) []uuid.UUID {
+	ability := ctx.abilityContext()
+	var ids []uuid.UUID
+	for _, pid := range s.player.Select(ctx) {
+		for _, p := range ctx.Game.FilterBattlefield(And(ControlledBy(pid), s.filter), ability) {
+			ids = append(ids, p.ID())
+		}
+	}
+	return ids
+}
 
-func (e *tapAllLandsEffect) Text() string { return "Tap all lands target player controls" }
-func (e *tapAllLandsEffect) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeDetriment}
+// TapAllLands creates an effect that taps all lands a target player controls.
+func TapAllLands() Effect {
+	return &tapObjectsEffect{
+		selector: controlledBattlefieldObjects{player: legacyFirstReference{}, filter: IsLand},
+		text:     "Tap all lands target player controls",
+	}
 }
 
 // removeFromCombatEffect removes a target creature from combat.
@@ -302,44 +357,7 @@ func (*tap) Apply(ctx *EffectContext) error {
 	if len(ctx.legacyTargets()) == 0 {
 		return fmt.Errorf("no target for tap")
 	}
-	perm := ctx.Game.FindPermanent(ctx.legacyTargets()[0])
-	if perm == nil {
-		return nil
-	}
-	ctx.Game.TapPermanent(perm)
-	return nil
-}
-
-func (*untapTargetEffect) Apply(ctx *EffectContext) error {
-	if len(ctx.legacyTargets()) == 0 {
-		return fmt.Errorf("no target for untap")
-	}
-	perm := ctx.Game.FindPermanent(ctx.legacyTargets()[0])
-	if perm == nil {
-		return nil
-	}
-	ctx.Game.UntapPermanent(perm)
-	return nil
-}
-
-func (*untapSourceEffect) Apply(ctx *EffectContext) error {
-	perm := ctx.Game.FindPermanent(ctx.SourceID)
-	if perm != nil {
-		ctx.Game.UntapPermanent(perm)
-	}
-	return nil
-}
-
-func (*tapAttachedCreatureEffect) Apply(ctx *EffectContext) error {
-	src := ctx.Game.FindPermanent(ctx.SourceID)
-	if src == nil || !src.IsAttached() {
-		return nil
-	}
-	target := ctx.Game.FindPermanent(src.AttachedTo)
-	if target != nil {
-		ctx.Game.TapPermanent(target)
-	}
-	return nil
+	return TapObjects(legacyFirstReference{}).Apply(ctx)
 }
 
 func (*tapOrUntapTargetEffect) Apply(ctx *EffectContext) error {
@@ -359,17 +377,6 @@ func (*tapOrUntapTargetEffect) Apply(ctx *EffectContext) error {
 		ctx.Game.TapPermanent(perm)
 	} else {
 		ctx.Game.UntapPermanent(perm)
-	}
-	return nil
-}
-
-func (*tapAllLandsEffect) Apply(ctx *EffectContext) error {
-	if len(ctx.legacyTargets()) == 0 {
-		return nil
-	}
-	playerID := ctx.legacyTargets()[0]
-	for _, p := range ctx.Game.FilterBattlefield(And(ControlledBy(playerID), IsLand)) {
-		ctx.Game.TapPermanent(p)
 	}
 	return nil
 }

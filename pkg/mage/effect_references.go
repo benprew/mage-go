@@ -190,42 +190,47 @@ func currentObjectIDs(ctx *EffectContext, selector ObjectSelector) []uuid.UUID {
 	return selector.Select(ctx)
 }
 
-type objectControllerReference struct{ objects ObjectSelector }
+type objectControllerReference struct {
+	objects   ObjectSelector
+	spellOnly bool
+}
 
-// ObjectController selects the current controllers of the selected objects.
+// ObjectController selects the current controllers of the selected objects or spells.
 func ObjectController(objects ObjectSelector) PlayerSelector {
 	return objectControllerReference{objects: objects}
 }
-func (objectControllerReference) Text() string { return "that object's controller" }
-func (s objectControllerReference) Select(ctx *EffectContext) []uuid.UUID {
-	var players []uuid.UUID
-	for _, id := range s.objects.Select(ctx) {
-		if object := ctx.Game.LookupObject(id); object != nil {
-			player := object.ViewController()
-			if !slices.Contains(players, player) {
-				players = append(players, player)
-			}
-		}
-	}
-	return players
-}
-
-type spellControllerReference struct{ spell ObjectSelector }
 
 // SpellController selects the controller of a spell on the stack.
 func SpellController(spell ObjectSelector) PlayerSelector {
-	return spellControllerReference{spell: spell}
+	return objectControllerReference{objects: spell, spellOnly: true}
 }
 
-func (spellControllerReference) Text() string { return "that spell's controller" }
-func (s spellControllerReference) Select(ctx *EffectContext) []uuid.UUID {
-	var controllers []uuid.UUID
-	for _, id := range s.spell.Select(ctx) {
-		if spell := ctx.Game.findStackSpell(id); spell != nil && !slices.Contains(controllers, spell.Controller) {
-			controllers = append(controllers, spell.Controller)
+func (s objectControllerReference) Text() string {
+	if s.spellOnly {
+		return "that spell's controller"
+	}
+	return "that object's controller"
+}
+
+func (s objectControllerReference) Select(ctx *EffectContext) []uuid.UUID {
+	var players []uuid.UUID
+	for _, id := range s.objects.Select(ctx) {
+		var player uuid.UUID
+		if !s.spellOnly {
+			if object := ctx.Game.LookupObject(id); object != nil {
+				player = object.ViewController()
+			}
+		}
+		if player == uuid.Nil() {
+			if spell := ctx.Game.findStackSpell(id); spell != nil {
+				player = spell.Controller
+			}
+		}
+		if player != uuid.Nil() && !slices.Contains(players, player) {
+			players = append(players, player)
 		}
 	}
-	return controllers
+	return players
 }
 
 type libraryTopReference struct {

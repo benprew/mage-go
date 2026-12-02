@@ -41,6 +41,33 @@ func EffectIfPaid(cost Cost, effect Effect) Effect {
 	return newIfPlayerPays(SelectController(), cost, prompt, prompt, effect, nil)
 }
 
+// UnlessTargetPays prompts the selected player to pay cost and runs ifNotPaid if unpaid.
+func UnlessTargetPays(payer PlayerSelector, cost Cost, prompt string, ifNotPaid Effect) Effect {
+	text := fmt.Sprintf("%s unless %s pays %s", ifNotPaid.Text(), payer.Text(), cost.Text())
+	return newIfPlayerPays(payer, cost, text, prompt, nil, ifNotPaid)
+}
+
+// MayPayMana wraps an inner effect with an optional mana payment by the controller.
+func MayPayMana(cost, description string, inner Effect) Effect {
+	text := fmt.Sprintf("you may pay %s. If you do, %s", cost, inner.Text())
+	return newIfPlayerPays(SelectController(), ManaCostOf(cost), text, description, inner, nil)
+}
+
+// SacrificeUnlessPayMana lets the controller pay cost or sacrifice the source.
+func SacrificeUnlessPayMana(cost string) Effect {
+	unpaid := SacrificeSourceStep()
+	text := fmt.Sprintf("%s unless you pay %s", unpaid.Text(), cost)
+	return newIfPlayerPays(SelectController(), ManaCostOf(cost), text, "", nil, unpaid)
+}
+
+// DamageUnlessPayMana lets the controller pay cost or take amount damage from the source.
+func DamageUnlessPayMana(cost string, amount int) Effect {
+	unpaid := DealDamageToPlayers(Fixed(amount), SelectController())
+	text := fmt.Sprintf("%s unless you pay %s", unpaid.Text(), cost)
+	prompt := fmt.Sprintf("pay %s or take %d damage", cost, amount)
+	return newIfPlayerPays(SelectController(), ManaCostOf(cost), text, prompt, nil, unpaid)
+}
+
 func paymentActionText(cost Cost) string {
 	payment := cost.Text()
 	if _, ok := cost.(*ManaCostPayment); ok {
@@ -49,7 +76,21 @@ func paymentActionText(cost Cost) string {
 	return payment
 }
 
-func (e *ifPlayerPaysEffect) Text() string { return e.text }
+func (e *ifPlayerPaysEffect) Text() string {
+	if e.text != "" {
+		return e.text
+	}
+	switch {
+	case e.ifNotPaid == nil && e.ifPaid != nil:
+		return fmt.Sprintf("%s if you %s", e.ifPaid.Text(), paymentActionText(e.cost))
+	case e.ifPaid == nil && e.ifNotPaid != nil:
+		return fmt.Sprintf("%s unless %s pays %s", e.ifNotPaid.Text(), e.payer.Text(), e.cost.Text())
+	case e.ifPaid != nil && e.ifNotPaid != nil:
+		return fmt.Sprintf("if %s %s, %s; otherwise %s", e.payer.Text(), paymentActionText(e.cost), e.ifPaid.Text(), e.ifNotPaid.Text())
+	default:
+		return paymentActionText(e.cost)
+	}
+}
 
 func (e *ifPlayerPaysEffect) Properties() EffectProperties {
 	var props EffectProperties
@@ -63,16 +104,22 @@ func (e *ifPlayerPaysEffect) Properties() EffectProperties {
 }
 
 func (e *ifPlayerPaysEffect) paymentPrompt(ctx *EffectContext) string {
-	if e.prompt != "" || e.ifNotPaid == nil {
+	if e.prompt != "" {
 		return e.prompt
 	}
 	payment := paymentActionText(e.cost)
-	if e.ifNotPaid.Properties().SacrificesSource {
-		if source := ctx.Game.ResolvingSourcePermanent(ctx.SourceID); source != nil && source.ControllerID() == ctx.Controller {
-			return payment + " to keep " + source.Name()
+	if e.ifNotPaid != nil {
+		if e.ifNotPaid.Properties().SacrificesSource {
+			if source := ctx.Game.ResolvingSourcePermanent(ctx.SourceID); source != nil && source.ControllerID() == ctx.Controller {
+				return payment + " to keep " + source.Name()
+			}
 		}
+		return payment + " or " + e.ifNotPaid.Text()
 	}
-	return payment + " or " + e.ifNotPaid.Text()
+	if e.ifPaid != nil {
+		return fmt.Sprintf("%s if you %s", e.ifPaid.Text(), payment)
+	}
+	return payment
 }
 
 func (e *ifPlayerPaysEffect) tryPay(ctx *EffectContext, player Player) bool {

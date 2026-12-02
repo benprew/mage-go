@@ -2,7 +2,6 @@ package mtgish
 
 import (
 	"encoding/json"
-	"fmt"
 
 	"github.com/benprew/mage-go/pkg/mage"
 	"github.com/benprew/mage-go/pkg/mage/core"
@@ -132,19 +131,10 @@ func (c *actionListCompiler) flushPending() error {
 }
 
 func (p *pendingPayment) effect() (mage.Effect, error) {
-	switch {
-	case p.ifPaid == nil && p.ifNotPaid == nil:
+	if p.ifPaid == nil && p.ifNotPaid == nil {
 		return nil, p.node.errorAt(p.node.path, UnsupportedConstruct, "expected a branch after the optional payment")
-	case p.ifNotPaid == nil && p.node.Tag == "MayCost":
-		return mage.EffectIfPaid(p.cost, p.ifPaid), nil
-	case p.ifNotPaid == nil:
-		prompt := fmt.Sprintf("%s if you pay %s", p.ifPaid.Text(), p.cost.Text())
-		return mage.IfPlayerPays(p.payer, p.cost, prompt, p.ifPaid, nil), nil
-	case p.ifPaid == nil:
-		return mage.UnlessTargetPays(p.payer, p.cost, "", p.ifNotPaid), nil
-	default:
-		return mage.IfPlayerPays(p.payer, p.cost, "", p.ifPaid, p.ifNotPaid), nil
 	}
+	return mage.IfPlayerPays(p.payer, p.cost, "", p.ifPaid, p.ifNotPaid), nil
 }
 
 func compileActionList(raw json.RawMessage, path string, scope compileScope) ([]mage.Effect, error) {

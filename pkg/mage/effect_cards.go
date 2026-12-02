@@ -2,6 +2,7 @@ package mage
 
 import (
 	"fmt"
+	"slices"
 	"uuid"
 
 	. "github.com/benprew/mage-go/pkg/mage/core"
@@ -54,6 +55,7 @@ func DrawCardsActivePlayer(amount ValueSource) Effect {
 // "defending player discards" triggers.
 type discardCardsEffect struct {
 	random bool
+	all    bool
 	amount ValueSource
 	sel    PlayerSelector
 }
@@ -65,6 +67,12 @@ func DiscardCards(amount ValueSource) *discardCardsEffect {
 	return &discardCardsEffect{amount: amount}
 }
 
+// DiscardHand discards every card in the selected players' hands.
+// It defaults to the effect controller.
+func DiscardHand() *discardCardsEffect {
+	return &discardCardsEffect{sel: SelectController(), all: true}
+}
+
 // Targeting overrides the default target (ctx.legacyTargets()[0]) with a PlayerSelector.
 func (e *discardCardsEffect) Targeting(sel PlayerSelector) *discardCardsEffect {
 	e.sel = sel
@@ -72,9 +80,16 @@ func (e *discardCardsEffect) Targeting(sel PlayerSelector) *discardCardsEffect {
 }
 
 func (e *discardCardsEffect) Text() string {
-	text := fmt.Sprintf("target player discards %s card(s)", e.amount.Text())
+	if e.all {
+		return "discard your hand"
+	}
+	who := "target player"
+	if e.sel != nil {
+		who = e.sel.Text()
+	}
+	text := fmt.Sprintf("%s discards %s card(s)", who, e.amount.Text())
 	if _, ok := e.amount.(xValue); ok {
-		text = "target player discards X cards"
+		text = who + " discards X cards"
 	}
 	if e.random {
 		text += " at random"
@@ -431,8 +446,6 @@ func (e *drawCardsTargetEffect) Apply(ctx *EffectContext) error {
 }
 
 func (e *discardCardsEffect) Apply(ctx *EffectContext) error {
-	amount := e.amount.Resolve(ctx)
-
 	var playerIDs []uuid.UUID
 	switch {
 	case e.sel != nil:
@@ -445,6 +458,20 @@ func (e *discardCardsEffect) Apply(ctx *EffectContext) error {
 		}
 	}
 
+	if e.all {
+		for _, pid := range playerIDs {
+			p := ctx.Game.GetPlayer(pid)
+			if p == nil {
+				continue
+			}
+			for _, card := range slices.Clone(p.Hand()) {
+				ctx.Game.PlayerDiscardByEffect(p, card.ID(), ctx.SourceID)
+			}
+		}
+		return nil
+	}
+
+	amount := e.amount.Resolve(ctx)
 	for _, pid := range playerIDs {
 		p := ctx.Game.GetPlayer(pid)
 		if p == nil {

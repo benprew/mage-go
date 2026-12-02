@@ -43,13 +43,15 @@ func compileEffect(node taggedNode, scope compileScope) (mage.Effect, error) {
 			return nil, err
 		}
 		return mage.CounterSelectedSpell(spell), nil
-	case "TapPermanent":
-		if err := scope.requireTargetArgument(node, "_Permanent", "TargetPermanent"); err != nil {
+	case "TapPermanent", "UntapPermanent":
+		objects, err := compilePermanent(node.Args, node.argsPath(), scope)
+		if err != nil {
 			return nil, err
 		}
-		return mage.Tap(), nil
-	case "UntapPermanent":
-		return compileSourceEffect(node, scope, mage.UntapSource)
+		if node.Tag == "UntapPermanent" {
+			return mage.UntapObjects(objects), nil
+		}
+		return mage.TapObjects(objects), nil
 	case "PutGraveyardCardIntoHand":
 		if err := scope.requireTargetArgument(node, "_CardInGraveyards", "TargetGraveyardCard"); err != nil {
 			return nil, err
