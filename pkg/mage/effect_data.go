@@ -131,12 +131,7 @@ func NewEffectContext(g *Game, sourceID, controller uuid.UUID, targets []uuid.UU
 		if sourceID != uuid.Nil() {
 			ctx.SourcePerm = g.FindPermanent(sourceID)
 			if g.resolution.resolvingSourceID == sourceID {
-				ctx.SourcePerm = g.ResolvingSourcePermanent(sourceID)
-				if ctx.SourcePerm == nil && g.resolution.resolvingSourceIncarnation != uuid.Nil() {
-					if lki := g.zones.lkiForIncarnation(sourceID, g.resolution.resolvingSourceIncarnation); lki != nil {
-						ctx.SourcePerm = lki.Snapshot
-					}
-				}
+				ctx.SourcePerm = permanentState(g.sourceForIncarnation(sourceID, g.resolution.resolvingSourceIncarnation))
 			}
 			if ctx.SourcePerm != nil {
 				ctx.SourceCard = ctx.SourcePerm.Card

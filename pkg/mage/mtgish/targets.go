@@ -213,8 +213,39 @@ func compileFilterNode(node taggedNode, scope compileScope) (mage.ObjectFilter, 
 		if family == "_Permanents" {
 			return mage.IsAttacking, node.rejectArgs()
 		}
+	case "PowerIs":
+		if family != "_Permanents" {
+			return mage.ObjectFilter{}, node.unsupported()
+		}
+		comparison, err := decodeTaggedNode(node.Args, "_Comparison", node.argsPath())
+		if err != nil {
+			return mage.ObjectFilter{}, err
+		}
+		value, err := compileInteger(comparison.Args, comparison.argsPath())
+		if err != nil {
+			return mage.ObjectFilter{}, err
+		}
+		switch comparison.Tag {
+		case "GreaterThanOrEqualTo":
+			return mage.HasPowerGTE(value), nil
+		case "LessThanOrEqualTo":
+			return mage.HasPowerLTE(value), nil
+		default:
+			return mage.ObjectFilter{}, comparison.unsupported()
+		}
 	}
 	return mage.ObjectFilter{}, node.unsupported()
+}
+
+func compileThisPermanentFilter(node taggedNode, scope compileScope) (mage.ObjectFilter, error) {
+	args, err := node.tuple(2)
+	if err != nil {
+		return mage.ObjectFilter{}, err
+	}
+	if err := requireNullaryTag(args[0], "_Permanent", "ThisPermanent", node.argPath(0)); err != nil {
+		return mage.ObjectFilter{}, err
+	}
+	return compileObjectFilter(args[1], "_Permanents", node.argPath(1), scope)
 }
 
 func compileBattlefieldObjects(raw json.RawMessage, path string, scope compileScope) (mage.ObjectSelector, error) {

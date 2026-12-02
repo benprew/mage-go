@@ -80,23 +80,15 @@ func compileActivationCondition(raw json.RawMessage, path string) (mage.ActionOp
 		}
 		return compileActivationPlayerFilter(args[1], node.argPath(1))
 	case "PermanentPassesFilter":
-		args, err := node.tuple(2)
+		filter, err := compileThisPermanentFilter(node, compileScope{})
 		if err != nil {
 			return nil, err
 		}
-		if err := requireNullaryTag(args[0], "_Permanent", "ThisPermanent", node.argPath(0)); err != nil {
-			return nil, err
-		}
-		filter, err := expectTag(args[1], "_Permanents", "PowerIs", node.argPath(1))
-		if err != nil {
-			return nil, err
-		}
-		minimum, err := compileActivationNumber(filter, "GreaterThanOrEqualTo")
-		if err != nil {
-			return nil, err
-		}
-		return mage.WithActivationCondition(func(g *mage.Game, source *mage.Permanent, _ uuid.UUID) bool {
-			return source != nil && source.CurrentPower(g) >= minimum
+		return mage.WithActivationCondition(func(g *mage.Game, source *mage.Permanent, player uuid.UUID) bool {
+			if source == nil {
+				return false
+			}
+			return filter.Match(source, g, mage.AbilityContext{SourceID: source.ID(), Controller: player})
 		}), nil
 	default:
 		return nil, node.unsupported()

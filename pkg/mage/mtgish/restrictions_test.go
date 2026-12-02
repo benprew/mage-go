@@ -228,3 +228,31 @@ func TestCompiledHowlingMineInterveningCondition(t *testing.T) {
 		})
 	}
 }
+
+func TestCompiledActivationPowerFilter(t *testing.T) {
+	raw := []byte(`{"_OracleCard":"Card","Name":"Power Gate","Typeline":{"Supertypes":[],"Cardtypes":["Creature"],"Subtypes":["Beast"]},"ManaCost":[{"_ManaSymbol":"ManaCostGeneric","args":2}],"Rules":[{"_Rule":"ActivatedWithModifiers","args":[{"_Cost":"PayMana","args":[{"_ManaSymbol":"ManaCostGeneric","args":1}]},{"_Actions":"ActionList","args":[{"_Action":"GainLife","args":{"_GameNumber":"Integer","args":2}}]},{"_ActivateModifier":"ActivateOnlyIf","args":{"_Condition":"PermanentPassesFilter","args":[{"_Permanent":"ThisPermanent"},{"_Permanents":"PowerIs","args":{"_Comparison":"GreaterThanOrEqualTo","args":{"_GameNumber":"Integer","args":4}}}]}}]}],"CardPT":{"Power":2,"Toughness":2}}`)
+	card, err := ParseMtgishJSON(raw)
+	if err != nil {
+		t.Fatalf("ParseMtgishJSON failed: %v", err)
+	}
+	def, err := Compile(card)
+	if err != nil {
+		t.Fatalf("Compile failed: %v", err)
+	}
+	tg := gametest.NewTestGame(t)
+	a := tg.GetPlayer(gametest.PlayerA)
+	perm := tg.PutOnBattlefield(def.NewInstance(a.PlayerID()), a.PlayerID())
+	a.ManaPool().Add(core.Colorless, 2)
+
+	if err := tg.ActivateAbilityByIndex(a.PlayerID(), perm.ID(), 0, nil); err == nil {
+		t.Fatal("activation succeeded with power below threshold")
+	}
+	perm.AddCounter(core.P1P1, 2)
+	if err := tg.ActivateAbilityByIndex(a.PlayerID(), perm.ID(), 0, nil); err != nil {
+		t.Fatalf("activation failed at power 4: %v", err)
+	}
+	tg.ResolveStack()
+	if got := a.Life(); got != 22 {
+		t.Fatalf("life = %d, want 22", got)
+	}
+}

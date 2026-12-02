@@ -22,7 +22,6 @@ type TimingRule int
 const (
 	TimingInstant TimingRule = iota
 	TimingSorcery
-	TimingUpkeepOnly
 	TimingStepOnly
 	YourTurnOnly
 )
@@ -98,10 +97,7 @@ func WithTiming(rule TimingRule) ActionOption {
 
 // WithStepTiming restricts an action to a specific step.
 func WithStepTiming(step PhaseStep) ActionOption {
-	return func(a *ActionDefinition) {
-		a.timing = TimingStepOnly
-		a.stepOnly = step
-	}
+	return WithStepOnly(step)
 }
 
 // WithSorcerySpeed marks an activated ability as "activate only as a sorcery"
@@ -112,7 +108,7 @@ func WithSorcerySpeed() ActionOption {
 
 // WithUpkeepOnly restricts an activated ability to only be activatable during an upkeep step.
 func WithUpkeepOnly() ActionOption {
-	return func(a *ActionDefinition) { a.timing = TimingUpkeepOnly }
+	return WithStepOnly(Upkeep)
 }
 
 // WithStepOnly restricts an activated ability to only be activatable during the given step.
@@ -300,9 +296,6 @@ func (a *ActionDefinition) CanActivate(ctx AbilityContext, g *Game) bool {
 
 func (a *ActionDefinition) canActivateWithoutPayingCosts(ctx AbilityContext, g *Game, isManaAbility bool) bool {
 	controller := ctx.Controller
-	if a.timing == TimingUpkeepOnly && g.turns.Step() != Upkeep {
-		return false
-	}
 	if perm := g.FindPermanent(ctx.SourceID); perm != nil {
 		if a.ActivationZone() != ZoneBattlefield {
 			return false

@@ -1048,3 +1048,24 @@ func (g *Game) ResolvingSourcePermanent(sourceID uuid.UUID) *Permanent {
 	}
 	return permanent
 }
+
+func (g *Game) lkiForIncarnation(sourceID, incarnation uuid.UUID) *PermanentLKI {
+	if incarnation != uuid.Nil() {
+		return g.zones.lkiForIncarnation(sourceID, incarnation)
+	}
+	return g.zones.LKI(sourceID)
+}
+
+func (g *Game) sourceForIncarnation(sourceID, incarnation uuid.UUID) ObjectView {
+	if permanent := g.FindPermanent(sourceID); permanent != nil {
+		if incarnation == uuid.Nil() || permanent.incarnationID == incarnation {
+			return livePermanentView{p: permanent}
+		}
+	}
+	if incarnation != uuid.Nil() {
+		if lki := g.zones.lkiForIncarnation(sourceID, incarnation); lki != nil {
+			return lki
+		}
+	}
+	return nil
+}

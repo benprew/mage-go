@@ -39,6 +39,11 @@ func EventSource() ObjectSelector { return objectReference{kind: "event source"}
 // EventSpell selects the stack object that caused a spell cast trigger.
 func EventSpell() ObjectSelector { return objectReference{kind: "event spell"} }
 
+func isEventSpellSelector(sel ObjectSelector) bool {
+	ref, ok := sel.(objectReference)
+	return ok && ref.kind == "event spell"
+}
+
 // EventTarget selects the object recorded as the event target.
 func EventTarget() ObjectSelector { return objectReference{kind: "event target"} }
 

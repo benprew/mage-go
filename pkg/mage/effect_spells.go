@@ -33,7 +33,7 @@ func (e *counterSpellEffect) Text() string {
 	if e.text != "" {
 		return e.text
 	}
-	if ref, ok := e.selector.(objectReference); ok && ref.kind == "event spell" {
+	if isEventSpellSelector(e.selector) {
 		return "counter that spell"
 	}
 	return "counter target spell"

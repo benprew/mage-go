@@ -47,14 +47,7 @@ func compileInterveningSourceFilter(raw json.RawMessage, path string, scope comp
 	if err != nil {
 		return mage.ObjectFilter{}, err
 	}
-	args, err := node.tuple(2)
-	if err != nil {
-		return mage.ObjectFilter{}, err
-	}
-	if err := requireNullaryTag(args[0], "_Permanent", "ThisPermanent", node.argPath(0)); err != nil {
-		return mage.ObjectFilter{}, err
-	}
-	return compileObjectFilter(args[1], "_Permanents", node.argPath(1), scope)
+	return compileThisPermanentFilter(node, scope)
 }
 
 func compileTrigger(raw json.RawMessage, path string) (mage.TriggerSpec, compileScope, error) {

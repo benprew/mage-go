@@ -2093,11 +2093,7 @@ func (g *Game) ResolveStackObject(obj *StackObject) {
 		g.CheckStateTriggers()
 	}()
 	if filter := obj.interveningSourceFilter; filter != nil {
-		permanent := g.FindPermanent(obj.SourceID)
-		var source ObjectView = permanent
-		if obj.SourceIncarnation != uuid.Nil() && (permanent == nil || permanent.incarnationID != obj.SourceIncarnation) {
-			source = g.zones.lkiForIncarnation(obj.SourceID, obj.SourceIncarnation)
-		}
+		source := g.sourceForIncarnation(obj.SourceID, obj.SourceIncarnation)
 		ctx := AbilityContext{SourceID: obj.SourceID, Controller: obj.Controller, sourceIncarnation: obj.SourceIncarnation}
 		if !filter.Match(source, g, ctx) {
 			return
