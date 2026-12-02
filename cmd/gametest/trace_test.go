@@ -174,7 +174,7 @@ func TestSeededGameDeterminism(t *testing.T) {
 
 		openA := handStr(playerA.Hand())
 		openB := handStr(playerB.Hand())
-		if _, err := runGame(g, 10, true, false, invariantConfig{}); err != nil {
+		if _, err := runGame(g, 10, true, false, invariantConfig{}, nil); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 
@@ -229,7 +229,7 @@ func TestRunGameWithInvariants(t *testing.T) {
 	ai.MulliganAI(playerA)
 	ai.MulliganAI(playerB)
 
-	if _, err := runGame(g, 20, true, false, inv); err != nil {
+	if _, err := runGame(g, 20, true, false, inv, nil); err != nil {
 		t.Fatalf("invariant check failed: %v", err)
 	}
 }
@@ -242,7 +242,7 @@ func TestRunGameStopsOnInvariantViolation(t *testing.T) {
 			t.Errorf("game panicked on invariant violation: %v", p)
 		}
 	}()
-	_, err := runGame(g, 1, true, false, invariantConfig{enabled: true})
+	_, err := runGame(g, 1, true, false, invariantConfig{enabled: true}, nil)
 	if err == nil || !strings.Contains(err.Error(), "nil stack object") {
 		t.Fatalf("expected the stack diagnostic, got %v", err)
 	}
@@ -276,7 +276,7 @@ func TestRunGameWithInvariantsUsesTurnSchedule(t *testing.T) {
 	g := mage.NewGame(a, b)
 	g.SetTurn(2)
 	g.SkipNextOccurrenceOfStep(core.Draw)
-	_, err := runGame(g, 2, true, false, invariantConfig{enabled: true})
+	_, err := runGame(g, 2, true, false, invariantConfig{enabled: true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

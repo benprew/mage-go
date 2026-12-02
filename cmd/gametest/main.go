@@ -4,10 +4,12 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"math/rand"
 	"os"
+	"path/filepath"
 	"runtime"
 	"runtime/pprof"
 	"strings"
@@ -15,6 +17,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/benprew/mage-go/internal/oracle"
 	"github.com/benprew/mage-go/internal/scenario"
 	"github.com/benprew/mage-go/internal/tui"
 	"github.com/benprew/mage-go/pkg/mage"
@@ -53,7 +56,14 @@ func run() int {
 	showEval := flag.Bool("eval", false, "show position scores with moves; show hands and boards at turn start")
 	checkInvariants := flag.Bool("check-invariants", false, "verify game state invariants at every priority window and game end")
 	checkLayersEvery := flag.Int("check-layers-every", 0, "when -check-invariants is set, verify continuous-effect idempotency every N priority calls (0 disables)")
+	recordOracle := flag.String("record-oracle", "", "save replay scripts for the AI games in this directory")
 	flag.Parse()
+	if *recordOracle != "" {
+		if err := os.MkdirAll(*recordOracle, 0o755); err != nil {
+			fmt.Fprintf(os.Stderr, "create replay directory: %v\n", err)
+			return 2
+		}
+	}
 
 	search.DebugStats = *verbose
 
@@ -137,7 +147,14 @@ func run() int {
 			playerB.AddToLibrary(c)
 		}
 
-		g := mage.NewGame(playerA, playerB)
+		var capture *oracle.Capture
+		var seatA, seatB mage.Player = playerA, playerB
+		if *recordOracle != "" {
+			capture = oracle.NewCapture(*maxTurns)
+			seatA = &recordingAI{RecordingPlayer: capture.Player(playerA.BasePlayer, playerA), AutoPlayer: playerA}
+			seatB = &recordingAI{RecordingPlayer: capture.Player(playerB.BasePlayer, playerB), AutoPlayer: playerB}
+		}
+		g := mage.NewGame(seatA, seatB)
 		g.SetSeed(uint64(gameSeed))
 		var invCfg invariantConfig
 		if *checkInvariants {
@@ -153,6 +170,9 @@ func run() int {
 		tui.DrawOpeningHand(playerB)
 		ai.MulliganAI(playerA)
 		ai.MulliganAI(playerB)
+		if capture != nil {
+			capture.Start(g)
+		}
 
 		fmt.Printf("=== Game %d Start (seed=%d) ===\n", gameNum, gameSeed)
 		fmt.Printf("Alice (%s/%s) deck: %s (%d cards)\n", personalityLabel(*persA, wpA), *modeA, selectedA.Name, len(playerA.Library())+len(playerA.Hand()))
@@ -169,12 +189,26 @@ func run() int {
 			fmt.Println("Automatic passes with no alternatives are omitted.")
 		}
 
-		elapsed, invErr := runGame(g, *maxTurns, *quiet, *showEval, invCfg)
+		elapsed, invErr := runGame(g, *maxTurns, *quiet, *showEval, invCfg, capture)
 		totalLoop += elapsed
 		if invErr != nil {
+			if capture != nil && capture.Err() != nil {
+				return reportCaptureError(gameNum, gameSeed, invErr)
+			}
 			fmt.Fprintf(os.Stderr, "INVARIANT VIOLATION in game %d (seed=%d, decks=%q vs %q):\n%v\n",
 				gameNum, gameSeed, selectedA.Name, selectedB.Name, invErr)
 			return 1
+		}
+		if capture != nil {
+			path := filepath.Join(*recordOracle, fmt.Sprintf("game-%d-%d.json", gameSeed, gameNum))
+			data, err := capture.ScriptJSON()
+			if err == nil {
+				err = os.WriteFile(path, data, 0o644)
+			}
+			if err != nil {
+				return reportCaptureError(gameNum, gameSeed, err)
+			}
+			fmt.Fprintf(os.Stderr, "Recorded game %d in %s\n", gameNum, path)
 		}
 	}
 	if *loopTiming {
@@ -187,6 +221,20 @@ func run() int {
 		)
 	}
 	return 0
+}
+
+type recordingAI struct {
+	*oracle.RecordingPlayer
+	interactive.AutoPlayer
+}
+
+func reportCaptureError(game int, seed int64, err error) int {
+	if errors.Is(err, oracle.ErrUnsupported) {
+		fmt.Fprintf(os.Stderr, "UNSUPPORTED game %d (seed=%d): %v\n", game, seed, err)
+		return 3
+	}
+	fmt.Fprintf(os.Stderr, "Record game %d (seed=%d): %v\n", game, seed, err)
+	return 1
 }
 
 type profileRun struct {
@@ -351,7 +399,7 @@ func formatViolations(g *mage.Game, context string, violations []mage.InvariantV
 	return fmt.Errorf("%s", b.String())
 }
 
-func runGame(g *mage.Game, maxTurns int, quiet, showEval bool, inv invariantConfig) (time.Duration, error) {
+func runGame(g *mage.Game, maxTurns int, quiet, showEval bool, inv invariantConfig, capture *oracle.Capture) (time.Duration, error) {
 
 	// Track last printed turn so we print the header once.
 	lastTurn := -1
@@ -397,14 +445,18 @@ func runGame(g *mage.Game, maxTurns int, quiet, showEval bool, inv invariantConf
 
 		// Get the AI's decision.
 		action := aiPlayer.GetPriorityAction(g, g.GetLandsPlayedThisTurn(), effectiveMainPhase)
+		engineAction := convertAction(action)
+		if capture != nil {
+			engineAction = capture.Priority(playerIdx, engineAction)
+		}
 
 		if quiet {
-			return convertAction(action)
+			return engineAction
 		}
 		if action.Type == interactive.ActionPass && len(g.CombatGroups()) == 0 {
 			switch g.GetStep() {
 			case core.BeginCombat, core.DeclareAttackers, core.DeclareBlockers, core.FirstStrikeDamage, core.CombatDamage, core.EndCombat:
-				return convertAction(action)
+				return engineAction
 			}
 		}
 
@@ -433,12 +485,18 @@ func runGame(g *mage.Game, maxTurns int, quiet, showEval bool, inv invariantConf
 			}
 		}
 
-		return convertAction(action)
+		return engineAction
 	})
 
-	if !quiet {
+	if !quiet || capture != nil {
 		// Log actions after execution.
 		g.SetAfterPriorityAction(func(g *mage.Game, playerIdx int, action mage.PriorityAction) {
+			if capture != nil {
+				capture.AfterPriorityAction()
+			}
+			if quiet {
+				return
+			}
 			p := g.PlayerAt(playerIdx)
 			switch action.Type {
 			case mage.PriorityPlayLand:
@@ -468,7 +526,9 @@ func runGame(g *mage.Game, maxTurns int, quiet, showEval bool, inv invariantConf
 				printPositionScores(os.Stdout, g)
 			}
 		})
+	}
 
+	if !quiet {
 		// Log stack resolution.
 		g.SetBeforeStackResolve(func(g *mage.Game) {
 			top := g.StackPeek()
@@ -503,6 +563,11 @@ func runGame(g *mage.Game, maxTurns int, quiet, showEval bool, inv invariantConf
 			g.RunStepWithPriority(step)
 			if invariantErr != nil {
 				return time.Since(loopStart), invariantErr
+			}
+			if capture != nil {
+				if err := capture.Err(); err != nil {
+					return time.Since(loopStart), err
+				}
 			}
 
 			// Post-step info.

@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "turns": 1,
+  "players": [
+    {
+      "id": "A",
+      "life": 20,
+      "hand": [
+        {
+          "id": "mountain",
+          "name": "Mountain"
+        },
+        {
+          "id": "bolt",
+          "name": "Lightning Bolt"
+        }
+      ],
+      "library": [
+        {
+          "id": "a-draw",
+          "name": "Mountain"
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "life": 20,
+      "hand": [
+        {
+          "id": "counter",
+          "name": "Counterspell"
+        }
+      ],
+      "library": [
+        {
+          "id": "b-draw",
+          "name": "Island"
+        }
+      ],
+      "battlefield": [
+        {
+          "id": "island-one",
+          "name": "Island"
+        },
+        {
+          "id": "island-two",
+          "name": "Island"
+        },
+        {
+          "id": "island-spare",
+          "name": "Island"
+        }
+      ]
+    }
+  ],
+  "decisions": [
+    {"turn":1,"step":"upkeep","player":"A","kind":"pass"},
+    {"turn":1,"step":"upkeep","player":"B","kind":"pass"},
+    {"turn":1,"step":"precombat_main","player":"A","kind":"land","source":"mountain"},
+    {"turn":1,"step":"precombat_main","player":"A","kind":"cast","source":"bolt","stack":"bolt-spell","targets":[["B"]],"mana":[{"source":"mountain","color":"Red"}]},
+    {"turn":1,"step":"precombat_main","player":"A","kind":"pass"},
+    {"turn":1,"step":"precombat_main","player":"B","kind":"cast","source":"counter","stack":"counter-spell","targets":[["bolt-spell"]],"mana":[{"source":"island-two","color":"Blue"},{"source":"island-one","color":"Blue"}]},
+    {"turn":1,"step":"precombat_main","player":"B","kind":"pass"},
+    {"turn":1,"step":"precombat_main","player":"A","kind":"pass"},
+    {"turn":1,"step":"precombat_main","player":"A","kind":"pass"},
+    {"turn":1,"step":"precombat_main","player":"B","kind":"pass"},
+    {"turn":1,"step":"begin_combat","player":"A","kind":"pass"},
+    {"turn":1,"step":"begin_combat","player":"B","kind":"pass"},
+    {"turn":1,"step":"declare_attackers","player":"A","kind":"pass"},
+    {"turn":1,"step":"declare_attackers","player":"B","kind":"pass"},
+    {"turn":1,"step":"end_combat","player":"A","kind":"pass"},
+    {"turn":1,"step":"end_combat","player":"B","kind":"pass"},
+    {"turn":1,"step":"postcombat_main","player":"A","kind":"pass"},
+    {"turn":1,"step":"postcombat_main","player":"B","kind":"pass"},
+    {"turn":1,"step":"end_step","player":"A","kind":"pass"},
+    {"turn":1,"step":"end_step","player":"B","kind":"pass"}
+  ]
+}

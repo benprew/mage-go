@@ -122,6 +122,71 @@ of the inference code and presets. The report lists both personality names
 for each deck. This inference does not search for the best personality.
 The temporary source tree is removed after the run.
 
+### Cross-engine replay
+
+`oracle-replay -script` runs a duel from a versioned file. The script supplies
+starting zones, priority passes, actions, mana sources, targets, and choices.
+Each action identifies its turn, step, and seat. Card IDs distinguish copies
+with the same name. Each cast or activation uses a separate stack ID. Library
+orders run from top to bottom. Both engines execute the rules independently.
+
+Run a checked-in reference case from the repository root. `make test` also
+checks the reference fixtures with Go alone.
+
+```bash
+go run ./cmd/oracle-replay -script internal/oracle/testdata/counterspell.json \
+  internal/oracle/testdata/counterspell.xmage.json
+```
+
+Capture AI games after their mulligans. `gametest` saves each script after it
+reproduces the original mage-go checkpoints. Add `-check-invariants` to check
+the live game as well.
+
+```bash
+go run ./cmd/gametest -quiet -seed 42 -deck-a 0 -deck-b 1 -turns 4 \
+  -check-invariants -record-oracle /tmp/mage-go-oracle
+```
+
+To generate a fresh reference, use a scratch checkout of [XMage xmage_1.4.63V2](https://github.com/magefree/mage/releases/tag/xmage_1.4.63V2)
+with Java and Maven. Copy [OracleScriptTest.java](cmd/oracle-replay/testdata/xmage/OracleScriptTest.java)
+to `Mage.Tests/src/test/java/org/mage/test/` in that checkout. Run this command
+from the XMage root with absolute paths to the script and output file.
+
+```bash
+mvn -pl Mage.Tests -am -Dtest=OracleScriptTest \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dsurefire.forkedProcessTimeoutInSeconds=120 \
+  -Doracle.script=/tmp/mage-go-oracle/game-42-1.json \
+  -Doracle.trace=/tmp/mage-go-oracle/game-42-1.xmage.json test
+```
+
+Run the Go comparison with the same script. `-out` saves mage-go's trace for
+inspection. `-timeout` bounds the Go replay.
+
+```bash
+go run ./cmd/oracle-replay -timeout 30s \
+  -script /tmp/mage-go-oracle/game-42-1.json \
+  -out /tmp/mage-go-oracle/game-42-1.mage-go.json \
+  /tmp/mage-go-oracle/game-42-1.xmage.json
+```
+
+The comparison requires a trace from the exact script bytes. It reports the
+first differing field with the turn, step, priority seat, and preceding action.
+Priority checkpoints compare zones, battlefield characteristics, combat,
+mana, and the ordered stack with grouped targets. A turn cap compares the
+state after cleanup. A game that ends compares its result, life, and poison.
+The raw final state is available in the trace because engines can clean up
+zones differently after a player loses.
+
+The built command exits with `0` for a match, `1` for a divergence or rejected
+action, `2` for invalid input, `3` for unsupported replay, and `124` for a timeout.
+Version 1 covers fixed-color mana activations, single-mode spells and
+abilities, explicit selections, combat declarations, and library shuffle
+orders. Use cases with known starting cards and stack IDs. New objects and
+choices such as trigger ordering, divided damage, or coin flips require
+additional adapter support. Legacy XMage JSONL and JSONL.GZ recordings still
+work with `oracle-replay <recording>`.
+
 The rules engine uses only the Go standard library.
 
 ## Credits

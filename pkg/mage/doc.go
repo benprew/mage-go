@@ -254,6 +254,9 @@
 // [InvariantOptions.AtPriority] at a priority callback. Use
 // [Game.SnapshotInitialCards] after deck setup to check card conservation.
 // [PriorityAbort] stops a diagnostic run at the first violation.
+// [Game.SetOnPriorityActionError] also stops the run if an action fails.
+// [Game.SetManaPaymentPlanner] supplies explicit mana activations to a live game.
+// [Game.SetAfterManaPayment] observes the mana activations that the game used.
 //
 // # Replacement Choices
 //

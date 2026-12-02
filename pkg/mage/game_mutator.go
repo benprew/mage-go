@@ -834,6 +834,21 @@ func (g *Game) SetAfterPriorityAction(f func(*Game, int, PriorityAction)) {
 	g.afterPriorityAction = f
 }
 
+// SetOnPriorityActionError stops the game and reports a rejected action to the handler.
+func (g *Game) SetOnPriorityActionError(f func(error)) { g.onPriorityActionError = f }
+
+// SetManaPaymentPlanner selects mana abilities for live payments.
+// The game checks and applies the selected activations through the normal payment path.
+func (g *Game) SetManaPaymentPlanner(plan func(uuid.UUID, ManaCost) ([]ManaTap, error)) {
+	g.planManaPayment = plan
+}
+
+// SetAfterManaPayment calls f after the game activates mana abilities for a payment.
+func (g *Game) SetAfterManaPayment(f func(uuid.UUID, []ManaTap)) { g.afterManaPayment = f }
+
+// SetOnRandom calls f before a random result that has more than one possible value.
+func (g *Game) SetOnRandom(f func()) { g.random.onRandom = f }
+
 // SetBeforeStackResolve sets the before-stack-resolve callback.
 func (g *Game) SetBeforeStackResolve(f func(*Game)) { g.beforeStackResolve = f }
 

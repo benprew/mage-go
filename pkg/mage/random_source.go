@@ -15,6 +15,7 @@ type RandomSource struct {
 	randomResults   []int
 	pcg             *randv2.PCG
 	rng             *randv2.Rand
+	onRandom        func()
 }
 
 // NewRandomSource returns an initialized RandomSource.
@@ -52,6 +53,9 @@ func (r *RandomSource) RandIntn(n int) int {
 		return 0
 	}
 	if len(r.randomResults) == 0 {
+		if r.onRandom != nil && n > 1 {
+			r.onRandom()
+		}
 		if r.rng != nil {
 			return r.rng.IntN(n)
 		}

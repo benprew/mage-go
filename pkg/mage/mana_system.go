@@ -301,6 +301,13 @@ func (ms *ManaSystem) PlanManaForCost(g *Game, playerID uuid.UUID, mc ManaCost, 
 	if mc.IsZero() {
 		return &ManaSolution{}, nil
 	}
+	if g.planManaPayment != nil {
+		taps, err := g.planManaPayment(playerID, mc)
+		if err != nil {
+			return nil, err
+		}
+		return &ManaSolution{SourcesToTap: taps}, nil
+	}
 	sources := ms.GetUntappedManaSources(g, playerID)
 
 	if len(hint.ReservedSources) > 0 || hint.ActivationTapsSource && hint.ActivationSource != uuid.Nil() {
@@ -354,6 +361,9 @@ func (ms *ManaSystem) ApplyManaSolution(g *Game, playerID uuid.UUID, solution *M
 		if err := ms.ActivatePlannedManaSource(g, playerID, action); err != nil {
 			return err
 		}
+	}
+	if g.afterManaPayment != nil && len(solution.SourcesToTap) > 0 {
+		g.afterManaPayment(playerID, solution.SourcesToTap)
 	}
 	return nil
 }

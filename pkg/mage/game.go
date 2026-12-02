@@ -99,7 +99,10 @@ type Game struct {
 
 	// AfterPriorityAction is called after a non-pass priority action is executed.
 	// Used by the interactive layer for logging and display.
-	afterPriorityAction func(g *Game, playerIdx int, action PriorityAction)
+	afterPriorityAction   func(g *Game, playerIdx int, action PriorityAction)
+	onPriorityActionError func(error)
+	planManaPayment       func(uuid.UUID, ManaCost) ([]ManaTap, error)
+	afterManaPayment      func(uuid.UUID, []ManaTap)
 
 	// BeforeStackResolve is called before the top of the stack is resolved
 	// during a priority round. Used by the interactive layer for logging.

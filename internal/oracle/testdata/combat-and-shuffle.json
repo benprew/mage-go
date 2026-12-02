@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "turns": 1,
+  "players": [
+    {"id":"A","life":20,"hand":[{"id":"winds","name":"Winds of Change"},{"id":"fireball","name":"Fireball"},{"id":"growth","name":"Giant Growth"},{"id":"mountain-hand","name":"Mountain"}],"library":[{"id":"draw-a1","name":"Island"},{"id":"draw-a2","name":"Island"}],"battlefield":[{"id":"bear-a","name":"Grizzly Bears"},{"id":"red-winds","name":"Mountain"},{"id":"red-fire","name":"Mountain"},{"id":"generic-one","name":"Island"},{"id":"generic-two","name":"Island"},{"id":"forest","name":"Forest"}]},
+    {"id":"B","life":2,"hand":[{"id":"mountain-b","name":"Mountain"}],"library":[{"id":"draw-b1","name":"Island"},{"id":"draw-b2","name":"Island"}],"battlefield":[{"id":"bear-b","name":"Grizzly Bears"}]}
+  ],
+  "decisions": [
+    {"turn":1,"step":"upkeep","player":"A","kind":"pass"},
+    {"turn":1,"step":"upkeep","player":"B","kind":"pass"},
+    {"turn":1,"step":"precombat_main","player":"A","kind":"cast","source":"winds","stack":"winds-spell","mana":[{"source":"red-winds","color":"Red"}]},
+    {"turn":1,"step":"precombat_main","player":"A","kind":"pass"},
+    {"turn":1,"step":"precombat_main","player":"B","kind":"pass"},
+    {"turn":1,"step":"precombat_main","player":"A","kind":"shuffle","cards":["fireball","growth","draw-a2","mountain-hand","draw-a1"]},
+    {"turn":1,"step":"precombat_main","player":"B","kind":"shuffle","cards":["draw-b2","mountain-b","draw-b1"]},
+    {"turn":1,"step":"precombat_main","player":"A","kind":"pass"},
+    {"turn":1,"step":"precombat_main","player":"B","kind":"pass"},
+    {"turn":1,"step":"begin_combat","player":"A","kind":"pass"},
+    {"turn":1,"step":"begin_combat","player":"B","kind":"pass"},
+    {"turn":1,"step":"declare_attackers","player":"A","kind":"attack","cards":["bear-a"]},
+    {"turn":1,"step":"declare_attackers","player":"A","kind":"pass"},
+    {"turn":1,"step":"declare_attackers","player":"B","kind":"pass"},
+    {"turn":1,"step":"declare_blockers","player":"B","kind":"block","blocks":[{"attacker":"bear-a","blocker":"bear-b"}]},
+    {"turn":1,"step":"declare_blockers","player":"A","kind":"cast","source":"growth","stack":"growth-spell","targets":[["bear-a"]],"mana":[{"source":"forest","color":"Green"}]},
+    {"turn":1,"step":"declare_blockers","player":"A","kind":"pass"},
+    {"turn":1,"step":"declare_blockers","player":"B","kind":"pass"},
+    {"turn":1,"step":"declare_blockers","player":"A","kind":"pass"},
+    {"turn":1,"step":"declare_blockers","player":"B","kind":"pass"},
+    {"turn":1,"step":"combat_damage","player":"A","kind":"pass"},
+    {"turn":1,"step":"combat_damage","player":"B","kind":"pass"},
+    {"turn":1,"step":"end_combat","player":"A","kind":"pass"},
+    {"turn":1,"step":"end_combat","player":"B","kind":"pass"},
+    {"turn":1,"step":"postcombat_main","player":"A","kind":"cast","source":"fireball","stack":"fire-spell","x":2,"targets":[["B"]],"mana":[{"source":"red-fire","color":"Red"},{"source":"generic-one","color":"Blue"},{"source":"generic-two","color":"Blue"}]},
+    {"turn":1,"step":"postcombat_main","player":"A","kind":"pass"},
+    {"turn":1,"step":"postcombat_main","player":"B","kind":"pass"}
+  ]
+}

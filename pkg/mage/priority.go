@@ -31,6 +31,7 @@ type PriorityAction struct {
 	PermanentID uuid.UUID
 	AbilityIdx  int
 	XValue      int
+	Choices     *SpellChoices
 }
 
 // PriorityHandler is called by the engine whenever a player receives priority.
@@ -41,43 +42,29 @@ type PriorityAction struct {
 //   - mainPhase is true during PrecombatMain and PostcombatMain
 type PriorityHandler func(g *Game, playerIdx int, mainPhase bool) PriorityAction
 
-// executePriorityAction executes a non-pass priority action for the given player.
-// Returns true if the action succeeded, false if it failed.
-func (g *Game) executePriorityAction(playerIdx int, action PriorityAction) bool {
+func (g *Game) executePriorityAction(playerIdx int, action PriorityAction) error {
 	playerID := g.players[playerIdx].PlayerID()
 	switch action.Type {
 	case PriorityPlayLand:
-		if err := g.playLandCore(playerID, action.CardID); err != nil {
-			if DebugPriority {
-				fmt.Printf("[PRIORITY] PlayLand FAILED player=%s cardID=%s err=%v\n",
-					g.players[playerIdx].Name(), action.CardID, err)
-			}
-			return false
-		}
+		return g.playLandCore(playerID, action.CardID)
 	case PriorityCastSpell:
-		if err := g.CastSpellByID(playerID, action.CardID, action.Targets, action.XValue); err != nil {
-			if DebugPriority {
-				fmt.Printf("[PRIORITY] CastSpell FAILED player=%s cardID=%s targets=%v err=%v\n",
-					g.players[playerIdx].Name(), action.CardID, action.Targets, err)
-			}
-			return false
+		if action.Choices != nil {
+			return g.CastSpellWithChoices(playerID, action.CardID, *action.Choices)
 		}
+		return g.CastSpellByID(playerID, action.CardID, action.Targets, action.XValue)
 	case PriorityActivateAbility:
 		prevX := g.resolution.X()
+		defer g.resolution.SetX(prevX)
+		if action.Choices != nil {
+			g.resolution.SetX(action.Choices.XValue)
+			return g.ActivateAbilityWithTargetGroups(playerID, action.PermanentID, action.AbilityIdx, action.Choices.TargetGroups)
+		}
 		if action.XValue > 0 {
 			g.resolution.SetX(action.XValue)
 		}
-		err := g.ActivateAbilityByIndex(playerID, action.PermanentID, action.AbilityIdx, action.Targets)
-		g.resolution.SetX(prevX)
-		if err != nil {
-			if DebugPriority {
-				fmt.Printf("[PRIORITY] ActivateAbility FAILED player=%s permID=%s abilityIdx=%d targets=%v err=%v\n",
-					g.players[playerIdx].Name(), action.PermanentID, action.AbilityIdx, action.Targets, err)
-			}
-			return false
-		}
+		return g.ActivateAbilityByIndex(playerID, action.PermanentID, action.AbilityIdx, action.Targets)
 	}
-	return true
+	return nil
 }
 
 // runPriorityRound runs the full priority loop for the current step:
@@ -186,12 +173,12 @@ func (g *Game) runPriorityRound(mainPhase bool) {
 				if timingEnabled {
 					phaseStart = time.Now()
 				}
-				executed := g.executePriorityAction(playerIdx, action)
+				err := g.executePriorityAction(playerIdx, action)
 				if timingEnabled {
 					addEngineTiming(&engineTimingExecuteNs, time.Since(phaseStart))
 					addEngineExecutedAction()
 				}
-				if executed {
+				if err == nil {
 					if g.afterPriorityAction != nil {
 						if timingEnabled {
 							phaseStart = time.Now()
@@ -204,6 +191,14 @@ func (g *Game) runPriorityRound(mainPhase bool) {
 					allPassed = false
 					firstPlayer = playerIdx
 					break // restart loop from SBA check
+				}
+				if DebugPriority {
+					fmt.Printf("[PRIORITY] action failed for %s: %v\n", g.players[playerIdx].Name(), err)
+				}
+				if g.onPriorityActionError != nil {
+					g.onPriorityActionError(err)
+					g.stopped = true
+					return
 				}
 				// Action failed — treat as pass for this player
 			}
