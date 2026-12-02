@@ -17,6 +17,14 @@ func compileEffect(node taggedNode, scope compileScope) (mage.Effect, error) {
 		return compileCombatPrevention(node, scope)
 	case "SpellDealsDamage":
 		return compileDamage(node, scope, true)
+	case "SpellDealsDistributedDamage":
+		if !scope.spell || scope.distributedTotal == nil {
+			return nil, node.unsupported()
+		}
+		if err := requireNullaryTag(node.Args, "_Spell", "ThisSpell", node.argsPath()); err != nil {
+			return nil, err
+		}
+		return mage.DealDividedDamage(scope.distributedTotal), nil
 	case "PermanentDealsDamage":
 		return compileDamage(node, scope, false)
 	case "RegeneratePermanent":
@@ -527,15 +535,17 @@ func compileDamageRecipient(raw json.RawMessage, path string, scope compileScope
 	}
 	switch ref.Tag {
 	case "Ref_AnyTarget":
-		if err := scope.requireTarget(ref, "AnyTarget"); err != nil {
+		idx, err := scope.targetIndex(ref, "AnyTarget")
+		if err != nil {
 			return nil, err
 		}
-		return mage.TargetGroup(0), nil
+		return mage.TargetGroup(idx), nil
 	case "Ref_TargetPlayerOrPermanent":
-		if err := scope.requireTarget(ref, "TargetPlayerOrPermanent"); err != nil {
+		idx, err := scope.targetIndex(ref, "TargetPlayerOrPermanent")
+		if err != nil {
 			return nil, err
 		}
-		return mage.TargetGroup(0), nil
+		return mage.TargetGroup(idx), nil
 	case "Permanent":
 		return compilePermanent(ref.Args, ref.argsPath(), scope)
 	case "EachPermanent":
@@ -604,18 +614,27 @@ func compileFutureTrigger(node taggedNode, scope compileScope) (mage.Effect, err
 		selfCombat: scope.selfCombat,
 	}
 	var remember mage.ObjectSelector
-	if !scope.selfCombat && scope.eventCreature {
+	if len(scope.targets) == 1 && scope.targets[0] == "TargetPermanent" {
+		remember = mage.TargetGroup(0)
+		delayedScope.rememberedTargetPermanent = true
+	} else if scope.eventBlockerPair {
+		remember = mage.EventTarget()
+		delayedScope.rememberedOtherCreature = true
+	} else if scope.eventBlockedByPair {
+		remember = mage.EventSource()
+		delayedScope.rememberedBlockingCreature = true
+	} else if !scope.selfCombat && scope.eventCreature {
 		remember = mage.EventSource()
 		delayedScope.rememberedCreature = true
 	} else if scope.eventPermanent {
 		remember = mage.EventSource()
 		delayedScope.rememberedPermanent = true
 	}
-	target, effects, err := compileActions(args[1], node.argPath(1), delayedScope)
+	targets, effects, err := compileActions(args[1], node.argPath(1), delayedScope)
 	if err != nil {
 		return nil, err
 	}
-	if target != nil {
+	if len(targets) > 0 {
 		return nil, node.errorAt(node.argPath(1), UnsupportedConstruct, "targeted delayed triggers are not supported")
 	}
 	if remember != nil {

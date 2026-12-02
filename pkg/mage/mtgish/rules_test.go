@@ -224,7 +224,7 @@ func TestCompileExecutableRuleDiagnostics(t *testing.T) {
 		{"tap another permanent", activated(strings.Replace(selfTap, "ThisPermanent", "Ref_TargetPermanent", 1), list(addMana)), UnsupportedConstruct, "/0/args/0/args", "_Permanent", "Ref_TargetPermanent"},
 		{"unknown mana choice", spell(list(strings.Replace(addMana, "ManaProduceB", "AnyManaType", 1))), UnsupportedConstruct, "/0/args/args/0/args", "_ManaProduce", "AnyManaType"},
 		{"unsupported mana child", spell(list(`{"_Action":"AddMana","args":{"_ManaProduce":"And","args":[{"_ManaProduce":"ManaProduceB"},{"_ManaProduce":"AnyManaColor"}]}}`)), UnsupportedConstruct, "/0/args/args/0/args/args/1", "_ManaProduce", "AnyManaColor"},
-		{"multiple target groups", spell(targeted(`[{"_Target":"AnyTarget"},{"_Target":"AnyTarget"}]`, list(spellDamage))), UnsupportedConstruct, "/0/args/args/0", "_Actions", "Targeted"},
+		{"ambiguous target group reference", spell(targeted(`[{"_Target":"AnyTarget"},{"_Target":"AnyTarget"}]`, list(spellDamage))), InvalidInput, "/0/args/args/1/args/0/args/2", "_DamageRecipient", "Ref_AnyTarget"},
 		{"nested targeting", spell(targeted(anyTarget, targeted(anyTarget, list(spellDamage)))), UnsupportedConstruct, "/0/args/args/1", "_Actions", "Targeted"},
 		{"unbound target", spell(list(spellDamage)), InvalidInput, "/0/args/args/0/args/2", "_DamageRecipient", "Ref_AnyTarget"},
 		{"numbered target", spell(targeted(anyTarget, list(strings.Replace(spellDamage, "Ref_AnyTarget", "Ref_AnyTarget1", 1)))), UnsupportedConstruct, "/0/args/args/1/args/0/args/2", "_DamageRecipient", "Ref_AnyTarget1"},

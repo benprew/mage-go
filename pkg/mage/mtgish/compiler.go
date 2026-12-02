@@ -20,8 +20,9 @@ func Compile(card MtgishCard) (*mage.CardDefinition, error) {
 	}
 	hasSpellActions := false
 	spellSacrificed := false
+	spellExtraX := false
 	for i, raw := range card.Rules {
-		ability, err := compileRule(raw, indexPath("/Rules", i), hasSpellActions, &spellSacrificed, &spec)
+		ability, err := compileRule(raw, indexPath("/Rules", i), hasSpellActions, &spellSacrificed, &spellExtraX, &spec)
 		if err != nil {
 			return nil, withCard(err, card.Name)
 		}
@@ -199,7 +200,7 @@ func requireNullaryTag(raw json.RawMessage, family, tag, path string) error {
 	return node.rejectArgs()
 }
 
-func compileRule(raw json.RawMessage, path string, hasSpellActions bool, spellSacrificed *bool, spec *mage.CardDefinitionSpec) (mage.Ability, error) {
+func compileRule(raw json.RawMessage, path string, hasSpellActions bool, spellSacrificed, spellExtraX *bool, spec *mage.CardDefinitionSpec) (mage.Ability, error) {
 	if err := validateJSONDepth(raw, path, 2); err != nil {
 		return nil, err
 	}
@@ -247,6 +248,8 @@ func compileRule(raw json.RawMessage, path string, hasSpellActions bool, spellSa
 		return compilePermanentRuleEffect(node, spec)
 	case "EachPermanentRuleEffect":
 		return compileEachPermanentRuleEffect(node)
+	case "If":
+		return compileConditionalStaticRule(node, spec)
 	case "FromGraveyard":
 		inner, err := decodeTaggedNode(node.Args, "_Rule", node.argsPath())
 		if err != nil {
@@ -273,30 +276,46 @@ func compileRule(raw json.RawMessage, path string, hasSpellActions bool, spellSa
 		}
 		return compileActionDefinition(node.Args, node.argsPath(), mage.ActionSpell, nil, compileScope{
 			spell:          true,
-			hasX:           spec.ManaCost.HasX,
+			hasX:           spec.ManaCost.HasX || *spellExtraX,
 			sacrificedCost: *spellSacrificed,
 		})
 	case "CastEffect":
-		return nil, compileCastEffect(node, spellSacrificed, spec)
+		return nil, compileCastEffect(node, spellSacrificed, spellExtraX, spec)
 	case "Buyback":
 		return nil, compileBuyback(node, spec)
 	case "Activated", "ActivatedWithModifiers":
 		return compileActivatedRule(node, isAura(spec))
 	case "AsPermanentEnters":
 		return compileEntryReplacement(node, spec.ManaCost.HasX)
+	case "ReplaceWouldEnter":
+		return compileGlobalEntryReplacement(node)
+	case "CDA_Power":
+		val, err := compileValueSource(node.Args, node.argsPath(), compileScope{})
+		if err != nil {
+			return nil, err
+		}
+		spec.PowerStar = true
+		return mage.StaticAbility(mage.SetSourceBasePower(val)), nil
+	case "CDA_Toughness":
+		val, err := compileValueSource(node.Args, node.argsPath(), compileScope{})
+		if err != nil {
+			return nil, err
+		}
+		spec.ToughnessStar = true
+		return mage.StaticAbility(mage.SetSourceBaseToughness(val)), nil
 	default:
 		return nil, node.errorAt(path, UnsupportedConstruct, fmt.Sprintf("unsupported rule %q", node.Tag))
 	}
 }
 
-func compileCastEffect(node taggedNode, spellSacrificed *bool, spec *mage.CardDefinitionSpec) error {
+func compileCastEffect(node taggedNode, spellSacrificed, spellExtraX *bool, spec *mage.CardDefinitionSpec) error {
 	effect, err := decodeTaggedNode(node.Args, "_CastEffect", node.argsPath())
 	if err != nil {
 		return err
 	}
 	switch effect.Tag {
-	case "AdditionalCastingCost":
-		scope := compileScope{spell: true}
+	case "AdditionalCastingCost", "AdditionalCastingCostX":
+		scope := compileScope{spell: true, allowXCost: effect.Tag == "AdditionalCastingCostX"}
 		costs, err := compileCostsWithScope(effect.Args, effect.argsPath(), &scope)
 		if err != nil {
 			return err
@@ -304,11 +323,164 @@ func compileCastEffect(node taggedNode, spellSacrificed *bool, spec *mage.CardDe
 		if scope.sacrificedCost {
 			*spellSacrificed = true
 		}
+		if scope.hasX {
+			*spellExtraX = true
+		}
 		spec.AdditionalCosts = append(spec.AdditionalCosts, costs...)
+		return nil
+	case "CantBeCastUnless":
+		if spec.CastCondition != nil {
+			return effect.errorAt(effect.path, UnsupportedConstruct, "multiple cast conditions")
+		}
+		cond, err := compileCondition(effect.Args, effect.argsPath(), compileScope{spell: true})
+		if err != nil {
+			return err
+		}
+		spec.CastCondition = cond
+		return nil
+	case "MayCastAsThoughItHadFlashWithSpecialAction":
+		if err := validateFlashSacrificeAction(effect); err != nil {
+			return err
+		}
+		spec.FlashSacrifice = true
 		return nil
 	default:
 		return effect.unsupported()
 	}
+}
+
+func validateFlashSacrificeAction(effect taggedNode) error {
+	rawAction, err := effect.singleListItem(effect.Args, effect.argsPath(), "expected one flash special action")
+	if err != nil {
+		return withNode(err, effect)
+	}
+	ft, err := expectTag(rawAction, "_Action", "CreateFutureTrigger", indexPath(effect.argsPath(), 0))
+	if err != nil {
+		return err
+	}
+	ftArgs, err := ft.tuple(2)
+	if err != nil {
+		return err
+	}
+	if err := requireNullaryTag(ftArgs[0], "_FutureTrigger", "AtTheBeginningOfTheNextCleanupStep", ft.argPath(0)); err != nil {
+		return err
+	}
+	al, err := expectTag(ftArgs[1], "_Actions", "ActionList", ft.argPath(1))
+	if err != nil {
+		return err
+	}
+	rawSac, err := al.singleListItem(al.Args, al.argsPath(), "expected one cleanup action")
+	if err != nil {
+		return withNode(err, al)
+	}
+	pa, err := expectTag(rawSac, "_Action", "PlayerAction", indexPath(al.argsPath(), 0))
+	if err != nil {
+		return err
+	}
+	paArgs, err := pa.tuple(2)
+	if err != nil {
+		return err
+	}
+	ctrl, err := expectTag(paArgs[0], "_Player", "ControllerOfPermanent", pa.argPath(0))
+	if err != nil {
+		return err
+	}
+	if err := requireNullaryTag(ctrl.Args, "_Permanent", "ThePermanentThisSpellBecame", ctrl.argsPath()); err != nil {
+		return err
+	}
+	sac, err := expectTag(paArgs[1], "_Action", "SacrificePermanent", pa.argPath(1))
+	if err != nil {
+		return err
+	}
+	return requireNullaryTag(sac.Args, "_Permanent", "ThePermanentThisSpellBecame", sac.argsPath())
+}
+
+func compileConditionalStaticRule(node taggedNode, spec *mage.CardDefinitionSpec) (mage.Ability, error) {
+	args, err := node.tuple(2)
+	if err != nil {
+		return nil, err
+	}
+	cond, err := compileCondition(args[0], node.argPath(0), compileScope{aura: isAura(spec)})
+	if err != nil {
+		return nil, err
+	}
+	rulesPath := node.argPath(1)
+	var rawRules []json.RawMessage
+	if err := decodeValue(args[1], rulesPath, &rawRules); err != nil {
+		return nil, withNode(err, node)
+	}
+	if len(rawRules) == 0 {
+		return nil, node.errorAt(rulesPath, InvalidInput, "expected at least one conditional rule")
+	}
+	var wrapped []mage.ContinuousEffect
+	for i, raw := range rawRules {
+		sub, err := decodeTaggedNode(raw, "_Rule", indexPath(rulesPath, i))
+		if err != nil {
+			return nil, err
+		}
+		var ability mage.Ability
+		switch sub.Tag {
+		case "PermanentRuleEffect":
+			ability, err = compilePermanentRuleEffect(sub, spec)
+		case "EachPermanentRuleEffect":
+			ability, err = compileEachPermanentRuleEffect(sub)
+		case "PermanentLayerEffect":
+			ability, err = compileStaticLayers(sub, spec, true)
+		case "EachPermanentLayerEffect":
+			ability, err = compileStaticLayers(sub, spec, false)
+		case "PlayerEffect":
+			ability, err = compilePlayerEffectRule(sub, false)
+		case "EachPlayerEffect":
+			ability, err = compilePlayerEffectRule(sub, true)
+		default:
+			if kw, ok := keywords[sub.Tag]; ok {
+				if err := sub.rejectArgs(); err != nil {
+					return nil, err
+				}
+				wrapped = append(wrapped, mage.ConditionalContinuousEffect(cond, mage.SourceGrantAttr(kw)))
+				continue
+			}
+			return nil, sub.unsupported()
+		}
+		if err != nil {
+			return nil, err
+		}
+		switch ab := ability.(type) {
+		case *mage.StaticAbilityHolder:
+			for _, eff := range ab.Effects {
+				wrapped = append(wrapped, mage.ConditionalContinuousEffect(cond, eff))
+			}
+		case *mage.AttributeAbility:
+			wrapped = append(wrapped, mage.ConditionalContinuousEffect(cond, mage.SourceGrantAttr(ab.Attribute())))
+		default:
+			return nil, sub.unsupported()
+		}
+	}
+	return mage.StaticAbility(wrapped...), nil
+}
+
+func compileGlobalEntryReplacement(node taggedNode) (mage.Ability, error) {
+	args, err := node.tuple(2)
+	if err != nil {
+		return nil, err
+	}
+	event, err := expectTag(args[0], "_ReplacableEventWouldEnter", "APermanentWouldEnterTheBattlefield", node.argPath(0))
+	if err != nil {
+		return nil, err
+	}
+	filter, err := compileObjectFilter(event.Args, "_Permanents", event.argsPath(), compileScope{})
+	if err != nil {
+		return nil, err
+	}
+	replPath := node.argPath(1)
+	rawRepl, err := node.singleListItem(args[1], replPath, "expected one entry replacement")
+	if err != nil {
+		return nil, withNode(err, node)
+	}
+	if err := requireNullaryTag(rawRepl, "_ReplacementActionWouldEnter", "EntersTapped", indexPath(replPath, 0)); err != nil {
+		return nil, err
+	}
+	return mage.StaticAbility(mage.MatchingPermanentsEnterTapped(filter)), nil
 }
 
 func compileBuyback(node taggedNode, spec *mage.CardDefinitionSpec) error {

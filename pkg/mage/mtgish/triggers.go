@@ -20,11 +20,20 @@ func compileTriggerRule(node taggedNode, aura bool) (mage.Ability, error) {
 	if err != nil {
 		return nil, err
 	}
-	var condition mage.ObjectFilter
+	var sourceFilter mage.ObjectFilter
+	var hasSourceFilter bool
+	var interveningCond mage.GameCondition
 	if count == 3 {
-		condition, err = compileInterveningSourceFilter(args[1], node.argPath(1), scope)
-		if err != nil {
+		if f, ok, err := tryInterveningSourceFilter(args[1], node.argPath(1), scope); err != nil {
 			return nil, err
+		} else if ok {
+			sourceFilter = f
+			hasSourceFilter = true
+		} else {
+			interveningCond, err = compileCondition(args[1], node.argPath(1), scope)
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 	actionsNode, err := decodeTaggedNode(args[count-1], "_Actions", node.argPath(count-1))
@@ -39,28 +48,51 @@ func compileTriggerRule(node taggedNode, aura bool) (mage.Ability, error) {
 		}
 		trigger = mage.NewTriggeredAbility(spec).WithModes(modes...)
 	} else {
-		target, effects, err := compileActionsNode(actionsNode, scope)
+		targets, effects, err := compileActionsNode(actionsNode, scope)
 		if err != nil {
 			return nil, err
 		}
 		parts := []any{mage.WithEffects(effects...)}
-		if target != nil {
+		for _, target := range targets {
 			parts = append(parts, mage.WithTarget(target))
 		}
 		trigger = mage.NewTriggeredAbility(spec, parts...)
 	}
-	if count == 3 {
-		trigger.WithInterveningSourceFilter(condition)
+	if hasSourceFilter {
+		trigger.WithInterveningSourceFilter(sourceFilter)
+	} else if interveningCond != nil {
+		trigger.WithInterveningCondition(interveningCond)
 	}
 	return trigger, nil
 }
 
-func compileInterveningSourceFilter(raw json.RawMessage, path string, scope compileScope) (mage.ObjectFilter, error) {
-	node, err := expectTag(raw, "_Condition", "PermanentPassesFilter", path)
+func tryInterveningSourceFilter(raw json.RawMessage, path string, scope compileScope) (mage.ObjectFilter, bool, error) {
+	node, err := decodeTaggedNode(raw, "_Condition", path)
 	if err != nil {
-		return mage.ObjectFilter{}, err
+		return mage.ObjectFilter{}, false, err
 	}
-	return compileThisPermanentFilter(node, scope)
+	if node.Tag != "PermanentPassesFilter" {
+		return mage.ObjectFilter{}, false, nil
+	}
+	args, err := node.tuple(2)
+	if err != nil {
+		return mage.ObjectFilter{}, false, err
+	}
+	permNode, err := decodeTaggedNode(args[0], "_Permanent", node.argPath(0))
+	if err != nil {
+		return mage.ObjectFilter{}, false, err
+	}
+	if permNode.Tag != "ThisPermanent" {
+		return mage.ObjectFilter{}, false, nil
+	}
+	if err := permNode.rejectArgs(); err != nil {
+		return mage.ObjectFilter{}, false, err
+	}
+	filter, err := compileObjectFilter(args[1], "_Permanents", node.argPath(1), scope)
+	if err != nil {
+		return mage.ObjectFilter{}, false, err
+	}
+	return filter, true, nil
 }
 
 func compileTrigger(raw json.RawMessage, path string, aura bool) (mage.TriggerSpec, compileScope, error) {

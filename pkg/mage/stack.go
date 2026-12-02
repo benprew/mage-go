@@ -17,6 +17,7 @@ type StackObject struct {
 	TriggerEvent            *GameEvent
 	declaredTargets         bool
 	interveningSourceFilter *ObjectFilter
+	interveningCondition    GameCondition
 
 	stateKey stateTriggerKey
 	ID       uuid.UUID
@@ -87,7 +88,8 @@ type StackObject struct {
 
 	// BuybackPaid is true when the spell's buyback cost was paid (CR 702.27a).
 	// A non-copy spell returns to its owner's hand as it resolves.
-	BuybackPaid bool
+	BuybackPaid    bool
+	FlashSacrifice bool
 
 	// TargetZones records, per target ID, the zone that target was in at the
 	// moment it was chosen (CR 608.2b: "A target that's no longer in the zone

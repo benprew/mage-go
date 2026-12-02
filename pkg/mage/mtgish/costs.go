@@ -43,14 +43,19 @@ func compileCostsWithScope(raw json.RawMessage, path string, scope *compileScope
 			scope.hasX = true
 		}
 	case "PayLife":
-		amount, err := compileInteger(node.Args, node.argsPath())
-		if err != nil {
-			return nil, err
+		if scope.allowXCost && requireNullaryTag(node.Args, "_GameNumber", "ValueX", node.argsPath()) == nil {
+			cost = mage.PayXLifeCost()
+			scope.hasX = true
+		} else {
+			amount, err := compileInteger(node.Args, node.argsPath())
+			if err != nil {
+				return nil, err
+			}
+			if amount <= 0 {
+				return nil, node.errorAt(node.argsPath(), InvalidInput, "life payment must be positive")
+			}
+			cost = mage.LifePayCost(amount)
 		}
-		if amount <= 0 {
-			return nil, node.errorAt(node.argsPath(), InvalidInput, "life payment must be positive")
-		}
-		cost = mage.LifePayCost(amount)
 	case "RemoveCounters":
 		cost, err = compileRemoveCountersCost(node)
 	case "DiscardACard":
@@ -64,14 +69,19 @@ func compileCostsWithScope(raw json.RawMessage, path string, scope *compileScope
 		}
 		cost = mage.DiscardMatchingCost(1, filter, "Discard a "+filter.Text()+" card")
 	case "DiscardNumberCards":
-		amount, err := compileInteger(node.Args, node.argsPath())
-		if err != nil {
-			return nil, err
+		if scope.allowXCost && requireNullaryTag(node.Args, "_GameNumber", "ValueX", node.argsPath()) == nil {
+			cost = mage.DiscardXCardsCost()
+			scope.hasX = true
+		} else {
+			amount, err := compileInteger(node.Args, node.argsPath())
+			if err != nil {
+				return nil, err
+			}
+			if amount <= 0 {
+				return nil, node.errorAt(node.argsPath(), InvalidInput, "discard cost must be positive")
+			}
+			cost = mage.DiscardCost(amount)
 		}
-		if amount <= 0 {
-			return nil, node.errorAt(node.argsPath(), InvalidInput, "discard cost must be positive")
-		}
-		cost = mage.DiscardCost(amount)
 	case "TapPermanent", "SacrificePermanent", "PutPermanentIntoItsOwnersHand":
 		perm, err := decodeTaggedNode(node.Args, "_Permanent", node.argsPath())
 		if err != nil {
@@ -188,6 +198,27 @@ func compileExileCost(node taggedNode, scope compileScope) (mage.Cost, error) {
 			return mage.ExileFromGraveyardCost(1), nil
 		}
 		return mage.ExileMatchingCardFromGraveyardCost(filter, "Exile a "+filter.Text()+" card from your graveyard"), nil
+	case "CardInGraveyards":
+		top, err := expectTag(item.Args, "_CardInGraveyards", "TopCardOfTypeOfPlayersGraveyard", item.argsPath())
+		if err != nil {
+			return nil, err
+		}
+		tArgs, err := top.tuple(2)
+		if err != nil {
+			return nil, err
+		}
+		filter, err := compileObjectFilter(tArgs[0], "_Cards", top.argPath(0), scope)
+		if err != nil {
+			return nil, err
+		}
+		if err := requireNullaryTag(tArgs[1], "_Player", "You", top.argPath(1)); err != nil {
+			return nil, err
+		}
+		label := "Exile the top card of your graveyard"
+		if !filter.IsZero() {
+			label = "Exile the top " + filter.Text() + " card of your graveyard"
+		}
+		return mage.ExileTopMatchingCardFromGraveyardCost(filter, label), nil
 	default:
 		return nil, item.unsupported()
 	}

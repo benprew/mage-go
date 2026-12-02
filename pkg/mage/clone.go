@@ -252,6 +252,7 @@ func (ctx *gameCloneContext) stackObject(obj *StackObject) *StackObject {
 		counterTotal:      obj.counterTotal,
 		IsCopy:            obj.IsCopy,
 		CastZone:          obj.CastZone,
+		FlashSacrifice:    obj.FlashSacrifice,
 		CastContext:       ctx.castContext(obj.CastContext),
 	}
 	clone.TargetGroups = cloneTargetGroups(obj.TargetGroups)
@@ -261,6 +262,7 @@ func (ctx *gameCloneContext) stackObject(obj *StackObject) *StackObject {
 	clone.rememberedIncarnations = maps.Clone(obj.rememberedIncarnations)
 	clone.declaredTargets = obj.declaredTargets
 	clone.interveningSourceFilter = obj.interveningSourceFilter
+	clone.interveningCondition = obj.interveningCondition
 	if obj.ColorOverride != nil {
 		colors := append([]Color(nil), (*obj.ColorOverride)...)
 		clone.ColorOverride = &colors

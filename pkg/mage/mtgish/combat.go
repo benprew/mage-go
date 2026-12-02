@@ -276,6 +276,7 @@ var grantedPermanentRuleAttrs = map[string]core.Attr{
 	"CantBeBlocked":                                  core.UnblockableKW,
 	"CantBeBlockedByMoreThanOne":                     core.AttrCantBeBlockedByMoreThanOne,
 	"CanBlockCreaturesWithShadowAsThoughItHadShadow": core.CanBlockShadow,
+	"CanBlockAnAdditionalCreature":                   core.CanBlockAdditional,
 }
 
 func compilePermanentRule(rule taggedNode, host bool, scope compileScope) (mage.ContinuousEffect, core.Attr, error) {
@@ -334,12 +335,12 @@ func compilePermanentRule(rule taggedNode, host bool, scope compileScope) (mage.
 		}
 		return mage.SourceCantBeBlockedExceptBy(mage.ObjectNot(filter)), 0, nil
 	case "CantBeBlockedExceptByDefenders":
-		if host {
-			return nil, 0, rule.unsupported()
-		}
 		filter, err := compileObjectFilter(rule.Args, "_Permanents", rule.argsPath(), scope)
 		if err != nil {
 			return nil, 0, err
+		}
+		if host {
+			return mage.AttachedCantBeBlockedExceptBy(filter), 0, nil
 		}
 		return mage.SourceCantBeBlockedExceptBy(filter), 0, nil
 	case "CantAttackUnlessCost":

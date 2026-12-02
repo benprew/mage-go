@@ -27,6 +27,10 @@ func TestRegisteredMtgishDefinitions(t *testing.T) {
 		"Brass-Talon Chimera", "Altar of Dementia", "Fireslinger", "Snake Basket",
 		"Reckless Spite", "Breath of Life", "Hammer of Bogardan", "Evacuation",
 		"Time Warp", "Invulnerability", "Dense Foliage", "Chill", "Aura of Silence", "Horn of Greed",
+		"Choking Sands", "Dream Prowler", "Skyshroud Elite", "Mogg Squad",
+		"Convalescence", "Misers' Cage", "Hydroblast", "Maro", "Lhurgoyf",
+		"Stalking Stones", "Root Maze", "Forked Lightning", "Necratog",
+		"Dread Specter", "Parapet", "Foriysian Brigade", "Smite", "Quirion Elves", "Hatred", "Goblin Grenadiers",
 	} {
 		t.Run(name, func(t *testing.T) {
 			owner := uuid.New()

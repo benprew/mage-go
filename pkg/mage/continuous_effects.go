@@ -621,6 +621,221 @@ func RevokeAttrFromMatchingPermanents(attr Attr, filter ObjectFilter) Continuous
 	})
 }
 
+// BoostSelfDynamic continuously modifies the source permanent's power and toughness
+// by dynamic value sources while on the battlefield.
+func BoostSelfDynamic(power, toughness ValueSource) ContinuousEffect {
+	return FuncContinuousEffect(LayerPT, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		perm := g.MutablePermanent(sourceID)
+		if perm == nil {
+			return nil
+		}
+		ctx := NewEffectContext(g, sourceID, perm.ControllerID(), nil)
+		perm.powerBonus += power.Resolve(ctx)
+		perm.toughBonus += toughness.Resolve(ctx)
+		return nil
+	})
+}
+
+// GrantGrantedAbilityToSource continuously grants an ability to the source permanent.
+func GrantGrantedAbilityToSource(ability Ability) ContinuousEffect {
+	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		perm := g.MutablePermanent(sourceID)
+		if perm != nil {
+			appendGrantedAbility(g, perm, ability)
+		}
+		return nil
+	})
+}
+
+// SetSourceBasePower continuously sets the source permanent's base power in LayerPT.
+func SetSourceBasePower(val ValueSource) ContinuousEffect {
+	return FuncContinuousEffect(LayerPT, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		perm := g.MutablePermanent(sourceID)
+		if perm == nil {
+			return nil
+		}
+		ctx := NewEffectContext(g, sourceID, perm.ControllerID(), nil)
+		power := val.Resolve(ctx)
+		toughness := perm.Card.Toughness()
+		if perm.BasePTOverride != nil {
+			toughness = perm.BasePTOverride[1]
+		}
+		perm.BasePTOverride = &[2]int{power, toughness}
+		return nil
+	})
+}
+
+// SetSourceBaseToughness continuously sets the source permanent's base toughness in LayerPT.
+func SetSourceBaseToughness(val ValueSource) ContinuousEffect {
+	return FuncContinuousEffect(LayerPT, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		perm := g.MutablePermanent(sourceID)
+		if perm == nil {
+			return nil
+		}
+		ctx := NewEffectContext(g, sourceID, perm.ControllerID(), nil)
+		toughness := val.Resolve(ctx)
+		power := perm.Card.Power()
+		if perm.BasePTOverride != nil {
+			power = perm.BasePTOverride[0]
+		}
+		perm.BasePTOverride = &[2]int{power, toughness}
+		return nil
+	})
+}
+
+// MatchingPermanentsEnterTapped causes matching permanents to enter the battlefield tapped.
+func MatchingPermanentsEnterTapped(filter ObjectFilter) ContinuousEffect {
+	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		source := g.FindPermanent(sourceID)
+		if source == nil {
+			return nil
+		}
+		ability := AbilityContext{SourceID: sourceID, Controller: source.ControllerID()}
+		g.effects.Rules.AddEntersTappedRule(func(p *Permanent) bool {
+			return filter.Match(p, g, ability)
+		})
+		return nil
+	})
+}
+
+type setBasePTUntilEffect struct {
+	power, toughness int
+	selector         ObjectSelector
+	dur              Duration
+}
+
+// SetBasePTUntil sets the base power and toughness of selected permanents for dur.
+func SetBasePTUntil(power, toughness int, selector ObjectSelector, dur Duration) Effect {
+	return &setBasePTUntilEffect{power: power, toughness: toughness, selector: selector, dur: dur}
+}
+
+func (*setBasePTUntilEffect) Text() string                 { return "has base power and toughness" }
+func (*setBasePTUntilEffect) Properties() EffectProperties { return EffectProperties{} }
+func (e *setBasePTUntilEffect) Apply(ctx *EffectContext) error {
+	perms := resolvePermanents(ctx, e.selector)
+	for _, perm := range perms {
+		p, t := e.power, e.toughness
+		eff := TargetEffect(LayerPT, e.dur, perm.ID(), func(_ *Game, target *Permanent) error {
+			target.BasePTOverride = &[2]int{p, t}
+			return nil
+		})
+		ctx.Game.AddContinuousEffect(eff, ctx.SourceID)
+	}
+	if len(perms) > 0 {
+		ctx.Game.ApplyContinuousEffects()
+	}
+	return nil
+}
+
+type addCardTypesUntilEffect struct {
+	types    []CardType
+	selector ObjectSelector
+	dur      Duration
+}
+
+// AddCardTypesUntil adds card types to selected permanents for dur in LayerType.
+func AddCardTypesUntil(types []CardType, selector ObjectSelector, dur Duration) Effect {
+	return &addCardTypesUntilEffect{types: slices.Clone(types), selector: selector, dur: dur}
+}
+
+func (*addCardTypesUntilEffect) Text() string                 { return "becomes additional card types" }
+func (*addCardTypesUntilEffect) Properties() EffectProperties { return EffectProperties{} }
+func (e *addCardTypesUntilEffect) Apply(ctx *EffectContext) error {
+	perms := resolvePermanents(ctx, e.selector)
+	for _, perm := range perms {
+		types := slices.Clone(e.types)
+		eff := TargetEffect(LayerType, e.dur, perm.ID(), func(g *Game, target *Permanent) error {
+			for _, ct := range types {
+				switch ct {
+				case TypeCreature:
+					g.effects.GrantAttr(target.ID(), AttrIsCreature)
+					g.effects.GrantAttr(target.ID(), AttrCanAttack)
+					g.effects.GrantAttr(target.ID(), AttrCanBlock)
+					g.effects.GrantAttr(target.ID(), AttrHasPowerToughness)
+				case TypeArtifact:
+					g.effects.GrantAttr(target.ID(), AttrIsArtifact)
+				case TypeLand:
+					g.effects.GrantAttr(target.ID(), AttrIsLand)
+				case TypeEnchantment:
+					g.effects.GrantAttr(target.ID(), AttrIsEnchantment)
+				}
+			}
+			return nil
+		})
+		ctx.Game.AddContinuousEffect(eff, ctx.SourceID)
+	}
+	if len(perms) > 0 {
+		ctx.Game.ApplyContinuousEffects()
+	}
+	return nil
+}
+
+type creatureSubtypeUntilEffect struct {
+	subtype  string
+	replace  bool
+	selector ObjectSelector
+	dur      Duration
+}
+
+// SetCreatureTypeUntil sets the creature subtype of selected permanents for dur.
+func SetCreatureTypeUntil(subtype string, selector ObjectSelector, dur Duration) Effect {
+	return &creatureSubtypeUntilEffect{subtype: subtype, replace: true, selector: selector, dur: dur}
+}
+
+// AddCreatureTypeUntil adds a creature subtype to selected permanents for dur.
+func AddCreatureTypeUntil(subtype string, selector ObjectSelector, dur Duration) Effect {
+	return &creatureSubtypeUntilEffect{subtype: subtype, replace: false, selector: selector, dur: dur}
+}
+
+func (*creatureSubtypeUntilEffect) Text() string                 { return "changes creature type" }
+func (*creatureSubtypeUntilEffect) Properties() EffectProperties { return EffectProperties{} }
+func (e *creatureSubtypeUntilEffect) Apply(ctx *EffectContext) error {
+	perms := resolvePermanents(ctx, e.selector)
+	for _, perm := range perms {
+		var eff ContinuousEffect
+		if e.replace {
+			eff = SetSubtypes(perm.ID(), SubtypeCreature, e.dur, e.subtype)
+		} else {
+			eff = AddSubtypes(perm.ID(), SubtypeCreature, e.dur, e.subtype)
+		}
+		ctx.Game.AddContinuousEffect(eff, ctx.SourceID)
+	}
+	if len(perms) > 0 {
+		ctx.Game.ApplyContinuousEffects()
+	}
+	return nil
+}
+
+type setColorsUntilEffect struct {
+	colors   []Color
+	selector ObjectSelector
+	dur      Duration
+}
+
+// SetColorsUntil overrides the colors of selected permanents for dur in LayerColor.
+func SetColorsUntil(colors []Color, selector ObjectSelector, dur Duration) Effect {
+	return &setColorsUntilEffect{colors: slices.Clone(colors), selector: selector, dur: dur}
+}
+
+func (*setColorsUntilEffect) Text() string                 { return "changes color" }
+func (*setColorsUntilEffect) Properties() EffectProperties { return EffectProperties{} }
+func (e *setColorsUntilEffect) Apply(ctx *EffectContext) error {
+	perms := resolvePermanents(ctx, e.selector)
+	for _, perm := range perms {
+		cols := slices.Clone(e.colors)
+		eff := TargetEffect(LayerColor, e.dur, perm.ID(), func(_ *Game, target *Permanent) error {
+			c := slices.Clone(cols)
+			target.ColorOverride = &c
+			return nil
+		})
+		ctx.Game.AddContinuousEffect(eff, ctx.SourceID)
+	}
+	if len(perms) > 0 {
+		ctx.Game.ApplyContinuousEffects()
+	}
+	return nil
+}
+
 func matchingPermanentsEffect(layer Layer, filter ObjectFilter, apply func(*Game, *Permanent)) ContinuousEffect {
 	return FuncContinuousEffect(layer, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		source := g.FindPermanent(sourceID)

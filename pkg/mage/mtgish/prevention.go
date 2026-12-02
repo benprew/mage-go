@@ -82,15 +82,17 @@ func compileSingleDamageRecipient(raw json.RawMessage, path string, scope compil
 	}
 	switch ref.Tag {
 	case "Ref_AnyTarget":
-		if err := scope.requireTarget(ref, "AnyTarget"); err != nil {
+		idx, err := scope.targetIndex(ref, "AnyTarget")
+		if err != nil {
 			return nil, err
 		}
-		return mage.TargetGroup(0), nil
+		return mage.TargetGroup(idx), nil
 	case "Ref_TargetPlayerOrPermanent":
-		if err := scope.requireTarget(ref, "TargetPlayerOrPermanent"); err != nil {
+		idx, err := scope.targetIndex(ref, "TargetPlayerOrPermanent")
+		if err != nil {
 			return nil, err
 		}
-		return mage.TargetGroup(0), nil
+		return mage.TargetGroup(idx), nil
 	case "Permanent":
 		return compilePermanent(ref.Args, ref.argsPath(), scope)
 	case "Player":

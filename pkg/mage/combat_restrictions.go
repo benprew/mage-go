@@ -120,6 +120,14 @@ func SourceCantBeBlockedExceptBy(filter ObjectFilter) ContinuousEffect {
 	})
 }
 
+// AttachedCantBeBlockedExceptBy restricts which creatures can block the attached permanent.
+func AttachedCantBeBlockedExceptBy(filter ObjectFilter) ContinuousEffect {
+	return AttachedEffect(LayerAbility, func(g *Game, _, target *Permanent) error {
+		g.effects.AddCantBeBlockedExceptBy(target.ID(), filter)
+		return nil
+	})
+}
+
 // SourceCanBlockOnly creates a continuous effect that restricts the source so
 // that it can only block attackers matching filter (e.g. Rishadan Airship
 // "can block only creatures with flying").
@@ -255,6 +263,33 @@ func TargetCantBeBlockedExceptBy(targetID uuid.UUID, filter ObjectFilter, durati
 		g.effects.AddCantBeBlockedExceptBy(target.ID(), filter)
 		return nil
 	})
+}
+
+type cantBeBlockedExceptByUntilEffect struct {
+	filter   ObjectFilter
+	selector ObjectSelector
+	dur      Duration
+}
+
+// CantBeBlockedExceptByUntil prevents selected permanents from being blocked
+// except by creatures matching filter for dur.
+func CantBeBlockedExceptByUntil(filter ObjectFilter, selector ObjectSelector, dur Duration) Effect {
+	return &cantBeBlockedExceptByUntilEffect{filter: filter, selector: selector, dur: dur}
+}
+
+func (*cantBeBlockedExceptByUntilEffect) Text() string { return "can't be blocked except by matching" }
+func (*cantBeBlockedExceptByUntilEffect) Properties() EffectProperties {
+	return EffectProperties{Outcome: OutcomeBenefit}
+}
+func (e *cantBeBlockedExceptByUntilEffect) Apply(ctx *EffectContext) error {
+	perms := resolvePermanents(ctx, e.selector)
+	for _, perm := range perms {
+		ctx.Game.AddContinuousEffect(TargetCantBeBlockedExceptBy(perm.ID(), e.filter, e.dur), ctx.SourceID)
+	}
+	if len(perms) > 0 {
+		ctx.Game.ApplyContinuousEffects()
+	}
+	return nil
 }
 
 // TargetMustBeBlockedIfAble creates a target-scoped continuous effect granting

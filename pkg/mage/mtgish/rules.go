@@ -9,47 +9,81 @@ import (
 )
 
 type compileScope struct {
-	spell                bool
-	aura                 bool
-	fromGraveyard        bool
-	hasX                 bool
-	allowXCost           bool
-	sacrificedCost       bool
-	target               string
-	selfEntry            bool
-	selfCombat           bool
-	rememberedCreature   bool
-	rememberedPermanent  bool
-	eventPlayer          bool
-	eventDefendingPlayer bool
-	eventDamagePlayer    bool
-	eventCreature        bool
-	eventPermanent       bool
-	eventTargetPermanent bool
-	eventBlockerPair     bool
-	eventBlockedByPair   bool
-	eventDamageAmount    bool
-	eventGraveyardCard   bool
-	eventSpell           bool
-	damageTargetPlayer   mage.PlayerSelector
+	spell                      bool
+	aura                       bool
+	fromGraveyard              bool
+	hasX                       bool
+	allowXCost                 bool
+	sacrificedCost             bool
+	targets                    []string
+	selfEntry                  bool
+	selfCombat                 bool
+	rememberedCreature         bool
+	rememberedPermanent        bool
+	rememberedTargetPermanent  bool
+	rememberedOtherCreature    bool
+	rememberedBlockingCreature bool
+	distributedTotal           mage.ValueSource
+	eventPlayer                bool
+	eventDefendingPlayer       bool
+	eventDamagePlayer          bool
+	eventCreature              bool
+	eventPermanent             bool
+	eventTargetPermanent       bool
+	eventBlockerPair           bool
+	eventBlockedByPair         bool
+	eventDamageAmount          bool
+	eventGraveyardCard         bool
+	eventSpell                 bool
+	damageTargetPlayer         mage.PlayerSelector
 }
 
-func (s compileScope) requireTarget(node taggedNode, kind string) error {
+func (s compileScope) targetIndex(node taggedNode, kind string) (int, error) {
 	if err := node.rejectArgs(); err != nil {
-		return err
+		return 0, err
 	}
-	if s.target != kind {
-		return node.errorAt(node.path, InvalidInput, "no "+kind+" group in this ability")
+	occurrence := 0
+	if suffix, ok := strings.CutPrefix(node.Tag, "Ref_"+kind); ok && suffix != "" {
+		if len(suffix) != 1 || suffix[0] < '1' || suffix[0] > '9' {
+			return 0, node.errorAt(node.path, InvalidInput, "no "+kind+" group in this ability")
+		}
+		occurrence = int(suffix[0] - '0')
 	}
-	return nil
+	matched := 0
+	found := -1
+	for i, t := range s.targets {
+		if t == kind {
+			matched++
+			if occurrence == 0 {
+				if found >= 0 {
+					return 0, node.errorAt(node.path, InvalidInput, "ambiguous "+kind+" reference in multi-target ability")
+				}
+				found = i
+			} else if matched == occurrence {
+				return i, nil
+			}
+		}
+	}
+	if found >= 0 {
+		return found, nil
+	}
+	return 0, node.errorAt(node.path, InvalidInput, "no "+kind+" group in this ability")
+}
+
+func (s compileScope) targetArgumentIndex(node taggedNode, family, kind string) (int, error) {
+	ref, err := decodeTaggedNode(node.Args, family, node.argsPath())
+	if err != nil {
+		return 0, err
+	}
+	if !strings.HasPrefix(ref.Tag, "Ref_"+kind) {
+		return 0, ref.errorAt(ref.path, UnsupportedConstruct, "expected Ref_"+kind)
+	}
+	return s.targetIndex(ref, kind)
 }
 
 func (s compileScope) requireTargetArgument(node taggedNode, family, kind string) error {
-	ref, err := expectTag(node.Args, family, "Ref_"+kind, node.argsPath())
-	if err != nil {
-		return err
-	}
-	return s.requireTarget(ref, kind)
+	_, err := s.targetArgumentIndex(node, family, kind)
+	return err
 }
 
 func compileActionDefinition(raw json.RawMessage, path string, kind mage.ActionKind, costs []mage.Cost, scope compileScope, modifiers ...mage.ActionOption) (*mage.ActionDefinition, error) {
@@ -66,12 +100,12 @@ func compileActionDefinition(raw json.RawMessage, path string, kind mage.ActionK
 		}
 		options = append(options, mage.WithActionModes(modes...))
 	} else {
-		target, effects, err := compileActionsNode(node, scope)
+		targets, effects, err := compileActionsNode(node, scope)
 		if err != nil {
 			return nil, err
 		}
 		options = append(options, mage.WithEffects(effects...))
-		if target != nil {
+		for _, target := range targets {
 			options = append(options, mage.WithTarget(target))
 		}
 	}
@@ -92,13 +126,9 @@ func compileModalActions(node taggedNode, scope compileScope) ([]mage.Mode, erro
 	}
 	modes := make([]mage.Mode, len(rawModes))
 	for i, rawMode := range rawModes {
-		target, effects, err := compileActions(rawMode, node.argPath(i), scope)
+		targets, effects, err := compileActions(rawMode, node.argPath(i), scope)
 		if err != nil {
 			return nil, err
-		}
-		var targets []mage.Target
-		if target != nil {
-			targets = []mage.Target{target}
 		}
 		labels := make([]string, len(effects))
 		for j, eff := range effects {
@@ -113,7 +143,7 @@ func compileModalActions(node taggedNode, scope compileScope) ([]mage.Mode, erro
 	return modes, nil
 }
 
-func compileActions(raw json.RawMessage, path string, scope compileScope) (mage.Target, []mage.Effect, error) {
+func compileActions(raw json.RawMessage, path string, scope compileScope) ([]mage.Target, []mage.Effect, error) {
 	node, err := decodeTaggedNode(raw, "_Actions", path)
 	if err != nil {
 		return nil, nil, err
@@ -121,14 +151,14 @@ func compileActions(raw json.RawMessage, path string, scope compileScope) (mage.
 	return compileActionsNode(node, scope)
 }
 
-func compileActionsNode(node taggedNode, scope compileScope) (mage.Target, []mage.Effect, error) {
+func compileActionsNode(node taggedNode, scope compileScope) ([]mage.Target, []mage.Effect, error) {
 	path := node.path
 	switch node.Tag {
 	case "ActionList":
 		effects, err := compileActionList(node.Args, node.argsPath(), scope)
 		return nil, effects, err
 	case "Targeted":
-		if scope.target != "" {
+		if len(scope.targets) > 0 {
 			return nil, nil, node.errorAt(path, UnsupportedConstruct, "nested targeting")
 		}
 		args, err := node.tuple(2)
@@ -136,32 +166,148 @@ func compileActionsNode(node taggedNode, scope compileScope) (mage.Target, []mag
 			return nil, nil, err
 		}
 		targetPath := node.argPath(0)
-		var targets []json.RawMessage
-		if err := decodeValue(args[0], targetPath, &targets); err != nil {
+		var rawTargets []json.RawMessage
+		if err := decodeValue(args[0], targetPath, &rawTargets); err != nil {
 			return nil, nil, withNode(err, node)
 		}
-		if len(targets) == 0 {
+		if len(rawTargets) == 0 {
 			return nil, nil, node.errorAt(targetPath, InvalidInput, "expected at least one target")
 		}
-		if len(targets) > 1 {
-			return nil, nil, node.errorAt(targetPath, UnsupportedConstruct, "only one target group is supported")
+		compiled := make([]mage.Target, len(rawTargets))
+		tags := make([]string, len(rawTargets))
+		for i, rawT := range rawTargets {
+			declaration, err := decodeTaggedNode(rawT, "_Target", indexPath(targetPath, i))
+			if err != nil {
+				return nil, nil, err
+			}
+			target, err := compileTarget(declaration, scope)
+			if err != nil {
+				return nil, nil, err
+			}
+			compiled[i] = target
+			tags[i] = declaration.Tag
 		}
-		declaration, err := decodeTaggedNode(targets[0], "_Target", indexPath(targetPath, 0))
-		if err != nil {
-			return nil, nil, err
-		}
-		target, err := compileTarget(declaration, scope)
-		if err != nil {
-			return nil, nil, err
-		}
-		scope.target = declaration.Tag
+		scope.targets = tags
 		_, effects, err := compileActions(args[1], node.argPath(1), scope)
 		if err != nil {
 			return nil, nil, err
 		}
-		return target, effects, nil
+		return compiled, effects, nil
+	case "TargetedDistributed":
+		target, effects, err := compileTargetedDistributed(node, scope)
+		if err != nil {
+			return nil, nil, err
+		}
+		return []mage.Target{target}, effects, nil
 	default:
 		return nil, nil, node.unsupported()
+	}
+}
+
+func compileTargetedDistributed(node taggedNode, scope compileScope) (mage.Target, []mage.Effect, error) {
+	if len(scope.targets) > 0 {
+		return nil, nil, node.errorAt(node.path, UnsupportedConstruct, "nested targeting")
+	}
+	args, err := node.tuple(3)
+	if err != nil {
+		return nil, nil, err
+	}
+	targetPath := node.argPath(0)
+	rawTarget, err := node.singleListItem(args[0], targetPath, "expected one distributed target group")
+	if err != nil {
+		return nil, nil, withNode(err, node)
+	}
+	distTarget, err := decodeTaggedNode(rawTarget, "_DistributedTarget", indexPath(targetPath, 0))
+	if err != nil {
+		return nil, nil, err
+	}
+	target, err := compileDistributedTarget(distTarget, scope)
+	if err != nil {
+		return nil, nil, err
+	}
+	distNode, err := expectTag(args[1], "_Distribution", "DistributeNumberAmongTargets", node.argPath(1))
+	if err != nil {
+		return nil, nil, err
+	}
+	total, err := compileValueSource(distNode.Args, distNode.argsPath(), scope)
+	if err != nil {
+		return nil, nil, err
+	}
+	scope.targets = []string{distTarget.Tag}
+	scope.distributedTotal = total
+	_, effects, err := compileActions(args[2], node.argPath(2), scope)
+	if err != nil {
+		return nil, nil, err
+	}
+	return target, effects, nil
+}
+
+func compileDistributedTarget(node taggedNode, scope compileScope) (mage.Target, error) {
+	switch node.Tag {
+	case "BetweenOneAndNumberTargetPermanents":
+		args, err := node.tuple(2)
+		if err != nil {
+			return nil, err
+		}
+		n, err := compileInteger(args[0], node.argPath(0))
+		if err != nil {
+			return nil, err
+		}
+		if n <= 0 {
+			return nil, node.errorAt(node.argPath(0), InvalidInput, "target count must be positive")
+		}
+		filter, err := compileObjectFilter(args[1], "_Permanents", node.argPath(1), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.TargetOneToNPermanents(n, filter), nil
+	case "UptoNumberTargetPermanents":
+		args, err := node.tuple(2)
+		if err != nil {
+			return nil, err
+		}
+		countNode, err := decodeTaggedNode(args[0], "_GameNumber", node.argPath(0))
+		if err != nil {
+			return nil, err
+		}
+		filter, err := compileObjectFilter(args[1], "_Permanents", node.argPath(1), scope)
+		if err != nil {
+			return nil, err
+		}
+		switch countNode.Tag {
+		case "Integer":
+			n, err := countNode.integerArg()
+			if err != nil {
+				return nil, err
+			}
+			if n <= 0 {
+				return nil, countNode.errorAt(countNode.argsPath(), InvalidInput, "target count must be positive")
+			}
+			return mage.TargetUpToNPermanents(n, filter), nil
+		case "ValueX":
+			if !scope.hasX {
+				return nil, countNode.errorAt(countNode.path, UnsupportedConstruct, "X targets require X in the cost")
+			}
+			return mage.TargetUpToXPermanents(filter), countNode.rejectArgs()
+		default:
+			return nil, countNode.unsupported()
+		}
+	case "UptoNumberAnyTargets":
+		countNode, err := decodeTaggedNode(node.Args, "_GameNumber", node.argsPath())
+		if err != nil {
+			return nil, err
+		}
+		switch countNode.Tag {
+		case "ValueX":
+			if !scope.hasX {
+				return nil, countNode.errorAt(countNode.path, UnsupportedConstruct, "X targets require X in the cost")
+			}
+			return mage.TargetUpToXAnyTargets(), countNode.rejectArgs()
+		default:
+			return nil, countNode.unsupported()
+		}
+	default:
+		return nil, node.unsupported()
 	}
 }
 
@@ -206,6 +352,31 @@ func (p *pendingPayment) effect() (mage.Effect, error) {
 	return mage.IfPlayerPays(p.payer, p.cost, "", p.ifPaid, p.ifNotPaid), nil
 }
 
+func isCostWasPaidBranch(node taggedNode) bool {
+	args, err := node.tuple(2)
+	if err != nil {
+		return false
+	}
+	cond, err := decodeTaggedNode(args[0], "_Condition", node.argPath(0))
+	return err == nil && cond.Tag == "CostWasPaid"
+}
+
+func compileConditionalAction(node taggedNode, scope compileScope) (mage.Effect, error) {
+	args, err := node.tuple(2)
+	if err != nil {
+		return nil, err
+	}
+	cond, err := compileCondition(args[0], node.argPath(0), scope)
+	if err != nil {
+		return nil, err
+	}
+	effects, err := compileActionList(args[1], node.argPath(1), scope)
+	if err != nil {
+		return nil, err
+	}
+	return mage.ConditionalEffect(cond, effects...), nil
+}
+
 func compileActionList(raw json.RawMessage, path string, scope compileScope) ([]mage.Effect, error) {
 	var actions []json.RawMessage
 	if err := decodeValue(raw, path, &actions); err != nil {
@@ -230,21 +401,31 @@ func compileActionList(raw json.RawMessage, path string, scope compileScope) ([]
 			}
 			compiler.payment = payment
 		case "If", "Unless":
-			if compiler.payment == nil {
+			if compiler.payment != nil && isCostWasPaidBranch(node) {
+				effect, err := compilePaymentBranch(node, scope)
+				if err != nil {
+					return nil, err
+				}
+				branch := &compiler.payment.ifPaid
+				if node.Tag == "Unless" {
+					branch = &compiler.payment.ifNotPaid
+				}
+				if *branch != nil {
+					return nil, node.unsupported()
+				}
+				*branch = effect
+			} else if node.Tag == "If" {
+				if err := compiler.flushPending(); err != nil {
+					return nil, err
+				}
+				effect, err := compileConditionalAction(node, scope)
+				if err != nil {
+					return nil, err
+				}
+				compiler.effects = append(compiler.effects, effect)
+			} else {
 				return nil, node.unsupported()
 			}
-			effect, err := compilePaymentBranch(node, scope)
-			if err != nil {
-				return nil, err
-			}
-			branch := &compiler.payment.ifPaid
-			if node.Tag == "Unless" {
-				branch = &compiler.payment.ifNotPaid
-			}
-			if *branch != nil {
-				return nil, node.unsupported()
-			}
-			*branch = effect
 		case "ChooseADamageSource":
 			color, err := compileDamageSourceChoice(node)
 			if err != nil {
@@ -379,6 +560,11 @@ func compileEntryReplacement(node taggedNode, hasCastX bool) (mage.Ability, erro
 		return mage.EntersWithNCounters(counter, 1), nil
 	case "EntersWithNumberCounters":
 		return compileNumberedEntryCounters(replacement, hasCastX)
+	case "ChooseAColor":
+		if err := requireNullaryTag(replacement.Args, "_ChoosableColor", "AnyColor", replacement.argsPath()); err != nil {
+			return nil, err
+		}
+		return mage.ETBChooseColor("choose a color"), nil
 	default:
 		return nil, replacement.unsupported()
 	}
@@ -429,6 +615,12 @@ func compileValueSource(raw json.RawMessage, path string, scope compileScope) (m
 			return nil, err
 		}
 		return mage.CountBattlefield(nil, filter), nil
+	case "TheNumberOfGraveyardCards":
+		who, filter, err := compileGraveyardCountFilter(node.Args, node.argsPath(), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.CountGraveyards(who, filter), nil
 	case "PowerOfPermanent":
 		perm, err := compilePermanent(node.Args, node.argsPath(), scope)
 		if err != nil {
@@ -475,6 +667,34 @@ func compileValueSource(raw json.RawMessage, path string, scope compileScope) (m
 			return nil, err
 		}
 		return mage.HalfRoundDown(inner), nil
+	case "Plus":
+		args, err := node.tuple(2)
+		if err != nil {
+			return nil, err
+		}
+		left, err := compileValueSource(args[0], node.argPath(0), scope)
+		if err != nil {
+			return nil, err
+		}
+		right, err := compileValueSource(args[1], node.argPath(1), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.Add(left, right), nil
+	case "Minus":
+		args, err := node.tuple(2)
+		if err != nil {
+			return nil, err
+		}
+		left, err := compileValueSource(args[0], node.argPath(0), scope)
+		if err != nil {
+			return nil, err
+		}
+		right, err := compileValueSource(args[1], node.argPath(1), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.Sub(left, right), nil
 	default:
 		return nil, node.unsupported()
 	}
@@ -490,6 +710,12 @@ func compileAddMana(raw json.RawMessage, path string) ([]mage.Effect, error) {
 			return nil, err
 		}
 		return []mage.Effect{mage.AddAnyMana(1, core.AnyColor)}, nil
+	}
+	if node.Tag == "ManaOfTheChosenColor" {
+		if err := node.rejectArgs(); err != nil {
+			return nil, err
+		}
+		return []mage.Effect{mage.AddChosenColorMana()}, nil
 	}
 	if node.Tag == "Or" {
 		parts, err := node.nonemptyArgs("expected at least one mana option")

@@ -375,6 +375,17 @@ func (v addValue) Resolve(ctx *EffectContext) int {
 }
 func (v addValue) Text() string { return v.a.Text() + " + " + v.b.Text() }
 
+type subValue struct {
+	a, b ValueSource
+}
+
+// Sub creates a ValueSource that returns a.Resolve() - b.Resolve().
+func Sub(a, b ValueSource) ValueSource { return subValue{a: a, b: b} }
+func (v subValue) Resolve(ctx *EffectContext) int {
+	return v.a.Resolve(ctx) - v.b.Resolve(ctx)
+}
+func (v subValue) Text() string { return v.a.Text() + " - " + v.b.Text() }
+
 // eventAmountValue is a ValueSource that reads the triggering event's amount
 // (e.g. damage dealt). Used for "gain that much life" / "deal that much damage" triggers.
 type eventAmountValue struct{}
@@ -574,6 +585,47 @@ func (v countBattlefieldValue) Text() string {
 		return fmt.Sprintf("the number of %ss the %s controls", noun, v.who.Text())
 	}
 	return fmt.Sprintf("the number of %ss on the battlefield", noun)
+}
+
+type countGraveyardsValue struct {
+	who    PlayerSelector
+	filter ObjectFilter
+}
+
+// CountGraveyards counts matching cards in the selected players' graveyards,
+// or across all graveyards when who is nil.
+func CountGraveyards(who PlayerSelector, f ObjectFilter) ValueSource {
+	return countGraveyardsValue{who: who, filter: f}
+}
+
+func (v countGraveyardsValue) Resolve(ctx *EffectContext) int {
+	if ctx == nil || ctx.Game == nil {
+		return 0
+	}
+	ability := ctx.abilityContext()
+	var players []Player
+	if v.who == nil {
+		players = ctx.Game.AllPlayers()
+	} else {
+		for _, pid := range v.who.Select(ctx) {
+			if p := ctx.Game.GetPlayer(pid); p != nil {
+				players = append(players, p)
+			}
+		}
+	}
+	total := 0
+	for _, p := range players {
+		for _, card := range p.Graveyard() {
+			if v.filter.IsZero() || v.filter.Match(card, ctx.Game, ability) {
+				total++
+			}
+		}
+	}
+	return total
+}
+
+func (v countGraveyardsValue) Text() string {
+	return "the number of matching cards in graveyards"
 }
 
 // untappedLandsAtTurnStartValue resolves to the number of untapped lands the

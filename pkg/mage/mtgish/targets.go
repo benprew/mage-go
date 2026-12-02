@@ -176,6 +176,64 @@ func requireControllerPlayers(raw json.RawMessage, path string) error {
 	return requireNullaryTag(single.Args, "_Player", "You", single.argsPath())
 }
 
+func compileGraveyardCountFilter(raw json.RawMessage, path string, scope compileScope) (mage.PlayerSelector, mage.ObjectFilter, error) {
+	const family = "_CardsInGraveyards"
+	node, err := decodeTaggedNode(raw, family, path)
+	if err != nil {
+		return nil, mage.ObjectFilter{}, err
+	}
+	switch node.Tag {
+	case "InAPlayersGraveyard":
+		who, err := compileControllerFilterPlayers(node.Args, node.argsPath(), scope)
+		if err != nil {
+			return nil, mage.ObjectFilter{}, err
+		}
+		return who, mage.ObjectFilter{}, nil
+	case "And":
+		parts, err := node.nonemptyArgs("expected at least one graveyard filter")
+		if err != nil {
+			return nil, mage.ObjectFilter{}, err
+		}
+		var who mage.PlayerSelector
+		var filters []mage.ObjectFilter
+		for i, part := range parts {
+			child, err := decodeTaggedNode(part, family, node.argPath(i))
+			if err != nil {
+				return nil, mage.ObjectFilter{}, err
+			}
+			if child.Tag == "InAPlayersGraveyard" {
+				if who != nil {
+					return nil, mage.ObjectFilter{}, child.unsupported()
+				}
+				who, err = compileControllerFilterPlayers(child.Args, child.argsPath(), scope)
+				if err != nil {
+					return nil, mage.ObjectFilter{}, err
+				}
+				continue
+			}
+			f, err := compileFilterNode(child, scope)
+			if err != nil {
+				return nil, mage.ObjectFilter{}, err
+			}
+			filters = append(filters, f)
+		}
+		switch len(filters) {
+		case 0:
+			return who, mage.ObjectFilter{}, nil
+		case 1:
+			return who, filters[0], nil
+		default:
+			return who, mage.ObjectAnd(filters...), nil
+		}
+	default:
+		f, err := compileFilterNode(node, scope)
+		if err != nil {
+			return nil, mage.ObjectFilter{}, err
+		}
+		return nil, f, nil
+	}
+}
+
 func compileObjectFilter(raw json.RawMessage, family, path string, scope compileScope) (mage.ObjectFilter, error) {
 	node, err := decodeTaggedNode(raw, family, path)
 	if err != nil {
@@ -193,6 +251,10 @@ func compileFilterNode(node taggedNode, scope compileScope) (mage.ObjectFilter, 
 		}
 	case "AnySpell":
 		if family == "_Spells" {
+			return mage.ObjectFilter{}, node.rejectArgs()
+		}
+	case "AnyCard":
+		if family == "_Cards" || family == "_CardsInGraveyards" || family == "_CardsInLibrary" || family == "_CardsInHand" {
 			return mage.ObjectFilter{}, node.rejectArgs()
 		}
 	case "And", "Or":
@@ -285,11 +347,13 @@ func compileFilterNode(node taggedNode, scope compileScope) (mage.ObjectFilter, 
 		}
 		return mage.ObjectControlledBy(player), nil
 	case "SinglePermanent", "Other":
-		if family != "_Permanents" || scope.spell {
+		if family != "_Permanents" {
 			return mage.ObjectFilter{}, node.unsupported()
 		}
 		object, err := compilePermanent(node.Args, node.argsPath(), compileScope{
+			spell:          scope.spell,
 			aura:           scope.aura,
+			targets:        scope.targets,
 			selfEntry:      scope.selfEntry,
 			selfCombat:     scope.selfCombat,
 			eventCreature:  scope.eventCreature,
@@ -376,9 +440,17 @@ func compileFilterNode(node taggedNode, scope compileScope) (mage.ObjectFilter, 
 		if family == "_Permanents" {
 			return mage.IsAttacking, node.rejectArgs()
 		}
+	case "IsAttackingAlone":
+		if family == "_Permanents" {
+			return mage.IsAttackingAlone, node.rejectArgs()
+		}
 	case "IsBlocking":
 		if family == "_Permanents" {
 			return mage.IsBlocking, node.rejectArgs()
+		}
+	case "IsBlocked":
+		if family == "_Permanents" {
+			return mage.IsBlocked, node.rejectArgs()
 		}
 	case "WasDealtDamageThisTurn":
 		if family == "_Permanents" {
@@ -425,10 +497,11 @@ func compileBattlefieldObjects(raw json.RawMessage, path string, scope compileSc
 		return nil, err
 	}
 	if node.Tag == "Ref_TargetPermanents" {
-		if err := scope.requireTarget(node, "NumberTargetPermanents"); err != nil {
+		idx, err := scope.targetIndex(node, "NumberTargetPermanents")
+		if err != nil {
 			return nil, err
 		}
-		return mage.TargetGroup(0), nil
+		return mage.TargetGroup(idx), nil
 	}
 	filter, err := compileFilterNode(node, scope)
 	if err != nil {
@@ -517,21 +590,31 @@ func compilePermanent(raw json.RawMessage, path string, scope compileScope) (mag
 			return mage.EventTarget(), node.rejectArgs()
 		}
 	case "Trigger_TheBlockingCreature":
+		if scope.rememberedBlockingCreature {
+			return mage.RememberedObject(0), node.rejectArgs()
+		}
 		if scope.eventBlockedByPair || scope.eventBlockerPair {
 			return mage.EventSource(), node.rejectArgs()
 		}
-	case "Trigger_ThatOtherPermanent":
+	case "Trigger_ThatOtherPermanent", "Trigger_ThatOtherCreature":
+		if scope.rememberedOtherCreature {
+			return mage.RememberedObject(0), node.rejectArgs()
+		}
 		if scope.eventBlockerPair {
 			return mage.EventTarget(), node.rejectArgs()
 		}
 		if scope.eventBlockedByPair {
 			return mage.EventSource(), node.rejectArgs()
 		}
-	case "Ref_TargetPermanent":
-		if err := scope.requireTarget(node, "TargetPermanent"); err != nil {
+	case "Ref_TargetPermanent", "Ref_TargetPermanent1", "Ref_TargetPermanent2", "Ref_TargetPermanent3":
+		if node.Tag == "Ref_TargetPermanent" && scope.rememberedTargetPermanent {
+			return mage.RememberedObject(0), node.rejectArgs()
+		}
+		idx, err := scope.targetIndex(node, "TargetPermanent")
+		if err != nil {
 			return nil, err
 		}
-		return mage.TargetGroup(0), nil
+		return mage.TargetGroup(idx), nil
 	}
 	return nil, node.unsupported()
 }
@@ -544,11 +627,12 @@ func compilePlayer(raw json.RawMessage, path string, scope compileScope) (mage.P
 	switch node.Tag {
 	case "You":
 		return mage.SelectController(), node.rejectArgs()
-	case "Ref_TargetPlayer":
-		if err := scope.requireTarget(node, "TargetPlayer"); err != nil {
+	case "Ref_TargetPlayer", "Ref_TargetPlayer1", "Ref_TargetPlayer2":
+		idx, err := scope.targetIndex(node, "TargetPlayer")
+		if err != nil {
 			return nil, err
 		}
-		return mage.TargetGroup(0), nil
+		return mage.TargetGroup(idx), nil
 	case "Trigger_ThatPlayer", "Trigger_DefendingPlayer":
 		if node.Tag == "Trigger_DefendingPlayer" && scope.eventDefendingPlayer {
 			return mage.EventTarget(), node.rejectArgs()
@@ -567,15 +651,17 @@ func compilePlayer(raw json.RawMessage, path string, scope compileScope) (mage.P
 		}
 		return mage.ObjectController(perm), nil
 	case "PlayerOrControllerOfPermanent":
-		if err := scope.requireTargetArgument(node, "_PlayerOrPermanent", "TargetPlayerOrPermanent"); err != nil {
+		idx, err := scope.targetArgumentIndex(node, "_PlayerOrPermanent", "TargetPlayerOrPermanent")
+		if err != nil {
 			return nil, err
 		}
-		return mage.PlayerOrObjectController(mage.TargetGroup(0)), nil
+		return mage.PlayerOrObjectController(mage.TargetGroup(idx)), nil
 	case "ControllerOfTargetSpell":
-		if err := scope.requireTarget(node, "TargetSpell"); err != nil {
+		idx, err := scope.targetIndex(node, "TargetSpell")
+		if err != nil {
 			return nil, err
 		}
-		return mage.SpellController(mage.TargetGroup(0)), nil
+		return mage.SpellController(mage.TargetGroup(idx)), nil
 	case "ControllerOfSpell":
 		spell, err := compileSpell(node.Args, node.argsPath(), scope)
 		if err != nil {
@@ -599,10 +685,11 @@ func compileSpell(raw json.RawMessage, path string, scope compileScope) (mage.Ob
 	}
 	switch node.Tag {
 	case "Ref_TargetSpell":
-		if err := scope.requireTarget(node, "TargetSpell"); err != nil {
+		idx, err := scope.targetIndex(node, "TargetSpell")
+		if err != nil {
 			return nil, err
 		}
-		return mage.TargetGroup(0), nil
+		return mage.TargetGroup(idx), nil
 	case "Trigger_ThatSpell":
 		if !scope.eventSpell {
 			return nil, node.errorAt(node.path, InvalidInput, "no triggering spell in this ability")
@@ -620,10 +707,11 @@ func compileGraveyardCard(raw json.RawMessage, path string, scope compileScope) 
 	}
 	switch node.Tag {
 	case "Ref_TargetGraveyardCard":
-		if err := scope.requireTarget(node, "TargetGraveyardCard"); err != nil {
+		idx, err := scope.targetIndex(node, "TargetGraveyardCard")
+		if err != nil {
 			return nil, err
 		}
-		return mage.TargetGroup(0), nil
+		return mage.TargetGroup(idx), nil
 	case "Trigger_ThatGraveyardCard":
 		if !scope.eventGraveyardCard {
 			return nil, node.errorAt(node.path, InvalidInput, "no triggering graveyard card in this ability")

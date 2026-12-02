@@ -441,6 +441,9 @@ func isManaAddingEffect(effect Effect) bool {
 	if _, ok := effect.(ManaProductionEffect); ok {
 		return true
 	}
-	_, ok := effect.(*addManaChoiceEffect)
-	return ok
+	switch effect.(type) {
+	case *addManaChoiceEffect, *addChosenColorManaEffect:
+		return true
+	}
+	return false
 }

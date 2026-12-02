@@ -680,6 +680,17 @@
 // [NoMaxHandSizeForPlayers] apply static player-scoped rules per cycle.
 // [RevokeAttrFromMatchingPermanents] removes attributes across matching
 // permanents while on the battlefield.
+// [GameCondition] and [PlayerCondition] power [ConditionalEffect],
+// [ConditionalContinuousEffect], [GenericTriggered.WithInterveningCondition],
+// and [CardDefinition.CastCondition]. [SetSourceBasePower] and
+// [SetSourceBaseToughness] implement characteristic-defining abilities in
+// LayerPT; [SetBasePTUntil], [AddCardTypesUntil], [SetCreatureTypeUntil],
+// [AddCreatureTypeUntil], and [SetColorsUntil] handle animation and type
+// changes. [MatchingPermanentsEnterTapped] installs global enters-tapped
+// replacement rules. [PayXLifeCost] and [DiscardXCardsCost] resolve X-valued
+// additional casting costs through contextual action cost preparation.
+// [CardDefinition.HasFlashSacrifice] permits instant-speed casting while
+// scheduling a cleanup-step sacrifice trigger on the resulting permanent.
 // TapForMana checks activation restrictions and records activation counts and
 // events for ActionDefinition mana abilities. Production metadata describes
 // potential output; it does not grant permission to activate an ability.

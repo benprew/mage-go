@@ -55,6 +55,7 @@ type GenericTriggered struct {
 	Optional                bool
 	Condition               TriggerCondition
 	interveningSourceFilter *ObjectFilter
+	interveningCondition    GameCondition
 	effects                 []Effect
 	targets                 []Target
 	isStateTrigger          bool
@@ -96,6 +97,12 @@ func (t *GenericTriggered) SetCondition(cond TriggerCondition) *GenericTriggered
 // WithInterveningSourceFilter tests the source when the ability triggers and resolves.
 func (t *GenericTriggered) WithInterveningSourceFilter(filter ObjectFilter) *GenericTriggered {
 	t.interveningSourceFilter = &filter
+	return t
+}
+
+// WithInterveningCondition tests cond when the ability triggers and resolves (CR 603.4).
+func (t *GenericTriggered) WithInterveningCondition(cond GameCondition) *GenericTriggered {
+	t.interveningCondition = cond
 	return t
 }
 
@@ -209,6 +216,17 @@ func (t *GenericTriggered) CheckTrigger(evt *GameEvent, ctx AbilityContext, g Ga
 	}
 	if t.interveningSourceFilter != nil && !t.interveningSourceFilter.Match(g.LookupObject(ctx.SourceID), g, ctx) {
 		return false
+	}
+	if t.interveningCondition != nil {
+		game, ok := g.(*Game)
+		if !ok {
+			return false
+		}
+		ec := NewEffectContext(game, ctx.SourceID, ctx.Controller, nil)
+		ec.TriggerEvent = evt
+		if !t.interveningCondition.Check(ec) {
+			return false
+		}
 	}
 	if t.Condition == nil {
 		return true

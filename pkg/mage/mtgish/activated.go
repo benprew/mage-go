@@ -136,7 +136,17 @@ func compileActivationCondition(raw json.RawMessage, path string, fromGraveyard 
 			return filter.Match(source, g, mage.AbilityContext{SourceID: source.ID(), Controller: player})
 		}), nil
 	default:
-		return nil, node.unsupported()
+		cond, err := compileCondition(raw, path, compileScope{fromGraveyard: fromGraveyard})
+		if err != nil {
+			return nil, err
+		}
+		return mage.WithActivationCondition(func(g *mage.Game, source *mage.Permanent, player uuid.UUID) bool {
+			var srcID uuid.UUID
+			if source != nil {
+				srcID = source.ID()
+			}
+			return cond.Check(mage.NewEffectContext(g, srcID, player, nil))
+		}), nil
 	}
 }
 

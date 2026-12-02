@@ -24,19 +24,35 @@ func compileEnchant(node taggedNode, spec *mage.CardDefinitionSpec) error {
 	return nil
 }
 
-func compileStaticLayers(node taggedNode, spec *mage.CardDefinitionSpec, host bool) (mage.Ability, error) {
+func compileStaticLayers(node taggedNode, spec *mage.CardDefinitionSpec, permanent bool) (mage.Ability, error) {
 	args, err := node.tuple(2)
 	if err != nil {
 		return nil, err
 	}
 	subjectPath := node.argPath(0)
 	var filter mage.ObjectFilter
-	if host {
-		if !isAura(spec) {
-			return nil, node.errorAt(subjectPath, UnsupportedConstruct, "host effects require an Aura")
-		}
-		if err := requireNullaryTag(args[0], "_Permanent", "HostPermanent", subjectPath); err != nil {
+	var host, self bool
+	if permanent {
+		subject, err := decodeTaggedNode(args[0], "_Permanent", subjectPath)
+		if err != nil {
 			return nil, err
+		}
+		switch subject.Tag {
+		case "HostPermanent":
+			if !isAura(spec) {
+				return nil, node.errorAt(subjectPath, UnsupportedConstruct, "host effects require an Aura")
+			}
+			if err := subject.rejectArgs(); err != nil {
+				return nil, err
+			}
+			host = true
+		case "ThisPermanent":
+			if err := subject.rejectArgs(); err != nil {
+				return nil, err
+			}
+			self = true
+		default:
+			return nil, subject.unsupported()
 		}
 	} else {
 		filter, err = compileObjectFilter(args[0], "_Permanents", subjectPath, compileScope{})
@@ -53,8 +69,9 @@ func compileStaticLayers(node taggedNode, spec *mage.CardDefinitionSpec, host bo
 		return nil, node.errorAt(path, InvalidInput, "expected at least one static layer effect")
 	}
 	effects := make([]mage.ContinuousEffect, 0, len(layers))
+	scope := compileScope{aura: isAura(spec)}
 	for i, raw := range layers {
-		change, err := decodeLayerChange(raw, "_StaticLayerEffect", indexPath(path, i), compileScope{})
+		change, err := decodeLayerChange(raw, "_StaticLayerEffect", indexPath(path, i), scope)
 		if err != nil {
 			return nil, err
 		}
@@ -67,29 +84,51 @@ func compileStaticLayers(node taggedNode, spec *mage.CardDefinitionSpec, host bo
 		}
 		if change.keywords != nil || change.abilities != nil {
 			for _, attr := range change.keywords {
-				if host {
+				switch {
+				case host:
 					effects = append(effects, mage.GrantAbilityToAttached(attr, core.AttachAura))
-				} else {
+				case self:
+					effects = append(effects, mage.SourceGrantAttr(attr))
+				default:
 					effects = append(effects, mage.GrantKeywordToMatchingPermanents(attr, filter))
 				}
 			}
 			for _, ability := range change.abilities {
-				if host {
+				switch {
+				case host:
 					effects = append(effects, mage.GrantGrantedAbilityToAttached(ability, core.AttachAura))
-				} else {
+				case self:
+					effects = append(effects, mage.GrantGrantedAbilityToSource(ability))
+				default:
 					effects = append(effects, mage.GrantGrantedAbilityToMatchingPermanents(ability, filter))
 				}
 			}
 			continue
 		}
-		if host {
+		switch {
+		case host:
+			if change.scale != nil {
+				return nil, node.errorAt(indexPath(path, i), UnsupportedConstruct, "dynamic host P/T boost is not supported")
+			}
 			effects = append(effects, mage.BoostAttached(change.power, change.toughness, core.AttachAura))
 			if spec.AuraAIProfile == nil {
 				spec.AuraAIProfile = &mage.AuraAIProfile{}
 			}
 			spec.AuraAIProfile.PowerBoost += change.power
 			spec.AuraAIProfile.ToughnessBoost += change.toughness
-		} else {
+		case self:
+			if change.scale != nil {
+				effects = append(effects, mage.BoostSelfDynamic(
+					mage.Mul(mage.Fixed(change.power), change.scale),
+					mage.Mul(mage.Fixed(change.toughness), change.scale),
+				))
+			} else {
+				effects = append(effects, mage.BoostSelfDynamic(mage.Fixed(change.power), mage.Fixed(change.toughness)))
+			}
+		default:
+			if change.scale != nil {
+				return nil, node.errorAt(indexPath(path, i), UnsupportedConstruct, "dynamic global P/T boost is not supported")
+			}
 			effects = append(effects, mage.BoostMatchingPermanents(change.power, change.toughness, filter))
 		}
 	}
@@ -136,7 +175,7 @@ func compileLayerEffectList(node taggedNode, target mage.ObjectSelector, rawLaye
 	if len(layers) == 0 {
 		return nil, node.errorAt(path, InvalidInput, "expected at least one layer effect")
 	}
-	effects := make([]mage.Effect, 0, len(layers))
+	var typeEffects, subtypeEffects, colorEffects, abilityEffects, ptEffects []mage.Effect
 	for i, raw := range layers {
 		change, err := decodeLayerChange(raw, "_LayerEffect", indexPath(path, i), scope)
 		if err != nil {
@@ -145,25 +184,46 @@ func compileLayerEffectList(node taggedNode, target mage.ObjectSelector, rawLaye
 		if change.setControl {
 			return nil, node.errorAt(indexPath(path, i), UnsupportedConstruct, "temporary SetController is not supported")
 		}
-		if change.keywords == nil && change.abilities == nil && change.revokedKeywords == nil {
+		if len(change.addCardTypes) > 0 {
+			typeEffects = append(typeEffects, mage.AddCardTypesUntil(change.addCardTypes, target, duration))
+		}
+		if change.setCreatureType != "" {
+			subtypeEffects = append(subtypeEffects, mage.SetCreatureTypeUntil(change.setCreatureType, target, duration))
+		}
+		if change.addCreatureType != "" {
+			subtypeEffects = append(subtypeEffects, mage.AddCreatureTypeUntil(change.addCreatureType, target, duration))
+		}
+		if len(change.setColors) > 0 {
+			colorEffects = append(colorEffects, mage.SetColorsUntil(change.setColors, target, duration))
+		}
+		if change.setPT {
+			ptEffects = append(ptEffects, mage.SetBasePTUntil(change.power, change.toughness, target, duration))
+		} else if change.adjustPT {
 			pVal := mage.Fixed(change.power)
 			tVal := mage.Fixed(change.toughness)
 			if change.scale != nil {
 				pVal = mage.Mul(pVal, change.scale)
 				tVal = mage.Mul(tVal, change.scale)
 			}
-			effects = append(effects, mage.Boost(pVal, tVal).Targeting(target).Until(duration))
+			ptEffects = append(ptEffects, mage.Boost(pVal, tVal).Targeting(target).Until(duration))
 		}
 		for _, attr := range change.keywords {
-			effects = append(effects, mage.GrantKeyword(attr).Targeting(target).Until(duration))
+			abilityEffects = append(abilityEffects, mage.GrantKeyword(attr).Targeting(target).Until(duration))
 		}
 		for _, attr := range change.revokedKeywords {
-			effects = append(effects, mage.RevokeAttrUntil(attr, target, duration))
+			abilityEffects = append(abilityEffects, mage.RevokeAttrUntil(attr, target, duration))
 		}
 		for _, ability := range change.abilities {
-			effects = append(effects, mage.GrantAbilityUntil(ability, target, duration))
+			abilityEffects = append(abilityEffects, mage.GrantAbilityUntil(ability, target, duration))
 		}
 	}
+	// Apply card-type additions before subtype changes so supportsSubtypeFamily sees new Creature types.
+	effects := make([]mage.Effect, 0, len(layers))
+	effects = append(effects, typeEffects...)
+	effects = append(effects, subtypeEffects...)
+	effects = append(effects, colorEffects...)
+	effects = append(effects, abilityEffects...)
+	effects = append(effects, ptEffects...)
 	return effects, nil
 }
 
@@ -221,6 +281,26 @@ func compileTemporaryRules(node taggedNode, scope compileScope, each bool) ([]ma
 				return nil, err
 			}
 			effects = append(effects, mage.GrantKeyword(core.CantRegenerate).Targeting(target).Until(core.EndOfTurn))
+		case "CantBeBlockedExceptByDefenders":
+			filter, err := compileObjectFilter(rule.Args, "_Permanents", rule.argsPath(), scope)
+			if err != nil {
+				return nil, err
+			}
+			effects = append(effects, mage.CantBeBlockedExceptByUntil(filter, target, core.EndOfTurn))
+		case "MustBlockAttacker":
+			if !each {
+				return nil, rule.unsupported()
+			}
+			if subj, err := decodeTaggedNode(args[0], "_Permanents", node.argPath(0)); err != nil || subj.Tag != "IsCardtype" {
+				return nil, rule.unsupported()
+			} else if kind, err := subj.stringArg(); err != nil || kind != "Creature" {
+				return nil, rule.unsupported()
+			}
+			attacker, err := compilePermanent(rule.Args, rule.argsPath(), scope)
+			if err != nil {
+				return nil, err
+			}
+			effects = append(effects, mage.GrantKeyword(core.AttrMustBeBlocked).Targeting(attacker).Until(core.EndOfTurn))
 		default:
 			return nil, rule.unsupported()
 		}
@@ -229,8 +309,14 @@ func compileTemporaryRules(node taggedNode, scope compileScope, each bool) ([]ma
 }
 
 type layerChange struct {
+	adjustPT         bool
+	setPT            bool
 	power, toughness int
 	scale            mage.ValueSource
+	addCardTypes     []core.CardType
+	setCreatureType  string
+	addCreatureType  string
+	setColors        []core.Color
 	keywords         []core.Attr
 	revokedKeywords  []core.Attr
 	abilities        []mage.Ability
@@ -245,11 +331,8 @@ func decodeLayerChange(raw json.RawMessage, family, path string, scope compileSc
 	switch layer.Tag {
 	case "AdjustPT":
 		power, toughness, err := compilePTValues(layer)
-		return layerChange{power: power, toughness: toughness}, err
+		return layerChange{adjustPT: true, power: power, toughness: toughness}, err
 	case "AdjustPTForEach":
-		if family != "_LayerEffect" {
-			return layerChange{}, layer.unsupported()
-		}
 		args, err := layer.tuple(3)
 		if err != nil {
 			return layerChange{}, err
@@ -265,7 +348,113 @@ func decodeLayerChange(raw json.RawMessage, family, path string, scope compileSc
 		if err != nil {
 			return layerChange{}, err
 		}
-		return layerChange{power: int(rawPower), toughness: int(rawToughness), scale: scale}, nil
+		return layerChange{adjustPT: true, power: int(rawPower), toughness: int(rawToughness), scale: scale}, nil
+	case "AdjustPTX":
+		args, err := layer.tuple(3)
+		if err != nil {
+			return layerChange{}, err
+		}
+		pSign, err := compileModX(args[0], layer.argPath(0))
+		if err != nil {
+			return layerChange{}, err
+		}
+		tSign, err := compileModX(args[1], layer.argPath(1))
+		if err != nil {
+			return layerChange{}, err
+		}
+		scale, err := compileValueSource(args[2], layer.argPath(2), scope)
+		if err != nil {
+			return layerChange{}, err
+		}
+		return layerChange{adjustPT: true, power: pSign, toughness: tSign, scale: scale}, nil
+	case "SetPT":
+		if family != "_LayerEffect" {
+			return layerChange{}, layer.unsupported()
+		}
+		ptNode, err := expectTag(layer.Args, "_PT", "PT", layer.argsPath())
+		if err != nil {
+			return layerChange{}, err
+		}
+		power, toughness, err := compilePTValues(ptNode)
+		if err != nil {
+			return layerChange{}, err
+		}
+		return layerChange{setPT: true, power: power, toughness: toughness}, nil
+	case "AddCardtype":
+		if family != "_LayerEffect" {
+			return layerChange{}, layer.unsupported()
+		}
+		name, err := layer.stringArg()
+		if err != nil {
+			return layerChange{}, err
+		}
+		ct, err := compileLayerCardType(name, layer, layer.argsPath())
+		if err != nil {
+			return layerChange{}, err
+		}
+		return layerChange{addCardTypes: []core.CardType{ct}}, nil
+	case "AddCardtypes":
+		if family != "_LayerEffect" {
+			return layerChange{}, layer.unsupported()
+		}
+		var names []string
+		if err := layer.decodeArgs(&names); err != nil {
+			return layerChange{}, err
+		}
+		if len(names) == 0 {
+			return layerChange{}, layer.errorAt(layer.argsPath(), InvalidInput, "expected at least one card type")
+		}
+		types := make([]core.CardType, len(names))
+		for i, name := range names {
+			ct, err := compileLayerCardType(name, layer, layer.argPath(i))
+			if err != nil {
+				return layerChange{}, err
+			}
+			types[i] = ct
+		}
+		return layerChange{addCardTypes: types}, nil
+	case "SetCreatureType":
+		if family != "_LayerEffect" {
+			return layerChange{}, layer.unsupported()
+		}
+		name, err := layer.stringArg()
+		if err != nil {
+			return layerChange{}, err
+		}
+		return layerChange{setCreatureType: oracleSubtype(name)}, nil
+	case "AddCreatureType":
+		if family != "_LayerEffect" {
+			return layerChange{}, layer.unsupported()
+		}
+		name, err := layer.stringArg()
+		if err != nil {
+			return layerChange{}, err
+		}
+		return layerChange{addCreatureType: oracleSubtype(name)}, nil
+	case "SetColor":
+		if family != "_LayerEffect" {
+			return layerChange{}, layer.unsupported()
+		}
+		colNode, err := expectTag(layer.Args, "_SettableColor", "SimpleColorList", layer.argsPath())
+		if err != nil {
+			return layerChange{}, err
+		}
+		var names []string
+		if err := colNode.decodeArgs(&names); err != nil {
+			return layerChange{}, err
+		}
+		if len(names) == 0 {
+			return layerChange{}, colNode.errorAt(colNode.argsPath(), InvalidInput, "expected at least one color")
+		}
+		colors := make([]core.Color, len(names))
+		for i, name := range names {
+			c, ok := namedColors[name]
+			if !ok {
+				return layerChange{}, colNode.errorAt(colNode.argPath(i), UnsupportedConstruct, "unsupported color "+name)
+			}
+			colors[i] = c
+		}
+		return layerChange{setColors: colors}, nil
 	case "AddAbility":
 		keywords, abilities, err := compileGrantedAbilities(layer)
 		return layerChange{keywords: keywords, abilities: abilities}, err
@@ -286,6 +475,34 @@ func decodeLayerChange(raw json.RawMessage, family, path string, scope compileSc
 	default:
 		return layerChange{}, layer.unsupported()
 	}
+}
+
+func compileModX(raw json.RawMessage, path string) (int, error) {
+	node, err := decodeTaggedNode(raw, "_ModX", path)
+	if err != nil {
+		return 0, err
+	}
+	if err := node.rejectArgs(); err != nil {
+		return 0, err
+	}
+	switch node.Tag {
+	case "PlusX":
+		return 1, nil
+	case "MinusX":
+		return -1, nil
+	case "Zero":
+		return 0, nil
+	default:
+		return 0, node.unsupported()
+	}
+}
+
+func compileLayerCardType(name string, node taggedNode, path string) (core.CardType, error) {
+	ct, err := core.CardTypeString(name)
+	if err != nil || ct.String() != name || !slices.Contains([]core.CardType{core.TypeArtifact, core.TypeCreature, core.TypeEnchantment, core.TypeLand}, ct) {
+		return 0, node.errorAt(path, UnsupportedConstruct, "unsupported layer card type "+name)
+	}
+	return ct, nil
 }
 
 func compilePTValues(node taggedNode) (power, toughness int, err error) {

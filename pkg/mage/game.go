@@ -1839,6 +1839,7 @@ func (g *Game) PutTriggersOnStack() {
 		gt, _ := pt.ability.(*GenericTriggered)
 		if gt != nil {
 			obj.interveningSourceFilter = gt.interveningSourceFilter
+			obj.interveningCondition = gt.interveningCondition
 		}
 		if gt != nil && gt.IsModal() {
 			ctrl := g.GetPlayer(pt.controller)
@@ -2102,6 +2103,14 @@ func (g *Game) ResolveStackObject(obj *StackObject) {
 			return
 		}
 	}
+	if cond := obj.interveningCondition; cond != nil {
+		ec := NewEffectContext(g, obj.SourceID, obj.Controller, obj.Targets)
+		ec.TargetGroups = cloneTargetGroups(obj.TargetGroups)
+		ec.TriggerEvent = obj.TriggerEvent
+		if !cond.Check(ec) {
+			return
+		}
+	}
 
 	// Check for fizzle: if the spell/ability has targets but all are now illegal,
 	// it fails to resolve (MTG rule 608.2b)
@@ -2211,6 +2220,15 @@ func (g *Game) ResolveStackObject(obj *StackObject) {
 				if slices.Contains(obj.Card.SubTypes(), "Aura") {
 					g.Attach(perm.ID(), obj.Targets[0])
 				}
+			}
+			if perm != nil && obj.FlashSacrifice {
+				g.RegisterDelayedTrigger(&DelayedTrigger{
+					EventType:  EvtCleanup,
+					TargetID:   perm.ID(),
+					SourceID:   perm.ID(),
+					Controller: obj.Controller,
+					Effects:    []Effect{MoveObjects(RememberedObject(0), ZoneGraveyard, AsSacrificeBy(ObjectController(RememberedObject(0))))},
+				})
 			}
 			return
 		}
@@ -2369,15 +2387,15 @@ func (g *Game) castSpellCard(playerID uuid.UUID, card *Card, targets []uuid.UUID
 	// (i.e. could cast a sorcery).
 	// CR 702.8 — Flash: "You may cast this spell any time you could cast an
 	// instant." A card with Flash bypasses the sorcery-speed gate entirely.
+	flashSacrifice := false
 	if !card.HasType(TypeInstant) && !cardHasKeyword(card, Flash) && !g.effects.Rules.HasFlashGrant(g, playerID, card) {
-		if !g.turns.Step().IsMainPhase() {
-			return ErrSorcerySpeed
-		}
-		if g.ActivePlayerObj().PlayerID() != playerID {
-			return ErrSorcerySpeed
-		}
-		if !g.stack.IsEmpty() {
-			return ErrSorcerySpeed
+		notSorceryTiming := !g.turns.Step().IsMainPhase() || g.ActivePlayerObj().PlayerID() != playerID || !g.stack.IsEmpty()
+		if notSorceryTiming {
+			if card.HasFlashSacrifice() {
+				flashSacrifice = true
+			} else {
+				return ErrSorcerySpeed
+			}
 		}
 	}
 
@@ -2388,6 +2406,12 @@ func (g *Game) castSpellCard(playerID uuid.UUID, card *Card, targets []uuid.UUID
 	// Check player-level cast prohibition (Angelic Arbiter, etc.)
 	if g.effects.Rules.PlayerCantCastSpells(playerID) {
 		return fmt.Errorf("can't cast %s: a continuous effect prevents this player from casting spells", card.Name())
+	}
+	if cond := card.CastCondition(); cond != nil {
+		ec := NewEffectContext(g, card.ID(), playerID, targets)
+		if !cond.Check(ec) {
+			return fmt.Errorf("can't cast %s: casting condition not met", card.Name())
+		}
 	}
 	// Determine X value
 	xValue := 0
@@ -2428,6 +2452,7 @@ func (g *Game) castSpellCard(playerID uuid.UUID, card *Card, targets []uuid.UUID
 		g.resolution.SetX(0)
 	}
 	announcement.BuybackPaid = payment.buybackPaid
+	announcement.FlashSacrifice = flashSacrifice
 
 	_, err = g.pushCastSpellObject(announcement)
 	return err

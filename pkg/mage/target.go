@@ -736,10 +736,25 @@ func TargetNPermanents(n int, filters ...ObjectFilter) Target {
 	return &countBoundTarget{inner: TargetPermanent(filters...), count: n}
 }
 
+// TargetOneToNPermanents selects between 1 and n distinct target permanents matching all filters.
+func TargetOneToNPermanents(n int, filters ...ObjectFilter) Target {
+	return &PermanentTarget{min: 1, max: n, objectFilter: targetFilter(filters)}
+}
+
 // TargetXPermanents requires exactly the announced value of X in distinct
 // target permanents matching all filters.
 func TargetXPermanents(filters ...ObjectFilter) Target {
 	return &countBoundTarget{inner: TargetPermanent(filters...), usesX: true}
+}
+
+// TargetUpToXPermanents selects from 0 up to X distinct target permanents matching all filters.
+func TargetUpToXPermanents(filters ...ObjectFilter) Target {
+	return &countBoundTarget{inner: TargetPermanent(filters...), upToX: true}
+}
+
+// TargetUpToXAnyTargets selects from 0 up to X distinct creatures, players, or planeswalkers.
+func TargetUpToXAnyTargets() Target {
+	return &countBoundTarget{inner: TargetDamageAnyTarget(), upToX: true}
 }
 
 // TargetPermanentOpponentControls creates a target that selects a permanent an

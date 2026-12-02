@@ -1005,6 +1005,105 @@ func (c *exileSourceCost) Pay(sourceID, controller uuid.UUID, g *Game) error {
 
 func (c *exileSourceCost) Text() string { return "Exile ~" }
 
+type exileTopMatchingGraveyardCost struct {
+	filter ObjectFilter
+	text   string
+}
+
+// ExileTopMatchingCardFromGraveyardCost exiles the top matching card from the
+// controller's graveyard (the most recently added matching card).
+func ExileTopMatchingCardFromGraveyardCost(filter ObjectFilter, text string) Cost {
+	return &exileTopMatchingGraveyardCost{filter: filter, text: text}
+}
+
+func (c *exileTopMatchingGraveyardCost) findTop(sourceID, controller uuid.UUID, g *Game) *Card {
+	p := g.GetPlayer(controller)
+	if p == nil {
+		return nil
+	}
+	ability := AbilityContext{SourceID: sourceID, Controller: controller}
+	gy := p.Graveyard()
+	for _, g0 := range slices.Backward(gy) {
+		if c.filter.IsZero() || c.filter.Match(g0, g, ability) {
+			return g0
+		}
+	}
+	return nil
+}
+
+func (c *exileTopMatchingGraveyardCost) CanPay(sourceID, controller uuid.UUID, g *Game) bool {
+	return c.findTop(sourceID, controller, g) != nil
+}
+
+func (c *exileTopMatchingGraveyardCost) Pay(sourceID, controller uuid.UUID, g *Game) error {
+	card := c.findTop(sourceID, controller, g)
+	if card == nil {
+		return fmt.Errorf("no matching card in graveyard to exile")
+	}
+	removed, ok := g.MoveFromGraveyard(controller, card.ID(), ZoneExile)
+	if !ok {
+		return fmt.Errorf("failed to remove card from graveyard")
+	}
+	g.ExileCard(removed, sourceID)
+	return nil
+}
+
+func (c *exileTopMatchingGraveyardCost) Text() string { return c.text }
+
+type zeroCost struct{ text string }
+
+func (*zeroCost) CanPay(_, _ uuid.UUID, _ *Game) bool { return true }
+func (*zeroCost) Pay(_, _ uuid.UUID, _ *Game) error   { return nil }
+func (c *zeroCost) Text() string                      { return c.text }
+
+type payXLifeCost struct{}
+
+// PayXLifeCost creates a contextual cost that pays X life based on the announced X value.
+func PayXLifeCost() Cost { return &payXLifeCost{} }
+
+func (*payXLifeCost) CanPay(_, controller uuid.UUID, g *Game) bool {
+	p := g.GetPlayer(controller)
+	return p != nil && p.Life() >= max(0, g.resolution.X())
+}
+func (*payXLifeCost) Pay(sourceID, controller uuid.UUID, g *Game) error {
+	x := max(0, g.resolution.X())
+	if x == 0 {
+		return nil
+	}
+	return LifePayCost(x).Pay(sourceID, controller, g)
+}
+func (*payXLifeCost) Text() string { return "Pay X life" }
+func (*payXLifeCost) resolveActionCost(ctx actionCostContext) Cost {
+	if ctx.XValue <= 0 {
+		return &zeroCost{text: "Pay 0 life"}
+	}
+	return LifePayCost(ctx.XValue)
+}
+
+type discardXCardsCost struct{}
+
+// DiscardXCardsCost creates a contextual cost that discards X cards based on the announced X value.
+func DiscardXCardsCost() Cost { return &discardXCardsCost{} }
+
+func (*discardXCardsCost) CanPay(_, controller uuid.UUID, g *Game) bool {
+	p := g.GetPlayer(controller)
+	return p != nil && len(p.Hand()) >= max(0, g.resolution.X())
+}
+func (*discardXCardsCost) Pay(sourceID, controller uuid.UUID, g *Game) error {
+	x := max(0, g.resolution.X())
+	if x == 0 {
+		return nil
+	}
+	return DiscardCost(x).Pay(sourceID, controller, g)
+}
+func (*discardXCardsCost) Text() string { return "Discard X cards" }
+func (*discardXCardsCost) resolveActionCost(ctx actionCostContext) Cost {
+	if ctx.XValue <= 0 {
+		return &zeroCost{text: "Discard 0 cards"}
+	}
+	return DiscardCost(ctx.XValue)
+}
+
 // xManaCost requires paying X generic mana, where X is set by the game/harness.
 type xManaCost struct{}
 

@@ -85,6 +85,7 @@ func (g *Game) copyStackObject(original *StackObject, controller uuid.UUID, mayC
 	cp.TargetGroups = cloneTargetGroups(original.TargetGroups)
 	cp.TriggerEvent = newGameCloneContext().event(original.TriggerEvent)
 	cp.interveningSourceFilter = original.interveningSourceFilter
+	cp.interveningCondition = original.interveningCondition
 	cp.RememberedObjects = slices.Clone(original.RememberedObjects)
 	cp.rememberedZones = maps.Clone(original.rememberedZones)
 	cp.rememberedIncarnations = maps.Clone(original.rememberedIncarnations)

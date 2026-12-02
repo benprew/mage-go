@@ -117,9 +117,21 @@ var IsAttacking = LivePermanentFilter("attacking", func(p *Permanent, g GameRead
 	return g.IsAttackingInCombat(p.ID())
 })
 
+// IsAttackingAlone tests whether the permanent is attacking alone.
+var IsAttackingAlone = LivePermanentFilter("attacking alone", func(p *Permanent, g GameReader) bool {
+	game, ok := g.(*Game)
+	return ok && game.combat.IsAttackingAlone(p.ID())
+})
+
 // IsBlocking tests whether combat has the permanent as a blocker.
 var IsBlocking = LivePermanentFilter("blocking", func(p *Permanent, g GameReader) bool {
 	return g.IsBlockingInCombat(p.ID())
+})
+
+// IsBlocked tests whether the permanent is a blocked attacking creature in combat.
+var IsBlocked = LivePermanentFilter("blocked", func(p *Permanent, g GameReader) bool {
+	group := g.CombatGroupFor(p.ID())
+	return group != nil && group.Blocked
 })
 
 // IsBlockingAttacker tests whether combat has the permanent blocking a selected attacker.

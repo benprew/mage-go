@@ -28,6 +28,8 @@ type CardDefinitionSpec struct {
 	AdditionalCosts          []Cost
 	AlternateCosts           []AlternateCost
 	CastTargets              []Target
+	CastCondition            GameCondition
+	FlashSacrifice           bool
 	Uncounterable            bool
 	AuraAIProfile            *AuraAIProfile
 	FlipFace                 *CardDefinition
@@ -45,6 +47,8 @@ type CardDefinition struct {
 	additionalCosts          []Cost
 	alternateCosts           []AlternateCost
 	castTargets              []Target
+	castCondition            GameCondition
+	flashSacrifice           bool
 	uncounterable            bool
 	auraAIProfile            *AuraAIProfile
 	flipFace                 *CardDefinition
@@ -72,7 +76,7 @@ func NewCardDefinition(spec CardDefinitionSpec) (*CardDefinition, error) {
 	spec.Abilities = slices.Clone(spec.Abilities)
 	d := &CardDefinition{
 		name: spec.Name, manaCost: spec.ManaCost, types: spec.TypeLine.CardTypes, superTypes: spec.TypeLine.SuperTypes, subTypes: spec.TypeLine.SubTypes, power: spec.Power, toughness: spec.Toughness, colorOverride: spec.Colors,
-		abilities: spec.Abilities, additionalCosts: slices.Clone(spec.AdditionalCosts), alternateCosts: cloneAlternateCosts(spec.AlternateCosts), castTargets: slices.Clone(spec.CastTargets), uncounterable: spec.Uncounterable,
+		abilities: spec.Abilities, additionalCosts: slices.Clone(spec.AdditionalCosts), alternateCosts: cloneAlternateCosts(spec.AlternateCosts), castTargets: slices.Clone(spec.CastTargets), castCondition: spec.CastCondition, flashSacrifice: spec.FlashSacrifice, uncounterable: spec.Uncounterable,
 		oracleText: spec.OracleText, baseLoyalty: spec.BaseLoyalty, powerStar: spec.PowerStar, toughnessStar: spec.ToughnessStar,
 	}
 	if spec.AuraAIProfile != nil {
@@ -152,6 +156,13 @@ func (d *CardDefinition) AlternateCosts() []AlternateCost {
 
 // CastTargets returns a private list of cast target specifications.
 func (d *CardDefinition) CastTargets() []Target { return slices.Clone(d.castTargets) }
+
+// CastCondition returns the spell's casting restriction, if any.
+func (d *CardDefinition) CastCondition() GameCondition { return d.castCondition }
+
+// HasFlashSacrifice reports whether casting this spell at instant speed
+// schedules its permanent to be sacrificed at the next cleanup step.
+func (d *CardDefinition) HasFlashSacrifice() bool { return d.flashSacrifice }
 
 // NewCardFromDefinition creates an owned instance of a shared printed face.
 func NewCardFromDefinition(definition *CardDefinition, owner uuid.UUID) *Card {

@@ -163,6 +163,24 @@ func (e *addManaChoiceEffect) Text() string {
 }
 func (e *addManaChoiceEffect) Properties() EffectProperties { return EffectProperties{} }
 
+type addChosenColorManaEffect struct{}
+
+// AddChosenColorMana adds one mana of the source permanent's ChosenColor.
+func AddChosenColorMana() Effect { return &addChosenColorManaEffect{} }
+
+func (*addChosenColorManaEffect) Text() string                 { return "add one mana of the chosen color" }
+func (*addChosenColorManaEffect) Properties() EffectProperties { return EffectProperties{} }
+func (*addChosenColorManaEffect) Apply(ctx *EffectContext) error {
+	p := ctx.Game.GetPlayer(ctx.Controller)
+	if p == nil {
+		return ErrPlayerNotFound
+	}
+	for _, prod := range ChosenColorManaProductions(ctx.Game, ctx.SourceID) {
+		p.ManaPool().Add(prod.Color, prod.Amount)
+	}
+	return nil
+}
+
 type tokenEntryMode int
 
 const (

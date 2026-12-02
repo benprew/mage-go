@@ -18,6 +18,7 @@ type castStackObjectOptions struct {
 	IsCopy             bool
 	ExileOnLeaveStack  bool
 	BuybackPaid        bool
+	FlashSacrifice     bool
 	SnapshotCast       bool
 	PromptTargets      bool
 	ModePrompt         string
@@ -57,6 +58,7 @@ func (g *Game) pushCastSpellObject(opts castStackObjectOptions) (*StackObject, e
 		CastZone:           opts.CastZone,
 		ExileOnLeaveStack:  opts.ExileOnLeaveStack,
 		BuybackPaid:        opts.BuybackPaid,
+		FlashSacrifice:     opts.FlashSacrifice,
 		DamageDistribution: opts.damageDistribution,
 		damageTotal:        opts.damageTotal,
 	}
