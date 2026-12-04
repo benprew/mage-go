@@ -61,11 +61,9 @@ func MillstoneEffect() Effect { return MillTargetPlayer(Fixed(2)) }
 
 // NevinyrralsDiskEffect destroys all artifacts, creatures, and enchantments.
 func NevinyrralsDiskEffect() Effect {
-	return CompositeEffects(
+	return DestroyAllMatching(
+		Or(IsArtifact, IsCreature, IsEnchantment),
 		"destroy all artifacts, creatures, and enchantments",
-		DestroyAllCreatures(),
-		DestroyAllEnchantments(),
-		DestroyAllMatching(IsArtifact, "destroy all artifacts"),
 	)
 }
 

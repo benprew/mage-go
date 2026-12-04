@@ -262,7 +262,7 @@ func TestDamageSystem_MinimumLifeAndLich(t *testing.T) {
 
 	// Lich rule: player sacrifices permanents instead of losing life
 	pB.SetLife(10)
-	g.effects.Rules.ClearMinimumLife()
+	g.ApplyContinuousEffects()
 
 	lichCard := NewEnchantment("Lich", "{B}{B}{B}{B}")
 	lichPerm := g.PutOnBattlefield(lichCard, pB.PlayerID())

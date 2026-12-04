@@ -85,7 +85,7 @@ func TestSetSubtypesRestoresTheFamilyWhenEffectEnds(t *testing.T) {
 	effect := SetSubtypes(permanent.ID(), SubtypeCreature, WhileOnBattlefield, "Human")
 	g.AddContinuousEffect(effect, source.ID())
 
-	g.RemoveFromBattlefield(source)
+	g.PutPermanentIntoGraveyard(source)
 	if permanent.HasSubType("Human") || !permanent.HasSubType("Dryad") || !permanent.HasSubType("Forest") {
 		t.Fatalf("restored subtypes: Human=%v Dryad=%v Forest=%v", permanent.HasSubType("Human"), permanent.HasSubType("Dryad"), permanent.HasSubType("Forest"))
 	}
@@ -235,7 +235,7 @@ func TestRemoveAllAbilitiesRemovesAndRestoresPrintedAbilities(t *testing.T) {
 		t.Fatal("ability removal changed card type or basic creature capabilities")
 	}
 
-	g.RemoveFromBattlefield(source)
+	g.PutPermanentIntoGraveyard(source)
 	if !target.HasKeyword(Indestructible) || !target.HasAttr(DoesNotUntapKW) || !hasRuntimeAbility(target, printed) {
 		t.Fatalf("abilities not restored: indestructible=%v doesNotUntap=%v activated=%v", target.HasKeyword(Indestructible), target.HasAttr(DoesNotUntapKW), hasRuntimeAbility(target, printed))
 	}
@@ -356,7 +356,7 @@ func TestRemoveAllAbilitiesSuppressesAndRestoresPrintedStaticAbilities(t *testin
 		t.Fatalf("P/T while static ability removed = %d/%d, want 1/1", power, toughness)
 	}
 
-	g.RemoveFromBattlefield(removalSource)
+	g.PutPermanentIntoGraveyard(removalSource)
 	if power, toughness := victim.CurrentPower(g), victim.CurrentToughness(g); power != 2 || toughness != 2 {
 		t.Fatalf("P/T after static ability restored = %d/%d, want 2/2", power, toughness)
 	}

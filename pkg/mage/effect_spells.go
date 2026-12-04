@@ -47,8 +47,8 @@ func CounterSpellIfColor(c Color) Effect {
 	return &counterSpellEffect{
 		selector: legacyFirstReference{},
 		text:     fmt.Sprintf("Counter target %s spell", c),
-		match: func(obj *StackObject, _ *EffectContext) bool {
-			return obj.Card != nil && slices.Contains(obj.Card.Colors(), c)
+		match: func(obj *StackObject, ctx *EffectContext) bool {
+			return obj.Card != nil && slices.Contains(ctx.Game.EffectiveColors(obj.SourceID), c)
 		},
 	}
 }
@@ -59,7 +59,7 @@ func CounterSpellIfXMeetsCMC() Effect {
 		selector: legacyFirstReference{},
 		text:     "Counter target spell if X >= its mana value",
 		match: func(obj *StackObject, ctx *EffectContext) bool {
-			return obj.Card != nil && ctx.XValue >= obj.Card.ManaCost().CMC()
+			return obj.Card != nil && ctx.XValue >= obj.ManaValue()
 		},
 	}
 }

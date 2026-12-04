@@ -196,7 +196,7 @@ func referenceIDs(ids ...uuid.UUID) []uuid.UUID {
 }
 
 func currentObjectIDs(ctx *EffectContext, selector ObjectSelector) []uuid.UUID {
-	if reference, ok := selector.(objectReference); ok && reference.kind == "source" && ctx.SourcePerm != nil {
+	if isSourceSelector(selector) && ctx.SourcePerm != nil {
 		current := ctx.Game.FindPermanent(ctx.SourceID)
 		if current == nil || current.incarnationID != ctx.SourcePerm.incarnationID {
 			return nil

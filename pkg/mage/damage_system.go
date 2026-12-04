@@ -223,16 +223,6 @@ func (ds *DamageSystem) ExecuteDamageToPlayer(g *Game, a *DamageToPlayerAction) 
 	amount := a.Amount()
 	sourceID := a.ActionSource()
 
-	if g.effects.Rules.IsMinimumLifeActive(p.PlayerID()) {
-		maxDamage := max(p.Life()-1, 0)
-		if amount > maxDamage {
-			amount = maxDamage
-		}
-		if amount <= 0 {
-			return
-		}
-	}
-
 	if g.effects.Rules.IsLichActive(g, p.PlayerID()) {
 		g.sacrificePermanents(p.PlayerID(), amount)
 	} else {
@@ -290,11 +280,11 @@ func (ds *DamageSystem) ExecuteDamageToPlayer(g *Game, a *DamageToPlayerAction) 
 		}
 		ds.onDamageDealt(sourceName, p.Name(), amount, a.IsCombatDamage())
 	}
-	src := g.FindPermanent(sourceID)
+	src := g.ResolvingSourcePermanent(sourceID)
 	if src != nil && src.HasKeyword(Lifelink) {
 		srcPlayer := g.GetPlayer(src.ControllerID())
 		if srcPlayer != nil {
-			srcPlayer.GainLife(amount)
+			g.PlayerGainLife(srcPlayer, amount)
 		}
 	}
 	if src != nil && src.FaceDown {
@@ -371,13 +361,14 @@ func (ds *DamageSystem) ExecuteDamageToCreature(g *Game, a *DamageToCreatureActi
 		SourceID: sourceID,
 		TargetID: perm.ID(),
 		Amount:   amount,
+		Flag:     a.IsCombatDamage(),
 	})
 	if ds.onDamageDealt != nil {
 		sourceName := "unknown"
 		if sc := g.findCardForDamageSource(sourceID); sc != nil {
 			sourceName = sc.Name()
 		}
-		ds.onDamageDealt(sourceName, perm.Name(), amount, ds.resolvingCombatDamage)
+		ds.onDamageDealt(sourceName, perm.Name(), amount, a.IsCombatDamage())
 	}
 	if src != nil && amount > 0 && src.HasKeyword(BasiliskTouch) && !perm.HasSubType("Wall") {
 		perm.Damage = perm.CurrentToughness(g)

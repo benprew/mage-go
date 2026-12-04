@@ -119,7 +119,7 @@ func TestCompiledBuyback(t *testing.T) {
 		if err := g.CastSpellByID(a.PlayerID(), capsize.ID(), []uuid.UUID{target.ID()}, 0); err != nil {
 			t.Fatal(err)
 		}
-		g.RemoveFromBattlefield(target)
+		g.PutPermanentIntoGraveyard(target)
 		g.ResolveStack()
 
 		if len(a.Graveyard()) != 1 || len(a.Hand()) != 0 {

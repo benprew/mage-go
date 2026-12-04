@@ -263,7 +263,7 @@ func (ms *ManaSystem) MaxXValue(g *Game, playerID uuid.UUID, mc ManaCost, spellC
 		upperMana += maxManaSourceOutput(src)
 	}
 	tryX := func(x int) bool {
-		_, err := SolveMana(ManaSolverInputs{
+		return CanSolveMana(ManaSolverInputs{
 			Pool:         pool,
 			Cost:         resolvedSpellManaCost(mc, x),
 			Sources:      sources,
@@ -271,7 +271,6 @@ func (ms *ManaSystem) MaxXValue(g *Game, playerID uuid.UUID, mc ManaCost, spellC
 			Conversions:  conv,
 			SpellContext: spellCtx,
 		})
-		return err == nil
 	}
 	if !tryX(0) {
 		return 0

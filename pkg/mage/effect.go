@@ -107,6 +107,9 @@ func mergeEffectProperties(dst *EffectProperties, src EffectProperties) {
 	dst.ToughnessBoost += src.ToughnessBoost
 	dst.IsBounce = dst.IsBounce || src.IsBounce
 	dst.Taps = dst.Taps || src.Taps
+	dst.Regenerates = dst.Regenerates || src.Regenerates
+	dst.Destroys = dst.Destroys || src.Destroys
+	dst.SacrificesSource = dst.SacrificesSource || src.SacrificesSource
 	dst.TokenPower += src.TokenPower
 	dst.TokenToughness += src.TokenToughness
 	if dst.GrantedKeyword == 0 {

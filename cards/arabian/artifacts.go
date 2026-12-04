@@ -237,13 +237,11 @@ func registerArtifacts() {
 							return nil
 						}
 						card := perm.Card
-						g.RemoveFromBattlefield(perm)
+						g.PutPermanentIntoAnte(perm)
 						p := g.GetPlayer(controller)
 						if p == nil {
 							return nil
 						}
-						// Put Jeweled Bird into ante
-						p.AddToAnte(card)
 						// Move all other cards from ante to graveyard
 						var toReturn []*Card
 						for _, c := range p.Ante() {

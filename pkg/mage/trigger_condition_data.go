@@ -120,7 +120,7 @@ func (EventSourceNotSelf) CheckTriggerCond(evt *GameEvent, _ GameReader, sourceI
 // EventSourceControlledByController checks that the permanent referenced by
 // evt.SourceID is controlled by the trigger's controller. For events fired
 // after the permanent has left the battlefield (e.g. EvtCreatureDied), it
-// falls back to the LKI snapshot recorded by RemoveFromBattlefield.
+// falls back to the LKI snapshot recorded by leaveBattlefield.
 type EventSourceControlledByController struct{}
 
 func (EventSourceControlledByController) CheckTriggerCond(evt *GameEvent, g GameReader, _, controllerID uuid.UUID) bool {
@@ -153,15 +153,8 @@ type EventSourceHasType struct {
 }
 
 func (c EventSourceHasType) CheckTriggerCond(evt *GameEvent, g GameReader, _, _ uuid.UUID) bool {
-	if perm := g.FindPermanent(evt.SourceID); perm != nil {
-		return perm.HasType(c.Type)
-	}
-	if game, ok := g.(*Game); ok {
-		if lki := game.LKI(evt.SourceID); lki != nil {
-			return lki.HasType(c.Type)
-		}
-	}
-	return false
+	view := g.LookupObject(evt.SourceID)
+	return view != nil && view.ViewHasType(c.Type)
 }
 
 // EventSourceHasSubType checks that the permanent at evt.SourceID has a subtype.
@@ -170,15 +163,8 @@ type EventSourceHasSubType struct {
 }
 
 func (c EventSourceHasSubType) CheckTriggerCond(evt *GameEvent, g GameReader, _, _ uuid.UUID) bool {
-	if perm := g.FindPermanent(evt.SourceID); perm != nil {
-		return perm.HasSubType(c.SubType)
-	}
-	if game, ok := g.(*Game); ok {
-		if lki := game.LKI(evt.SourceID); lki != nil {
-			return lki.HasSubType(c.SubType)
-		}
-	}
-	return false
+	view := g.LookupObject(evt.SourceID)
+	return view != nil && view.ViewHasSubType(c.SubType)
 }
 
 // EventTargetHasSubType checks that the permanent at evt.TargetID has a subtype.
@@ -191,36 +177,27 @@ func (c EventTargetHasSubType) CheckTriggerCond(evt *GameEvent, g GameReader, _,
 	return perm != nil && perm.HasSubType(c.SubType)
 }
 
-// EventSourceMatchesObjectFilter checks the permanent at evt.SourceID against a filter.
+// EventSourceMatchesObjectFilter checks the live permanent or LKI snapshot at
+// evt.SourceID against a filter.
 type EventSourceMatchesObjectFilter struct {
 	Filter ObjectFilter
 }
 
 func (c EventSourceMatchesObjectFilter) CheckTriggerCond(evt *GameEvent, g GameReader, sourceID, controllerID uuid.UUID) bool {
-	perm := g.FindPermanent(evt.SourceID)
-	return c.Filter.Match(perm, g, AbilityContext{SourceID: sourceID, Controller: controllerID})
+	view := g.LookupObject(evt.SourceID)
+	return c.Filter.Match(view, g, AbilityContext{SourceID: sourceID, Controller: controllerID})
 }
 
 // EventSourceWasOfType checks the type of an event's source object via the
 // unified LKIView, transparently consulting either the live permanent or
-// the LKI snapshot (CR 603.6c / 603.10). Used by leave-/dies-triggers
-// fired on EvtZoneChange where the permanent may already be gone from the
-// battlefield, and equally usable for ETB triggers where the source is
-// still live.
+// the LKI snapshot (CR 603.6c / 603.10).
 type EventSourceWasOfType struct {
 	Type CardType
 }
 
 func (c EventSourceWasOfType) CheckTriggerCond(evt *GameEvent, g GameReader, _, _ uuid.UUID) bool {
-	game, ok := g.(*Game)
-	if !ok {
-		return false
-	}
-	view := game.LookupObject(evt.SourceID)
-	if view == nil {
-		return false
-	}
-	return view.ViewHasType(c.Type)
+	view := g.LookupObject(evt.SourceID)
+	return view != nil && view.ViewHasType(c.Type)
 }
 
 // EventSourceWasColor checks the current color of a live event source or its
@@ -230,11 +207,7 @@ type EventSourceWasColor struct {
 }
 
 func (c EventSourceWasColor) CheckTriggerCond(evt *GameEvent, g GameReader, _, _ uuid.UUID) bool {
-	game, ok := g.(*Game)
-	if !ok {
-		return false
-	}
-	view := game.LookupObject(evt.SourceID)
+	view := g.LookupObject(evt.SourceID)
 	return view != nil && view.ViewHasColor(c.Color)
 }
 
@@ -246,11 +219,7 @@ type EventSourceWasNotColor struct {
 }
 
 func (c EventSourceWasNotColor) CheckTriggerCond(evt *GameEvent, g GameReader, _, _ uuid.UUID) bool {
-	game, ok := g.(*Game)
-	if !ok {
-		return false
-	}
-	view := game.LookupObject(evt.SourceID)
+	view := g.LookupObject(evt.SourceID)
 	return view != nil && !view.ViewHasColor(c.Color)
 }
 
@@ -522,7 +491,12 @@ func (c OpponentCastNthSpellOfType) CheckTriggerCond(evt *GameEvent, g GameReade
 	if card == nil || !card.HasType(c.Type) {
 		return false
 	}
-	return g.GetInstantsCastThisTurn(evt.PlayerID) >= c.MinCount
+	switch c.Type {
+	case TypeSorcery:
+		return g.GetSorceriesCastThisTurn(evt.PlayerID) >= c.MinCount
+	default:
+		return g.GetInstantsCastThisTurn(evt.PlayerID) >= c.MinCount
+	}
 }
 
 // SourceAttackedOrBlockedThisTurn checks if the source attacked or blocked

@@ -80,16 +80,6 @@ type Game struct {
 	// DamageSystem owns damage execution, history, aggregation, and reflection.
 	damage DamageSystem
 
-	// Mill amount modifiers (CR 614 replacement-style) keyed by source permanent ID.
-	// Each entry maps milled-player ID -> proposed amount -> new amount; modifiers
-	// stack and are dropped when the source leaves the battlefield (cleared in Apply).
-	millModifiers []millModifierEntry
-
-	// Life-gain amount modifiers (CR 614 replacement-style) keyed by source
-	// permanent ID. Used by Rhox Faithmender ("If you would gain life, you
-	// gain twice that much life instead.") and similar effects.
-	lifeGainModifiers []lifeGainModifierEntry
-
 	// RandomSource encapsulates random number and coin flip outcomes
 	random RandomSource
 
@@ -688,8 +678,15 @@ func (g *Game) turnFaceUp(perm *Permanent) {
 	g.effects.Apply(g)
 }
 
-// RemoveFromBattlefield removes a permanent and handles cleanup.
-func (g *Game) RemoveFromBattlefield(perm *Permanent) {
+type leaveBattlefieldOpts struct {
+	exiledBy     uuid.UUID
+	isSacrifice  bool
+	toBottom     bool
+	shuffleLib   bool
+	putInLibrary func(card *Card, owner uuid.UUID)
+}
+
+func (g *Game) leaveBattlefield(perm *Permanent, dest Zone, opts leaveBattlefieldOpts) {
 	if perm == nil {
 		return
 	}
@@ -698,34 +695,42 @@ func (g *Game) RemoveFromBattlefield(perm *Permanent) {
 	if perm == nil {
 		return
 	}
-	// Snapshot LKI before any state mutation so death/leave-triggers can
-	// read the dying permanent's controller, types, and P/T after the move.
+
+	controller := perm.ControllerID()
+	owner := perm.Card.Owner()
+	if owner == uuid.Nil() {
+		owner = controller
+	}
+	isCreature := perm.HasType(TypeCreature)
+	isToken := perm.IsToken
+	permID := perm.ID()
+	card := perm.Card
+
+	// Snapshot LKI before any state mutation so death/leave triggers read
+	// the permanent's last-known controller, types, abilities, and P/T.
 	g.captureLKI(perm)
 	if len(g.combat.Groups) > 0 {
-		g.combat.RemoveFromCombat(perm.ID())
+		g.combat.RemoveFromCombat(permID)
 	}
 	if perm.Card.unflippedValues != nil {
 		perm.Card.ApplyCopiableValues(*perm.Card.unflippedValues)
 	}
 	for _, effect := range g.effects.effects {
-		if copyEffect, ok := effect.ContinuousEffect.(*doppelgangerCopyEffect); ok && copyEffect.doppelgangerID == perm.ID() && effect.initialized {
+		if copyEffect, ok := effect.ContinuousEffect.(*doppelgangerCopyEffect); ok && copyEffect.doppelgangerID == permID && effect.initialized {
 			perm.Card.ApplyCopiableValues(effect.originalValues)
 			break
 		}
 	}
-
 	perm.Card.CardDefinition = perm.Card.definition
 
-	// Remove continuous effects sourced from this permanent
-	g.effects.Remove(perm.ID())
+	g.effects.RemoveSourceLeftBattlefield(permID)
 
-	// If this was attached to something, remove it from that thing's attachments
 	if perm.IsAttached() {
 		host := g.mutablePermanentIncludingPhased(perm.AttachedTo)
 		if host != nil {
 			filtered := host.Attachments[:0]
 			for _, id := range host.Attachments {
-				if id != perm.ID() {
+				if id != permID {
 					filtered = append(filtered, id)
 				}
 			}
@@ -733,25 +738,16 @@ func (g *Game) RemoveFromBattlefield(perm *Permanent) {
 		}
 	}
 
-	// Snapshot attachments before removal so we can clean them up after
 	attachments := make([]uuid.UUID, len(perm.Attachments))
 	copy(attachments, perm.Attachments)
 
-	// Remove from battlefield
-	g.zones.RemovePermanent(perm.ID())
-
+	g.zones.RemovePermanent(permID)
 	if g.triggers.zoneBatch == nil {
 		g.effects.Apply(g)
 	}
-	// Leave-zone trigger dispatch (CR 603.6c) happens in the destination-
-	// specific path (Destroy / Sacrifice / Exile / Bounce /
-	// PutPermanentIntoGraveyard) via EvtZoneChange + LKIAbilities. The
-	// permanent's runtime abilities are captured into LKI by captureLKI
-	// above.
 
-	// Detach equipment immediately. Auras are left for SBAs to put into the
-	// graveyard so that "when enchanted creature dies" triggers can still see
-	// the attachment relationship when the host's death events fire.
+	// Detach equipment immediately. Auras stay attached for SBAs so host-death
+	// triggers still observe the enchantment relationship.
 	for _, attID := range attachments {
 		att := g.mutablePermanentIncludingPhased(attID)
 		if att == nil {
@@ -761,55 +757,101 @@ func (g *Game) RemoveFromBattlefield(perm *Permanent) {
 			att.AttachedTo = uuid.Nil()
 		}
 	}
+
+	selfAbilities := g.LKIAbilities(permID)
+
+	if !isToken {
+		switch dest {
+		case ZoneGraveyard:
+			if p := g.GetPlayer(owner); p != nil {
+				p.AddToGraveyard(card)
+			}
+		case ZoneHand:
+			if p := g.GetPlayer(owner); p != nil {
+				p.AddToHand(card)
+			}
+		case ZoneExile:
+			g.zones.ExileCard(card, opts.exiledBy)
+		case ZoneAnte:
+			if p := g.GetPlayer(owner); p != nil {
+				p.AddToAnte(card)
+			}
+		case ZoneLibrary:
+			if opts.putInLibrary != nil {
+				opts.putInLibrary(card, owner)
+			} else if p := g.GetPlayer(owner); p != nil {
+				switch {
+				case opts.shuffleLib:
+					p.AddToLibrary(card)
+					p.ShuffleLibrary()
+				case opts.toBottom:
+					p.SetLibrary(append(slices.Clone(p.Library()), card))
+				default:
+					p.SetLibrary(append([]*Card{card}, p.Library()...))
+				}
+			}
+		default:
+			panic(fmt.Sprintf("leaveBattlefield: unsupported destination zone %s", dest))
+		}
+	}
+
+	zoneEvt := GameEvent{
+		Type:     EvtZoneChange,
+		SourceID: permID,
+		PlayerID: controller,
+		Flag:     opts.isSacrifice,
+		FromZone: ZoneBattlefield,
+		ToZone:   dest,
+	}
+	g.FireEvent(zoneEvt)
+	g.checkAbilitiesForEvent(selfAbilities, &zoneEvt, permID, controller)
+
+	if opts.isSacrifice {
+		sacEvt := GameEvent{
+			Type:     EvtSacrifice,
+			SourceID: permID,
+			PlayerID: controller,
+			Flag:     isCreature,
+			FromZone: ZoneBattlefield,
+			ToZone:   dest,
+		}
+		g.FireEvent(sacEvt)
+		g.checkAbilitiesForEvent(selfAbilities, &sacEvt, permID, controller)
+	}
+
+	if dest == ZoneExile {
+		g.consumePendingExileZoneChange(permID)
+	}
+	if dest == ZoneGraveyard && isCreature {
+		g.trackers.Turn.RecordCreatureDeath()
+		g.recordCreatureDeath(controller)
+	}
+}
+
+// PutPermanentIntoLibrary moves a permanent from the battlefield to the top or
+// bottom of its owner's library and fires EvtZoneChange.
+func (g *Game) PutPermanentIntoLibrary(perm *Permanent, bottom bool) {
+	g.leaveBattlefield(perm, ZoneLibrary, leaveBattlefieldOpts{toBottom: bottom})
+}
+
+// ShufflePermanentIntoLibrary moves a permanent from the battlefield into its
+// owner's library, shuffles that library, and fires EvtZoneChange.
+func (g *Game) ShufflePermanentIntoLibrary(perm *Permanent) {
+	g.leaveBattlefield(perm, ZoneLibrary, leaveBattlefieldOpts{shuffleLib: true})
+}
+
+// PutPermanentIntoAnte moves a permanent from the battlefield to its owner's
+// ante zone and fires EvtZoneChange.
+func (g *Game) PutPermanentIntoAnte(perm *Permanent) {
+	g.leaveBattlefield(perm, ZoneAnte, leaveBattlefieldOpts{})
 }
 
 // DestroyPermanent destroys a permanent (sends to graveyard).
 func (g *Game) DestroyPermanent(perm *Permanent) {
-	if perm.HasKeyword(Indestructible) {
+	if perm == nil {
 		return
 	}
-	// Run through the replacement pipeline (regeneration is now a replacement)
-	action := NewDestroyPermanentAction(uuid.Nil(), perm.ID())
-	result := g.effects.ApplyReplacements(action, g)
-	if result == nil {
-		return // regenerated or otherwise replaced
-	}
-	controller := perm.ControllerID()
-	owner := perm.Card.Owner()
-	if owner == uuid.Nil() {
-		panic("DestroyPermanent: Pemanent has no owner")
-	}
-
-	isCreature := perm.HasType(TypeCreature)
-	permID := perm.ID()
-	card := perm.Card
-
-	isToken := perm.IsToken
-
-	g.RemoveFromBattlefield(perm)
-	selfAbilities := g.LKIAbilities(permID)
-
-	if !isToken {
-		p := g.GetPlayer(owner)
-		if p != nil {
-			p.AddToGraveyard(card)
-		}
-	}
-
-	graveyardEvt := GameEvent{
-		Type:     EvtZoneChange,
-		SourceID: permID,
-		PlayerID: controller,
-		FromZone: ZoneBattlefield,
-		ToZone:   ZoneGraveyard,
-	}
-	g.FireEvent(graveyardEvt)
-	g.checkAbilitiesForEvent(selfAbilities, &graveyardEvt, permID, controller)
-
-	if isCreature {
-		g.trackers.Turn.RecordCreatureDeath()
-		g.recordCreatureDeath(controller)
-	}
+	g.destroyPermanents([]*Permanent{perm}, false)
 }
 
 // TapPermanent taps a permanent and fires the EvtTapped event.
@@ -871,41 +913,7 @@ func (g *Game) checkAbilitiesForEvent(abilities []Ability, evt *GameEvent, sourc
 // (e.g., 0-toughness creatures) and other rules that move permanents to the
 // graveyard without destruction.
 func (g *Game) PutPermanentIntoGraveyard(perm *Permanent) {
-	controller := perm.ControllerID()
-	owner := perm.Card.Owner()
-	if owner == uuid.Nil() {
-		owner = controller
-	}
-
-	isCreature := perm.HasType(TypeCreature)
-	isToken := perm.IsToken
-	permID := perm.ID()
-	card := perm.Card
-
-	g.RemoveFromBattlefield(perm)
-	selfAbilities := g.LKIAbilities(permID)
-
-	if !isToken {
-		p := g.GetPlayer(owner)
-		if p != nil {
-			p.AddToGraveyard(card)
-		}
-	}
-
-	graveyardEvt := GameEvent{
-		Type:     EvtZoneChange,
-		SourceID: permID,
-		PlayerID: controller,
-		FromZone: ZoneBattlefield,
-		ToZone:   ZoneGraveyard,
-	}
-	g.FireEvent(graveyardEvt)
-	g.checkAbilitiesForEvent(selfAbilities, &graveyardEvt, permID, controller)
-
-	if isCreature {
-		g.trackers.Turn.RecordCreatureDeath()
-		g.recordCreatureDeath(controller)
-	}
+	g.leaveBattlefield(perm, ZoneGraveyard, leaveBattlefieldOpts{})
 }
 
 // MoveFromGraveyard removes a card from the graveyard of a player.
@@ -1055,25 +1063,23 @@ func (g *Game) PlayerLoseLife(p Player, amount int) {
 	})
 }
 
-// PlayerGainLife handles life gain with replacement effects (Lich) and
-// life-gain amount modifiers (Rhox Faithmender — "If you would gain
-// life, you gain twice that much life instead.").
+// PlayerGainLife handles life gain through the replacement pipeline.
 func (g *Game) PlayerGainLife(p Player, amount int) {
-	if amount <= 0 {
-		return
-	}
-	amount = g.ApplyLifeGainModifiers(p.PlayerID(), amount)
 	if amount <= 0 {
 		return
 	}
 	action := NewLifeGainAction(uuid.Nil(), p.PlayerID(), amount)
 	result := g.effects.ApplyReplacements(action, g)
 	if result == nil {
-		return // Lich or other replacement consumed it
+		return
 	}
-	// If the result is still a LifeGainAction, gain the life
-	if lga, ok := result.(*LifeGainAction); ok {
+	if lga, ok := result.(*LifeGainAction); ok && lga.Amount() > 0 {
 		p.GainLife(lga.Amount())
+		g.FireEvent(GameEvent{
+			Type:     EvtLifeGained,
+			PlayerID: p.PlayerID(),
+			Amount:   lga.Amount(),
+		})
 	}
 }
 
@@ -1082,65 +1088,19 @@ func (g *Game) PlayerGainLife(p Player, amount int) {
 // To: Hand}. Self-referencing leave triggers fire via the LKI snapshot's
 // captured abilities per CR 603.6c.
 func (g *Game) BouncePermanentToHand(perm *Permanent) {
-	if perm == nil {
-		return
-	}
-	controller := perm.ControllerID()
-	permID := perm.ID()
-	card := perm.Card
-	isToken := perm.IsToken
-	owner := card.Owner()
-	if owner == uuid.Nil() {
-		owner = controller
-	}
-	g.RemoveFromBattlefield(perm)
-	selfAbilities := g.LKIAbilities(permID)
-	if !isToken {
-		// CR 111.7 / 111.10g: tokens cease to exist when they leave the
-		// battlefield. The zone-change event still fires, but the card is
-		// not added to a hand.
-		if p := g.GetPlayer(owner); p != nil {
-			p.AddToHand(card)
-		}
-	}
-	zoneEvt := GameEvent{
-		Type:     EvtZoneChange,
-		SourceID: permID,
-		PlayerID: controller,
-		FromZone: ZoneBattlefield,
-		ToZone:   ZoneHand,
-	}
-	g.FireEvent(zoneEvt)
-	g.checkAbilitiesForEvent(selfAbilities, &zoneEvt, permID, controller)
+	g.leaveBattlefield(perm, ZoneHand, leaveBattlefieldOpts{})
 }
 
 // ExilePermanent removes a permanent from the battlefield to exile and fires
 // an EvtZoneChange{From: Battlefield, To: Exile}. Self-referencing leave
 // triggers fire via the LKI snapshot's captured abilities per CR 603.6c.
 func (g *Game) ExilePermanent(perm *Permanent) {
-	if perm == nil {
-		return
-	}
-	controller := perm.ControllerID()
-	permID := perm.ID()
-	card := perm.Card
-	isToken := perm.IsToken
-	g.RemoveFromBattlefield(perm)
-	selfAbilities := g.LKIAbilities(permID)
-	if !isToken {
-		// CR 111.7 / 704.5d: tokens cease to exist outside the battlefield.
-		g.zones.ExileCard(card, uuid.Nil())
-	}
-	zoneEvt := GameEvent{
-		Type:     EvtZoneChange,
-		SourceID: permID,
-		PlayerID: controller,
-		FromZone: ZoneBattlefield,
-		ToZone:   ZoneExile,
-	}
-	g.FireEvent(zoneEvt)
-	g.checkAbilitiesForEvent(selfAbilities, &zoneEvt, permID, controller)
-	g.consumePendingExileZoneChange(permID)
+	g.leaveBattlefield(perm, ZoneExile, leaveBattlefieldOpts{})
+}
+
+// ExilePermanentBy removes a permanent from the battlefield to exile and records exiledBy.
+func (g *Game) ExilePermanentBy(perm *Permanent, exiledBy uuid.UUID) {
+	g.leaveBattlefield(perm, ZoneExile, leaveBattlefieldOpts{exiledBy: exiledBy})
 }
 
 // ExileCard moves a card (from any zone) to the exile zone.
@@ -3071,14 +3031,18 @@ func (g *Game) isValidBand(memberIDs []uuid.UUID) bool {
 func (g *Game) doDeclareBlockers() {
 	nonActive := g.NonActivePlayerObj()
 	assignments := nonActive.DeclareBlockers(g)
+	g.applyBlockerAssignments(nonActive.PlayerID(), assignments)
+}
+
+func (g *Game) applyBlockerAssignments(defenderID uuid.UUID, assignments []BlockAssignment) {
 	if assignments == nil {
 		// Even with no scripted blockers, we may need to enforce
 		// CR 509.1c "must be blocked if able" before firing the event.
-		g.enforceMustBeBlockedIfAble(nonActive.PlayerID())
+		g.enforceMustBeBlockedIfAble(defenderID)
 		g.combat.SnapshotBlockedAlone()
 		g.FireEvent(GameEvent{
 			Type:     EvtBlockersDecl,
-			PlayerID: nonActive.PlayerID(),
+			PlayerID: defenderID,
 		})
 		return
 	}
@@ -3112,7 +3076,7 @@ func (g *Game) doDeclareBlockers() {
 			continue
 		}
 		// Landwalk: if attacker has landwalk and defender controls matching land, can't be blocked
-		if HasLandwalkEvasion(attacker, nonActive.PlayerID(), g) {
+		if HasLandwalkEvasion(attacker, defenderID, g) {
 			continue
 		}
 		if attacker.HasAttr(AttrCantBeBlockedByMoreThanOne) {
@@ -3137,32 +3101,39 @@ func (g *Game) doDeclareBlockers() {
 		if blockerCount[ba.BlockerID] >= maxBlocks {
 			continue
 		}
-		firstForBlocker := blockerCount[ba.BlockerID] == 0
 		blockerCount[ba.BlockerID]++
 		g.combat.AddBlocker(ba.BlockerID, attackerID)
-		g.trackers.Turn.RecordBlocked(ba.BlockerID, attackerID)
-		// CR 509.3a — Flag=true marks the once-per-combat "Whenever ~ blocks"
-		// firing for this blocker; subsequent attackers fire with Flag=false
-		// for "blocks a creature" per-pair triggers only.
-		g.FireEvent(GameEvent{
-			Type:     EvtDeclaredBlocker,
-			SourceID: ba.BlockerID,
-			TargetID: attackerID,
-			PlayerID: nonActive.PlayerID(),
-			Flag:     firstForBlocker,
-		})
 	}
 
 	// Enforce minimum-blocker restrictions (CR 509.1b — Goblin Goon style):
 	// if an attacker requires N+ blockers and fewer than N are declared,
-	// none of them are legal blockers. Remove them all.
+	// none of them are legal blockers. Remove them all before recording
+	// block events so rejected blocks do not trigger abilities or trackers.
 	g.enforceMinimumBlockers()
+
+	seenBlocker := make(map[uuid.UUID]bool)
+	for _, group := range g.combat.Groups {
+		for _, blockerID := range group.BlockerIDs {
+			firstForBlocker := !seenBlocker[blockerID]
+			seenBlocker[blockerID] = true
+			g.trackers.Turn.RecordBlocked(blockerID, group.AttackerID)
+			// CR 509.3a — Flag=true marks the once-per-combat "Whenever ~ blocks"
+			// firing for this blocker; subsequent attackers fire with Flag=false.
+			g.FireEvent(GameEvent{
+				Type:     EvtDeclaredBlocker,
+				SourceID: blockerID,
+				TargetID: group.AttackerID,
+				PlayerID: defenderID,
+				Flag:     firstForBlocker,
+			})
+		}
+	}
 
 	// Enforce CR 509.1c "must be blocked if able": for every attacker with
 	// AttrMustBeBlockedIfAble, if no blocker has been declared and at least
 	// one creature controlled by the defender could legally block it, force
 	// one such creature into the block.
-	g.enforceMustBeBlockedIfAble(nonActive.PlayerID())
+	g.enforceMustBeBlockedIfAble(defenderID)
 
 	// CR 506.5 — snapshot "blocks alone" once all blockers have been
 	// declared this step.
@@ -3171,7 +3142,7 @@ func (g *Game) doDeclareBlockers() {
 	// Fire EvtBlockersDecl once after all blockers are assigned
 	g.FireEvent(GameEvent{
 		Type:     EvtBlockersDecl,
-		PlayerID: nonActive.PlayerID(),
+		PlayerID: defenderID,
 	})
 }
 
@@ -3220,7 +3191,7 @@ func (g *Game) enforceMustBeBlockedIfAble(defenderID uuid.UUID) {
 		// Find legal blockers controlled by the defender.
 		var candidates []*Permanent
 		for _, p := range g.zones.battlefield {
-			if p.ControllerID() != defenderID {
+			if p.PhasedOut || p.ControllerID() != defenderID {
 				continue
 			}
 			if !p.CanDeclareAsBlocker(g) {
@@ -3605,7 +3576,7 @@ type ActivatableInfo struct {
 // GetCastableSpells returns cards in a player's hand they can currently cast.
 func (g *Game) GetCastableSpells(playerID uuid.UUID) []*Card {
 	p := g.GetPlayer(playerID)
-	if p == nil {
+	if p == nil || g.effects.Rules.PlayerCantCastSpells(playerID) {
 		return nil
 	}
 	isMainPhase := g.turns.Step().IsMainPhase()
@@ -3613,20 +3584,12 @@ func (g *Game) GetCastableSpells(playerID uuid.UUID) []*Card {
 
 	var castable []*Card
 	for _, card := range p.Hand() {
-		if card.HasType(TypeLand) {
+		if card.HasType(TypeLand) || g.effects.Rules.IsCardExpansionBlocked(card.Name()) {
 			continue
 		}
-		// CR 702.8 — Flash lets a spell be cast any time you could cast an instant,
-		// bypassing the sorcery-speed gate below.
+		// CR 702.8 — Flash lets a spell be cast any time you could cast an instant.
 		hasFlash := cardHasKeyword(card, Flash) || g.effects.Rules.HasFlashGrant(g, p.PlayerID(), card)
-		// Sorceries can only be cast at sorcery speed (main phase, active player, empty stack)
-		if card.HasType(TypeSorcery) && !hasFlash {
-			if !isMainPhase || !isActive || !g.stack.IsEmpty() {
-				continue
-			}
-		}
-		// Creatures/artifacts/enchantments are sorcery speed
-		if (card.HasType(TypeCreature) || card.HasType(TypeArtifact) || card.HasType(TypeEnchantment)) && !hasFlash {
+		if !card.HasType(TypeInstant) && !hasFlash {
 			if !isMainPhase || !isActive || !g.stack.IsEmpty() {
 				continue
 			}
@@ -3642,12 +3605,15 @@ func (g *Game) GetCastableSpells(playerID uuid.UUID) []*Card {
 
 // GetPlayableLands returns the lands a player can legally play right now.
 // Checks: main phase, active player, land-play limit (respects Fastbond etc.),
-// and expansion blocks.
+// expansion blocks, CantPlayLands, and top-of-library land permissions.
 func (g *Game) GetPlayableLands(playerID uuid.UUID) []*Card {
 	if !g.turns.Step().IsMainPhase() {
 		return nil
 	}
 	if g.ActivePlayerObj().PlayerID() != playerID {
+		return nil
+	}
+	if g.effects.Rules.CantPlayLands() {
 		return nil
 	}
 	if g.trackers.Turn.LandsPlayed() >= g.MaxLandPlays() {
@@ -3659,8 +3625,13 @@ func (g *Game) GetPlayableLands(playerID uuid.UUID) []*Card {
 	}
 	var lands []*Card
 	for _, c := range p.Hand() {
-		if c.HasType(TypeLand) {
+		if c.HasType(TypeLand) && !g.effects.Rules.IsCardExpansionBlocked(c.Name()) {
 			lands = append(lands, c)
+		}
+	}
+	if g.effects.Rules.CanPlayLandsFromZone(playerID, ZoneLibrary) {
+		if lib := p.Library(); len(lib) > 0 && lib[0].HasType(TypeLand) && !g.effects.Rules.IsCardExpansionBlocked(lib[0].Name()) {
+			lands = append(lands, lib[0])
 		}
 	}
 	return lands
@@ -3668,8 +3639,13 @@ func (g *Game) GetPlayableLands(playerID uuid.UUID) []*Card {
 
 // GetActivatableAbilities returns activated abilities the player can currently use.
 func (g *Game) GetActivatableAbilities(playerID uuid.UUID) []ActivatableInfo {
+	isMainPhase := g.turns.Step().IsMainPhase()
+	isActive := g.ActivePlayerObj().PlayerID() == playerID
 	var result []ActivatableInfo
 	for _, perm := range g.zones.battlefield {
+		if perm.PhasedOut {
+			continue
+		}
 		isOwner := perm.ControllerID() == playerID
 		for i, a := range perm.RuntimeAbilities {
 			inner := UnwrapAbility(a)
@@ -3698,6 +3674,9 @@ func (g *Game) GetActivatableAbilities(playerID uuid.UUID) []ActivatableInfo {
 					continue
 				}
 			}
+			if inner.Type() != AbilityMana && perm.HasAttr(AttrCantActivateNonManaAbilities) {
+				continue
+			}
 			// The planner handles mana abilities with supported costs and effects.
 			if inner.Type() == AbilityMana {
 				if _, planned := manaSourceAbilityForPlanning(inner, perm.ID(), i, g); planned {
@@ -3707,7 +3686,7 @@ func (g *Game) GetActivatableAbilities(playerID uuid.UUID) []ActivatableInfo {
 			if !aa.CanActivate(AbilityContext{SourceID: perm.ID(), Controller: playerID, AbilityIndex: i}, g) {
 				continue
 			}
-			if aa.SorcerySpeed() && !g.turns.Step().IsMainPhase() {
+			if aa.SorcerySpeed() && (!isMainPhase || !isActive || !g.stack.IsEmpty()) {
 				continue
 			}
 			desc := ""

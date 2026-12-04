@@ -2353,7 +2353,6 @@ func TestLumaretsFavor(t *testing.T) {
 		g.AddCard(core.ZoneHand, gametest.PlayerA, "Lumaret's Favor")
 		p := g.GetPlayer(gametest.PlayerA)
 		g.PlayerGainLife(p, 1)
-		g.FireEvent(core.GameEvent{Type: core.EvtLifeGained, PlayerID: p.PlayerID(), Amount: 1})
 		g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Lumaret's Favor", "Grizzly Bears")
 		g.ChooseTarget(gametest.PlayerA, "Scathe Zombies")
 		g.StopAt(1, core.DeclareAttackers)

@@ -411,7 +411,7 @@ func (c *Combat) ResolveDamage(g *Game, isFirstStrikeStep bool) {
 			// CR 509.1h + 510.1c: blocked but all blockers removed.
 			// Deals no damage unless it has trample.
 			if atk.HasKeyword(Trample) && c.DealsDamageInStep(atk, isFirstStrikeStep) {
-				dealCombatDamageToDefender(g, group.DefenderID, atk.CurrentPower(g), atk.ID())
+				dealCombatDamageToDefender(g, group.DefenderID, combatDamageValue(atk, g), atk.ID())
 			}
 		} else if c.isBlockingBand(g, group.BlockerIDs) {
 			// Blocking band: defending player distributes attacker's damage.

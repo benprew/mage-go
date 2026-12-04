@@ -76,13 +76,11 @@ func (e *fightGatheredEffect) Apply(ctx *EffectContext) error {
 func fightPermanents(ctx *EffectContext, first, second *Permanent) {
 	firstPower := first.CurrentPower(ctx.Game)
 	secondPower := second.CurrentPower(ctx.Game)
-	firstCard := ctx.Game.FindCardAnywhere(first.ID())
-	secondCard := ctx.Game.FindCardAnywhere(second.ID())
 
-	if firstPower > 0 && (secondCard == nil || !second.HasProtectionFromInGame(firstCard, ctx.Game)) {
+	if firstPower > 0 {
 		ctx.Game.DealDamageToPermanent(second, firstPower, first.ID())
 	}
-	if secondPower > 0 && (firstCard == nil || !first.HasProtectionFromInGame(secondCard, ctx.Game)) {
+	if secondPower > 0 {
 		ctx.Game.DealDamageToPermanent(first, secondPower, second.ID())
 	}
 	ctx.Game.FireEvent(GameEvent{

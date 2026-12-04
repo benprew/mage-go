@@ -34,53 +34,7 @@ func (g *Game) ClearSacrificed() { g.resolution.SetLastSacrificedID(uuid.Nil()) 
 // captured abilities (CR 700.4 / 603.6c: any battlefield → graveyard
 // transition is "put into a graveyard," including sacrifice).
 func (g *Game) DoSacrifice(perm *Permanent) {
-	controller := perm.ControllerID()
-	owner := perm.Card.Owner()
-	if owner == uuid.Nil() {
-		owner = controller
-	}
-
-	isCreature := perm.HasType(TypeCreature)
-	isToken := perm.IsToken
-	permID := perm.ID()
-	card := perm.Card
-
-	g.RemoveFromBattlefield(perm)
-	selfTriggers := g.LKIAbilities(permID)
-
-	if !isToken {
-		p := g.GetPlayer(owner)
-		if p != nil {
-			p.AddToGraveyard(card)
-		}
-	}
-
-	zoneEvt := GameEvent{
-		Type:     EvtZoneChange,
-		SourceID: permID,
-		PlayerID: controller,
-		Flag:     true, // sacrifice path (vs. destroy/SBA)
-		FromZone: ZoneBattlefield,
-		ToZone:   ZoneGraveyard,
-	}
-	g.FireEvent(zoneEvt)
-	g.checkAbilitiesForEvent(selfTriggers, &zoneEvt, permID, controller)
-
-	sacEvt := GameEvent{
-		Type:     EvtSacrifice,
-		SourceID: permID,
-		PlayerID: controller,
-		Flag:     isCreature, // Flag=true means the sacrificed permanent was a creature
-		FromZone: ZoneBattlefield,
-		ToZone:   ZoneGraveyard,
-	}
-	g.FireEvent(sacEvt)
-	g.checkAbilitiesForEvent(selfTriggers, &sacEvt, permID, controller)
-
-	if isCreature {
-		g.trackers.Turn.RecordCreatureDeath()
-		g.recordCreatureDeath(controller)
-	}
+	g.leaveBattlefield(perm, ZoneGraveyard, leaveBattlefieldOpts{isSacrifice: true})
 }
 
 // sacrificePermanents sacrifices up to count permanents the player controls.

@@ -2,6 +2,7 @@ package mage
 
 import (
 	"maps"
+	"slices"
 	"uuid"
 
 	. "github.com/benprew/mage-go/pkg/mage/core"
@@ -351,8 +352,27 @@ func cloneCombat(c *Combat) *Combat {
 // effectManager copies effect state and preserves definition references.
 func (ctx *gameCloneContext) effectManager(em *EffectManager) *EffectManager {
 	clone := &EffectManager{
-		// attrDeltas and blockPairRestrictions are recomputed each Apply() cycle.
-		attrDeltas: make(map[uuid.UUID]map[Attr]int),
+		attrDeltas:            make(map[uuid.UUID]map[Attr]int),
+		blockPairRestrictions: cloneNestedUUIDMap(em.blockPairRestrictions),
+		minBlockers:           cloneUUIDIntMap(em.minBlockers),
+	}
+	if len(em.cantBeBlockedExceptByRules) > 0 {
+		clone.cantBeBlockedExceptByRules = make(map[uuid.UUID][]ObjectFilter, len(em.cantBeBlockedExceptByRules))
+		for k, v := range em.cantBeBlockedExceptByRules {
+			clone.cantBeBlockedExceptByRules[k] = slices.Clone(v)
+		}
+	}
+	if len(em.canBlockOnlyRules) > 0 {
+		clone.canBlockOnlyRules = make(map[uuid.UUID][]ObjectFilter, len(em.canBlockOnlyRules))
+		for k, v := range em.canBlockOnlyRules {
+			clone.canBlockOnlyRules[k] = slices.Clone(v)
+		}
+	}
+	if len(em.attackCosts) > 0 {
+		clone.attackCosts = make(map[uuid.UUID][]Cost, len(em.attackCosts))
+		for k, v := range em.attackCosts {
+			clone.attackCosts[k] = slices.Clone(v)
+		}
 	}
 	// Active effects retain private bindings and execution state.
 	if len(em.effects) > 0 {

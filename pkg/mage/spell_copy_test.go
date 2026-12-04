@@ -225,7 +225,7 @@ func TestCopySpellOnStack_FizzledCopyCeases(t *testing.T) {
 	copyCardID := cp.Card.ID()
 
 	// Remove the target before resolution → both fizzle.
-	g.RemoveFromBattlefield(perm)
+	g.PutPermanentIntoGraveyard(perm)
 
 	g.ResolveStack()
 

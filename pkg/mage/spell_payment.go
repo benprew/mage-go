@@ -35,13 +35,9 @@ func (g *Game) spellGenericCostAdjustment(controller uuid.UUID, card *Card, targ
 	rules := g.effects.Rules
 	increase, reduction := 0, 0
 	if len(rules.SpellCostIncreases) > 0 || len(rules.SpellCostReductions) > 0 {
-		for _, color := range card.ManaCost().Colors() {
-			if increase == 0 {
-				increase = max(0, rules.SpellCostIncrease(color))
-			}
-			if reduction == 0 {
-				reduction = max(0, rules.SpellCostReduction(color))
-			}
+		for _, color := range card.Colors() {
+			increase += max(0, rules.SpellCostIncrease(color))
+			reduction += max(0, rules.SpellCostReduction(color))
 		}
 	}
 	if len(rules.SpellTypeCostReductions) > 0 {

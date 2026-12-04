@@ -88,6 +88,9 @@ func (e *controlContinuousEffect) isActive(ctx *EffectContext) bool {
 	}
 	target := g.FindPermanent(e.targetID)
 	if target == nil {
+		if g.FindPermanentIncludingPhased(e.targetID) != nil {
+			return false
+		}
 		if latchExpiration {
 			ctx.continuous.expired = true
 		}

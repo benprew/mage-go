@@ -152,14 +152,10 @@ func ExileTargetReturnAtEndStep(onReturn ReturnedPermanentModifier) Effect {
 // ApplyContinuousEffects is called so dependent layers see the new counter.
 func ReturnWithCounter(counter CounterType, amount int) ReturnedPermanentModifier {
 	return func(g *Game, perm *Permanent) {
-		if amount <= 0 {
+		if amount <= 0 || perm == nil {
 			return
 		}
-		perm = g.MutablePermanent(perm.ID())
-		if perm == nil {
-			return
-		}
-		perm.AddCounter(counter, amount)
+		g.AddCountersWithReplacement(perm, counter, amount, uuid.Nil(), true)
 		g.ApplyContinuousEffects()
 	}
 }
@@ -195,13 +191,12 @@ func (*balanceEffect) Apply(ctx *EffectContext) error {
 		pid := p.PlayerID()
 		toSac := landCounts[pid] - minLands
 		for toSac > 0 {
-			for _, perm := range g.FilterBattlefield(And(ControlledBy(pid), IsLand)) {
-				if true {
-					g.DoSacrifice(perm)
-					toSac--
-					break
-				}
+			perms := g.FilterBattlefield(And(ControlledBy(pid), IsLand))
+			if len(perms) == 0 {
+				break
 			}
+			g.DoSacrifice(perms[0])
+			toSac--
 		}
 	}
 
@@ -209,13 +204,12 @@ func (*balanceEffect) Apply(ctx *EffectContext) error {
 		pid := p.PlayerID()
 		toSac := creatureCounts[pid] - minCreatures
 		for toSac > 0 {
-			for _, perm := range g.FilterBattlefield(And(ControlledBy(pid), IsCreature)) {
-				if true {
-					g.DoSacrifice(perm)
-					toSac--
-					break
-				}
+			perms := g.FilterBattlefield(And(ControlledBy(pid), IsCreature))
+			if len(perms) == 0 {
+				break
 			}
+			g.DoSacrifice(perms[0])
+			toSac--
 		}
 	}
 
@@ -227,8 +221,7 @@ func (*balanceEffect) Apply(ctx *EffectContext) error {
 			}
 			chosen := p.ChooseCardsFromHand(1, "discard for Balance", g)
 			if len(chosen) > 0 {
-				p.RemoveFromHand(chosen[0].ID())
-				p.AddToGraveyard(chosen[0])
+				g.PlayerDiscardByEffect(p, chosen[0].ID(), ctx.SourceID)
 			} else {
 				break
 			}

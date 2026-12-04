@@ -134,7 +134,7 @@ func TestControlAttachedFollowsAuraController(t *testing.T) {
 		t.Fatalf("enchanted permanent did not follow aura controller: got %s, want %s", got, b.PlayerID())
 	}
 
-	g.RemoveFromBattlefield(aura)
+	g.PutPermanentIntoGraveyard(aura)
 	if got := target.ControllerID(); got != a.PlayerID() {
 		t.Fatalf("controller after aura left = %s, want base %s", got, a.PlayerID())
 	}

@@ -142,19 +142,9 @@ func (e *removeFromCombatEffect) Text() string {
 }
 func (e *removeFromCombatEffect) Properties() EffectProperties { return EffectProperties{} }
 
-// makeUnblockableUntilEndOfTurnEffect makes a target creature unblockable until end of turn.
-type makeUnblockableUntilEndOfTurnEffect struct{}
-
 // MakeUnblockableUntilEndOfTurn creates an effect that makes a target creature unblockable until end of turn.
 func MakeUnblockableUntilEndOfTurn() Effect {
-	return &makeUnblockableUntilEndOfTurnEffect{}
-}
-
-func (e *makeUnblockableUntilEndOfTurnEffect) Text() string {
-	return "Target creature can't be blocked this turn"
-}
-func (e *makeUnblockableUntilEndOfTurnEffect) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeBenefit}
+	return GrantKeyword(UnblockableKW)
 }
 
 // preventAttackingUntilEndOfTurnEffect makes a target creature unable to attack
@@ -223,30 +213,14 @@ func (e *replaceKeywordEffect) Text() string {
 }
 func (e *replaceKeywordEffect) Properties() EffectProperties { return EffectProperties{} }
 
-// regenerateSourceEffect sets a regeneration shield on the source.
-type regenerateSourceEffect struct{}
-
 // RegenerateSource creates an effect that sets a regeneration shield on the source permanent.
 func RegenerateSource() Effect {
-	return &regenerateSourceEffect{}
+	return RegenerateObjects(SourceObject())
 }
-
-func (e *regenerateSourceEffect) Text() string { return "Regenerate ~" }
-func (e *regenerateSourceEffect) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeBenefit, Regenerates: true}
-}
-
-// regenerateTargetEffect sets a regeneration shield on the target.
-type regenerateTargetEffect struct{}
 
 // RegenerateTarget creates an effect that sets a regeneration shield on a target creature.
 func RegenerateTarget() Effect {
-	return &regenerateTargetEffect{}
-}
-
-func (e *regenerateTargetEffect) Text() string { return "Regenerate target creature" }
-func (e *regenerateTargetEffect) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeBenefit, Regenerates: true}
+	return RegenerateObjects(legacyFirstReference{})
 }
 
 type regenerateObjectsEffect struct {
@@ -388,16 +362,17 @@ func (e *destroyTargetAtEndOfTurnEffect) Properties() EffectProperties {
 	return EffectProperties{Outcome: OutcomeDetriment}
 }
 
-// setBasePTUntilEndOfTurnEffect sets a target creature's base P/T until end of turn.
+// setBasePTUntilEndOfTurnEffect sets a creature's base P/T until end of turn.
 type setBasePTUntilEndOfTurnEffect struct {
 	power     int
 	toughness int
+	target    PermanentSelector
 }
 
-// SetPTUntilEndOfTurn creates an effect that sets the target creature's base P/T
+// SetPTUntilEndOfTurn creates an effect that sets the selected creature's base P/T
 // until end of turn (e.g. Sorceress Queen: 0/2).
 func SetPTUntilEndOfTurn(power, toughness int, target PermanentSelector) Effect {
-	return &setBasePTUntilEndOfTurnEffect{power: power, toughness: toughness}
+	return &setBasePTUntilEndOfTurnEffect{power: power, toughness: toughness, target: target}
 }
 
 func (e *setBasePTUntilEndOfTurnEffect) Text() string {
@@ -407,15 +382,16 @@ func (e *setBasePTUntilEndOfTurnEffect) Properties() EffectProperties {
 	return EffectProperties{Outcome: OutcomeDetriment}
 }
 
-// setBasePowerUntilEndOfTurnEffect sets a target creature's base power until end of turn.
+// setBasePowerUntilEndOfTurnEffect sets a creature's base power until end of turn.
 type setBasePowerUntilEndOfTurnEffect struct {
-	power int
+	power  int
+	target PermanentSelector
 }
 
-// SetPowerUntilEndOfTurn creates an effect that sets the target creature's base power
+// SetPowerUntilEndOfTurn creates an effect that sets the selected creature's base power
 // until end of turn (e.g. Singing Tree, Island of Wak-Wak: power becomes 0).
 func SetPowerUntilEndOfTurn(power int, target PermanentSelector) Effect {
-	return &setBasePowerUntilEndOfTurnEffect{power: power}
+	return &setBasePowerUntilEndOfTurnEffect{power: power, target: target}
 }
 
 func (e *setBasePowerUntilEndOfTurnEffect) Text() string {
@@ -467,20 +443,6 @@ func (e *removeFromCombatEffect) Apply(ctx *EffectContext) error {
 	return nil
 }
 
-func (*makeUnblockableUntilEndOfTurnEffect) Apply(ctx *EffectContext) error {
-	if len(ctx.legacyTargets()) == 0 {
-		return nil
-	}
-	perm := ctx.Game.FindPermanent(ctx.legacyTargets()[0])
-	if perm == nil {
-		return nil
-	}
-	eff := TemporaryKeyword(perm.ID(), UnblockableKW)
-	ctx.Game.AddContinuousEffect(eff, ctx.SourceID)
-	ctx.Game.ApplyContinuousEffects()
-	return nil
-}
-
 func (*doubleSourcePowerEffect) Apply(ctx *EffectContext) error {
 	if len(ctx.legacyTargets()) == 0 {
 		return nil
@@ -507,26 +469,6 @@ func (e *replaceKeywordEffect) Apply(ctx *EffectContext) error {
 	eff := KeywordReplacement(perm.ID(), e.from, e.to)
 	ctx.Game.AddContinuousEffect(eff, ctx.SourceID)
 	ctx.Game.ApplyContinuousEffects()
-	return nil
-}
-
-func (*regenerateSourceEffect) Apply(ctx *EffectContext) error {
-	if ctx.Game.ResolvingSourcePermanent(ctx.SourceID) == nil {
-		return nil
-	}
-	ctx.Game.AddRegenerationShield(ctx.SourceID)
-	return nil
-}
-
-func (*regenerateTargetEffect) Apply(ctx *EffectContext) error {
-	if len(ctx.legacyTargets()) == 0 {
-		return nil
-	}
-	perm := ctx.Game.FindPermanent(ctx.legacyTargets()[0])
-	if perm == nil {
-		return nil
-	}
-	ctx.Game.AddRegenerationShield(perm.ID())
 	return nil
 }
 
@@ -577,11 +519,21 @@ func (*destroyTargetAtEndOfTurnEffect) Apply(ctx *EffectContext) error {
 	return nil
 }
 
-func (e *setBasePTUntilEndOfTurnEffect) Apply(ctx *EffectContext) error {
+func resolvePermanentSelector(ctx *EffectContext, target PermanentSelector) (*Permanent, bool) {
+	if target == SelectSource {
+		return ctx.Game.ResolvingSourcePermanent(ctx.SourceID), true
+	}
 	if len(ctx.legacyTargets()) == 0 {
+		return nil, false
+	}
+	return ctx.Game.FindPermanent(ctx.legacyTargets()[0]), true
+}
+
+func (e *setBasePTUntilEndOfTurnEffect) Apply(ctx *EffectContext) error {
+	perm, hasTarget := resolvePermanentSelector(ctx, e.target)
+	if !hasTarget {
 		return fmt.Errorf("no target for set P/T")
 	}
-	perm := ctx.Game.FindPermanent(ctx.legacyTargets()[0])
 	if perm == nil {
 		return nil
 	}
@@ -592,10 +544,10 @@ func (e *setBasePTUntilEndOfTurnEffect) Apply(ctx *EffectContext) error {
 }
 
 func (e *setBasePowerUntilEndOfTurnEffect) Apply(ctx *EffectContext) error {
-	if len(ctx.legacyTargets()) == 0 {
+	perm, hasTarget := resolvePermanentSelector(ctx, e.target)
+	if !hasTarget {
 		return fmt.Errorf("no target for set power")
 	}
-	perm := ctx.Game.FindPermanent(ctx.legacyTargets()[0])
 	if perm == nil {
 		return nil
 	}

@@ -381,12 +381,7 @@ func registerEnchantments() {
 						if src == nil {
 							return nil
 						}
-						owner := g.GetPlayer(src.Card.Owner())
-						if owner == nil {
-							return nil
-						}
-						g.RemoveFromBattlefield(src)
-						owner.AddToHand(src.Card)
+						g.BouncePermanentToHand(src)
 						return nil
 					}),
 				ManaCostOf("{2}{W}"),

@@ -813,8 +813,11 @@ func (p *Permanent) HasProtectionFromInGame(card *Card, g *Game) bool {
 	return false
 }
 
-// CanBeTargetedBy checks hexproof, shroud, and protection.
+// CanBeTargetedBy checks phasing, hexproof, shroud, and protection.
 func (p *Permanent) CanBeTargetedBy(source *Card, sourceController uuid.UUID, g *Game) bool {
+	if p.PhasedOut {
+		return false
+	}
 	if p.HasKeyword(Shroud) {
 		return false
 	}

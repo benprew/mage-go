@@ -51,7 +51,6 @@ type GenericTriggered struct {
 	BaseAbility
 	spec                    TriggerSpec
 	eventType               EventType
-	sourceZone              Zone
 	Optional                bool
 	Condition               TriggerCondition
 	interveningSourceFilter *ObjectFilter
@@ -73,7 +72,6 @@ func NewTriggered(eventType EventType, optional bool, effects ...Effect) *Generi
 		id:          uuid.New(),
 		abilityType: AbilityTriggered,
 		eventType:   eventType,
-		sourceZone:  ZoneBattlefield,
 		Optional:    optional,
 		effects:     effects,
 	}
@@ -82,11 +80,11 @@ func NewTriggered(eventType EventType, optional bool, effects ...Effect) *Generi
 // FromGraveyard marks this trigger as functioning while the source card is in
 // its owner's graveyard (e.g. Nether Shadow). Returns the trigger for chaining.
 func (t *GenericTriggered) FromGraveyard() *GenericTriggered {
-	t.sourceZone = ZoneGraveyard
+	t.zones = []Zone{ZoneGraveyard}
 	return t
 }
 
-func (t *GenericTriggered) TriggerSourceZone() Zone { return t.sourceZone }
+func (t *GenericTriggered) TriggerSourceZone() Zone { return t.ActiveZones()[0] }
 
 // SetCondition sets the trigger condition and returns the trigger for chaining.
 func (t *GenericTriggered) SetCondition(cond TriggerCondition) *GenericTriggered {
@@ -106,31 +104,25 @@ func (t *GenericTriggered) WithInterveningCondition(cond GameCondition) *Generic
 	return t
 }
 
-// InZone declares an additional zone in which this trigger functions. By
-// default a GenericTriggered is active only on the battlefield; calling InZone
-// adds another zone (e.g. ZoneGraveyard for Pia Nalaar). Multiple calls are
-// additive. CR 113.6 governs which abilities of an object function in each
-// zone; this hook is for "while in graveyard / hand / exile" Oracle wording.
+// InZone declares a zone in which this trigger functions instead of the default
+// battlefield zone (CR 113.6). Multiple calls specify multiple active zones.
 func (t *GenericTriggered) InZone(z Zone) *GenericTriggered {
-	t.zones = append(t.zones, z)
+	if z == 0 {
+		return t
+	}
+	if !slices.Contains(t.zones, z) {
+		t.zones = append(t.zones, z)
+	}
 	return t
 }
 
-// ActiveZones returns the zones in which this trigger functions. The base
-// zone comes from sourceZone (default ZoneBattlefield, overridden by
-// FromGraveyard et al.). Any zones added via InZone are appended.
+// ActiveZones returns the zones in which this trigger functions.
+// When no explicit zones are set, the trigger functions only on the battlefield.
 func (t *GenericTriggered) ActiveZones() []Zone {
-	base := t.sourceZone
-	if base == 0 {
-		base = ZoneBattlefield
+	if len(t.zones) == 0 {
+		return []Zone{ZoneBattlefield}
 	}
-	zones := []Zone{base}
-	for _, z := range t.zones {
-		if z != base {
-			zones = append(zones, z)
-		}
-	}
-	return zones
+	return slices.Clone(t.zones)
 }
 
 // FunctionsInZone reports whether this trigger functions while its source is
@@ -323,18 +315,20 @@ func BlocksOrBecomesBlockedTrigger(effect Effect) *GenericTriggered {
 		SetConditionData(EventBlocksOrBecomesBlocked{})
 }
 
-// DiesCreatureTrigger fires when another creature you control dies.
-// The filter parameter is reserved for future use.
-// Fires on EvtZoneChange (BF -> GY) with a was-creature LKI predicate
-// (CR 700.4 / 603.6c).
+// DiesCreatureTrigger fires when another creature you control matching filter dies.
+// Fires on EvtZoneChange (BF -> GY) with LKI (CR 700.4 / 603.6c).
 func DiesCreatureTrigger(effect Effect, optional bool, filter ObjectFilter) *GenericTriggered {
+	conds := []TriggerConditionData{
+		EventZoneChangeMatches{From: ZoneBattlefield, To: ZoneGraveyard},
+		EventSourceWasOfType{Type: TypeCreature},
+		EventSourceNotSelf{},
+		EventPlayerIsController{},
+	}
+	if !filter.IsZero() {
+		conds = append(conds, EventSourceMatchesObjectFilter{Filter: filter})
+	}
 	return NewTriggered(EvtZoneChange, optional, effect).
-		SetConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
-			EventZoneChangeMatches{From: ZoneBattlefield, To: ZoneGraveyard},
-			EventSourceWasOfType{Type: TypeCreature},
-			EventSourceNotSelf{},
-			EventPlayerIsController{},
-		}})
+		SetConditionData(AndTriggerCond{Conditions: conds})
 }
 
 // OnEnterZone fires when the source permanent enters `to`. Generic
@@ -356,7 +350,7 @@ func OnEnterZone(to Zone, effect Effect, optional bool) *GenericTriggered {
 // the destination is irrelevant to whether the event fired).
 //
 // The engine captures the source's runtime abilities into the LKI snapshot
-// at RemoveFromBattlefield time, so this trigger fires uniformly regardless
+// when the permanent leaves the battlefield, so this trigger fires uniformly regardless
 // of which leave path (destroy / sacrifice / SBA / bounce / exile) moved
 // the permanent.
 func OnLeaveZone(from, to Zone, effect Effect, optional bool) *GenericTriggered {
@@ -374,17 +368,10 @@ func EntersBattlefieldTrigger(effect Effect, optional bool) *GenericTriggered {
 	return OnEnterZone(ZoneBattlefield, effect, optional)
 }
 
-// PutIntoGraveyardFromBattlefieldTrigger fires when the source goes to graveyard
-// from the battlefield (e.g. Rancor). Battlefield-only — does not fire on
-// the Sacrifice path. Use LeavesBattlefieldToGraveyardTrigger if you want
-// "when ~ is put into a graveyard from the battlefield" Oracle wording that
-// catches sacrifices too.
+// PutIntoGraveyardFromBattlefieldTrigger fires when the source goes to the
+// graveyard from the battlefield. Alias for DiesTrigger.
 func PutIntoGraveyardFromBattlefieldTrigger(effect Effect, optional bool) *GenericTriggered {
-	return NewTriggered(EvtZoneChange, optional, effect).
-		SetConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
-			EventSourceIsSelf{},
-			EventZoneChangeMatches{From: ZoneBattlefield, To: ZoneGraveyard},
-		}})
+	return DiesTrigger(effect, optional)
 }
 
 // DiesTrigger fires when the source goes to the graveyard from the

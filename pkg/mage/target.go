@@ -930,20 +930,18 @@ func (t *SpellOrPermanentTarget) PossibleWithContext(controller uuid.UUID, sourc
 	return uniqueTargetCandidates(append(permanents, spells...))
 }
 
-// DamageSourceTarget targets any permanent or spell on the stack as a source of damage.
-type DamageSourceTarget struct {
-	BaseTarget
+// targetWrapper is implemented by target decorators that wrap an inner Target.
+type targetWrapper interface {
+	UnwrapTarget() Target
 }
+
+func (t *countBoundTarget) UnwrapTarget() Target     { return t.inner }
+func (t *randomTarget) UnwrapTarget() Target         { return t.inner }
+func (t *opponentChosenTarget) UnwrapTarget() Target { return t.inner }
 
 // TargetDamageSource creates a target for a damage source (a permanent or a spell on the stack).
 func TargetDamageSource() Target {
-	return &DamageSourceTarget{min: 1, max: 1}
-}
-
-func (t *DamageSourceTarget) Possible(controller uuid.UUID, sourceCard *Card, g *Game) []uuid.UUID {
-	permanents := TargetPermanent().Possible(controller, sourceCard, g)
-	spells := TargetSpellOnStack().Possible(controller, sourceCard, g)
-	return uniqueTargetCandidates(append(permanents, spells...))
+	return TargetSpellOrPermanent()
 }
 
 // SpellOnStackTarget selects spells that match all supplied filters.
@@ -1260,17 +1258,18 @@ func (t *BlockingOrBlockedBySourceTarget) Possible(controller uuid.UUID, sourceC
 // TargetsOnlyCreatures reports a static restriction to battlefield creatures.
 // False means that the restriction is not known.
 func TargetsOnlyCreatures(target Target) bool {
+	if w, ok := target.(targetWrapper); ok {
+		return TargetsOnlyCreatures(w.UnwrapTarget())
+	}
 	switch t := target.(type) {
-	case *CreatureTarget:
+	case *CreatureTarget,
+		*ControlledCreatureTarget,
+		*sourceChosenSubtypeCreatureTarget,
+		*PowerLESourceCreatureTarget,
+		*BlockingOrBlockedBySourceTarget:
 		return true
 	case *PermanentTarget:
 		return t.objectFilter.creatureOnly
-	case *countBoundTarget:
-		return TargetsOnlyCreatures(t.inner)
-	case *randomTarget:
-		return TargetsOnlyCreatures(t.inner)
-	case *opponentChosenTarget:
-		return TargetsOnlyCreatures(t.inner)
 	default:
 		return false
 	}

@@ -175,7 +175,7 @@ func MoveCountersFromSourceToTarget(ct CounterType) Effect {
 				return nil
 			}
 			source.RemoveCounter(ct, n)
-			target.AddCounter(ct, n)
+			g.AddCountersWithReplacement(target, ct, n, sourceID, false)
 			g.ApplyContinuousEffects()
 			return nil
 		},

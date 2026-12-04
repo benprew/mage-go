@@ -47,7 +47,7 @@ func TestLKI_DeathTriggerReadsOpponentController(t *testing.T) {
 }
 
 // Direct accessor: Game.LKI(id) should return a snapshot keyed by the
-// permanent's ID after RemoveFromBattlefield.
+// permanent's ID after it leaves the battlefield.
 func TestLKI_DirectAccessor(t *testing.T) {
 	const cardName = "LKI Probe"
 	captured := false

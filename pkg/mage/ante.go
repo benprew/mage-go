@@ -142,42 +142,38 @@ func (g *Game) MoveToAnte(ownerID, cardID uuid.UUID) error {
 	if from == ZoneAny || from == ZoneAnte {
 		return fmt.Errorf("card cannot be anted from %s", from)
 	}
-	removed, playerID, selfAbilities, err := g.removeCardForAnte(cardID, from)
+	if from == ZoneBattlefield {
+		perm := g.FindPermanent(cardID)
+		if perm == nil || perm.IsToken {
+			return ErrPermanentNotFound
+		}
+		g.PutPermanentIntoAnte(perm)
+		return nil
+	}
+	removed, playerID, err := g.removeCardForAnte(cardID, from)
 	if err != nil {
 		return err
 	}
 	owner.AddToAnte(removed)
 	evt := GameEvent{Type: EvtZoneChange, SourceID: cardID, PlayerID: playerID, FromZone: from, ToZone: ZoneAnte}
 	g.FireEvent(evt)
-	if from == ZoneBattlefield {
-		g.checkAbilitiesForEvent(selfAbilities, &evt, cardID, playerID)
-	}
 	return nil
 }
 
-func (g *Game) removeCardForAnte(cardID uuid.UUID, from Zone) (*Card, uuid.UUID, []Ability, error) {
+func (g *Game) removeCardForAnte(cardID uuid.UUID, from Zone) (*Card, uuid.UUID, error) {
 	switch from {
-	case ZoneBattlefield:
-		perm := g.FindPermanent(cardID)
-		if perm == nil || perm.IsToken {
-			return nil, uuid.Nil(), nil, ErrPermanentNotFound
-		}
-		controller := perm.ControllerID()
-		card := perm.Card
-		g.RemoveFromBattlefield(perm)
-		return card, controller, g.LKIAbilities(cardID), nil
 	case ZoneExile:
 		card, ok := g.RemoveFromExile(cardID)
 		if !ok {
-			return nil, uuid.Nil(), nil, errors.New("card not found in exile")
+			return nil, uuid.Nil(), errors.New("card not found in exile")
 		}
 		owner := card.Owner()
-		return card, owner, nil, nil
+		return card, owner, nil
 	case ZoneStack:
 		for i, obj := range g.stack.objects {
 			if obj.Card != nil && obj.Card.ID() == cardID {
 				g.stack.objects = append(append([]*StackObject(nil), g.stack.objects[:i]...), g.stack.objects[i+1:]...)
-				return obj.Card, obj.Controller, nil, nil
+				return obj.Card, obj.Controller, nil
 			}
 		}
 	case ZoneHand, ZoneLibrary, ZoneGraveyard:
@@ -185,21 +181,21 @@ func (g *Game) removeCardForAnte(cardID uuid.UUID, from Zone) (*Card, uuid.UUID,
 			switch from {
 			case ZoneHand:
 				if c, ok := player.RemoveFromHand(cardID); ok {
-					return c, player.PlayerID(), nil, nil
+					return c, player.PlayerID(), nil
 				}
 			case ZoneLibrary:
 				if c, ok := player.RemoveFromLibrary(cardID); ok {
-					return c, player.PlayerID(), nil, nil
+					return c, player.PlayerID(), nil
 				}
 			case ZoneGraveyard:
 				if c, ok := player.RemoveFromGraveyard(cardID); ok {
 					g.FireEvent(GameEvent{Type: EvtCardsLeftGraveyard, PlayerID: player.PlayerID(), Amount: 1})
-					return c, player.PlayerID(), nil, nil
+					return c, player.PlayerID(), nil
 				}
 			}
 		}
 	}
-	return nil, uuid.Nil(), nil, errors.New("card not found in expected zone")
+	return nil, uuid.Nil(), errors.New("card not found in expected zone")
 }
 
 // RemoveFromAnte removes cardID from the shared ante zone. If a destination

@@ -349,7 +349,6 @@ func TestFlashbackExilesOnFizzle(t *testing.T) {
 	}
 	tg := NewTestGame(t)
 	pA := tg.GetPlayer(PlayerA)
-	pB := tg.GetPlayer(PlayerB)
 
 	tg.AddCard(core.ZoneGraveyard, PlayerA, "Cast-Alt Flashback Bolt")
 	cardID := pA.Graveyard()[0].ID()
@@ -364,8 +363,7 @@ func TestFlashbackExilesOnFizzle(t *testing.T) {
 		t.Fatalf("CastCardWithAlternateCost: %v", err)
 	}
 	// Remove the target so the spell fizzles.
-	tg.RemoveFromBattlefield(bear)
-	pB.AddToGraveyard(bear.Card)
+	tg.PutPermanentIntoGraveyard(bear)
 
 	tg.ResolveStack()
 

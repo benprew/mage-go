@@ -189,8 +189,9 @@ func TestSpellCopyKeepsTheOriginalTargetIncarnation(t *testing.T) {
 	if err := g.CastSpellByID(player.PlayerID(), spell.ID(), []uuid.UUID{target.ID()}, 0); err != nil {
 		t.Fatal(err)
 	}
-	g.RemoveFromBattlefield(target)
-	g.PutOnBattlefield(target.Card, player.PlayerID())
+	g.ExilePermanent(target)
+	card, _ := g.RemoveFromExile(target.ID())
+	g.PutOnBattlefield(card, player.PlayerID())
 	if g.CopySpellOnStack(spell.ID(), player.PlayerID(), false) == nil {
 		t.Fatal("spell was not copied")
 	}

@@ -183,7 +183,7 @@ func TestAnimateAttachedLand_RevertsWhenAuraLeaves(t *testing.T) {
 	if aura == nil {
 		t.Fatal("aura not found")
 	}
-	g.RemoveFromBattlefield(aura)
+	g.PutPermanentIntoGraveyard(aura)
 	g.Effects.Apply(g.Game)
 
 	perm = g.FindPermanentByName("Forest", g.getPlayerID(PlayerA))
@@ -260,7 +260,7 @@ func TestAnimateLandWhileSourceOnBattlefield_AwakenerDruid(t *testing.T) {
 	if druid == nil {
 		t.Fatal("druid not found")
 	}
-	g.RemoveFromBattlefield(druid)
+	g.PutPermanentIntoGraveyard(druid)
 	g.Effects.Apply(g.Game)
 
 	if animated.HasType(core.TypeCreature) {

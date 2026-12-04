@@ -480,10 +480,7 @@ func TestInfusionEffect_RunsOnlyIfLifeGainedThisTurn(t *testing.T) {
 		t.Errorf("infusion ran without life gain")
 	}
 
-	// Fire EvtLifeGained directly (life-gain effects normally do this; the
-	// per-turn tracker keys off the event, not the raw GainLife call).
 	g.PlayerGainLife(a, 2)
-	g.FireEvent(GameEvent{Type: EvtLifeGained, PlayerID: a.PlayerID(), Amount: 2})
 	if !IfControllerGainedLifeThisTurn(g, a.PlayerID()) {
 		t.Fatalf("expected lifeGainedThisTurn>0")
 	}

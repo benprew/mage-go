@@ -116,7 +116,7 @@ func TestExchangeControlMissingPermanentDoesNothing(t *testing.T) {
 	secondCard := NewArtifact("Second", "{1}")
 	secondCard.SetOwner(b.PlayerID())
 	second := g.PutOnBattlefield(secondCard, b.PlayerID())
-	g.RemoveFromBattlefield(second)
+	g.PutPermanentIntoGraveyard(second)
 
 	if g.ExchangeControl(first.ID(), second.ID(), uuid.New()) {
 		t.Fatal("exchange with missing permanent succeeded")

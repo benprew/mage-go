@@ -288,23 +288,7 @@ func (e *returnMatchingToHandEffect) Apply(ctx *EffectContext) error {
 		if chosen == nil {
 			chosen = candidates[0]
 		}
-		isToken := chosen.IsToken
-		chosenID := chosen.ID()
-		chosenController := chosen.ControllerID()
-		card := chosen.Card
-		ctx.Game.RemoveFromBattlefield(chosen)
-		if !isToken {
-			if owner := ctx.Game.GetPlayer(card.Owner()); owner != nil {
-				owner.AddToHand(card)
-			}
-		}
-		ctx.Game.FireEvent(GameEvent{
-			Type:     EvtZoneChange,
-			SourceID: chosenID,
-			PlayerID: chosenController,
-			FromZone: ZoneBattlefield,
-			ToZone:   ZoneHand,
-		})
+		ctx.Game.BouncePermanentToHand(chosen)
 	}
 	return nil
 }
@@ -418,36 +402,16 @@ func (e *returnFromGraveyardToHandTargetEffect) Properties() EffectProperties {
 	return EffectProperties{Outcome: OutcomeBenefit}
 }
 
-// searchLibraryEffect lets the controller search their library and put a card in hand.
-type searchLibraryEffect struct{}
-
 // SearchLibraryToHand creates an effect that lets the controller search their library for a card
 // and put it into their hand (e.g. Demonic Tutor).
 func SearchLibraryToHand() Effect {
-	return &searchLibraryEffect{}
+	return SearchLibrary(SearchLibraryOptions{Destination: ZoneHand})
 }
-
-func (e *searchLibraryEffect) Text() string {
-	return "search your library for a card and put it into your hand"
-}
-func (e *searchLibraryEffect) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeBenefit}
-}
-
-// searchLibraryToTopEffect lets the controller search their library and put a card on top.
-type searchLibraryToTopEffect struct{}
 
 // SearchLibraryToTop creates an effect that lets the controller search their library for a card
 // and put it on top of their library (e.g. Worldly Tutor, Vampiric Tutor).
 func SearchLibraryToTop() Effect {
-	return &searchLibraryToTopEffect{}
-}
-
-func (e *searchLibraryToTopEffect) Text() string {
-	return "search your library for a card and put it on top"
-}
-func (e *searchLibraryToTopEffect) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeBenefit}
+	return SearchLibrary(SearchLibraryOptions{Destination: ZoneLibrary, ShuffleBeforePut: true})
 }
 
 // shuffleHandAndGraveyardIntoLibraryAndDrawEffect shuffles each player's hand
@@ -498,16 +462,11 @@ func (e *putFromHandOntoBattlefieldEffect) Properties() EffectProperties {
 	return EffectProperties{Outcome: OutcomeBenefit}
 }
 
-// searchLibraryToBattlefieldEffect searches library and puts a matching card onto the battlefield.
-type searchLibraryToBattlefieldEffect struct {
-	filter ObjectFilter
-}
-
 // SearchLibraryToBattlefield creates an effect that searches the controller's
 // library for a card matching the filter, puts it onto the battlefield, then
 // shuffles (e.g. Untamed Wilds, Rampant Growth).
 func SearchLibraryToBattlefield(filter ObjectFilter) Effect {
-	return &searchLibraryToBattlefieldEffect{filter: filter}
+	return SearchLibrary(SearchLibraryOptions{Filter: filter, Destination: ZoneBattlefield})
 }
 
 // SearchLibraryOptions configures a library search effect.
@@ -589,13 +548,6 @@ func (e *searchLibraryConfiguredEffect) Apply(ctx *EffectContext) error {
 	}
 	p.ShuffleLibrary()
 	return nil
-}
-
-func (e *searchLibraryToBattlefieldEffect) Text() string {
-	return "search your library for a card, put it onto the battlefield, then shuffle"
-}
-func (e *searchLibraryToBattlefieldEffect) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeBenefit}
 }
 
 // chooseColorEffect lets the controller choose a color and stores it on the source permanent.
@@ -784,50 +736,6 @@ func (*returnFromGraveyardToHandTargetEffect) Apply(ctx *EffectContext) error {
 	return nil
 }
 
-func (*searchLibraryEffect) Apply(ctx *EffectContext) error {
-	p := ctx.Game.GetPlayer(ctx.Controller)
-	if p == nil {
-		return ErrPlayerNotFound
-	}
-	lib := p.Library()
-	if len(lib) == 0 {
-		return nil
-	}
-	card := p.ChooseCardFromLibrary(lib, "search", ctx.Game)
-	if card == nil {
-		return nil
-	}
-	card, ok := p.RemoveFromLibrary(card.ID())
-	if !ok {
-		p.ShuffleLibrary()
-		return nil
-	}
-	p.ShuffleLibrary()
-	p.AddToHand(card)
-	return nil
-}
-
-func (*searchLibraryToTopEffect) Apply(ctx *EffectContext) error {
-	p := ctx.Game.GetPlayer(ctx.Controller)
-	if p == nil {
-		return ErrPlayerNotFound
-	}
-	lib := p.Library()
-	if len(lib) == 0 {
-		return nil
-	}
-	card := p.ChooseCardFromLibrary(lib, "search to top", ctx.Game)
-	if card == nil {
-		return nil
-	}
-	card, ok := p.RemoveFromLibrary(card.ID())
-	if !ok {
-		return nil
-	}
-	p.SetLibrary(append([]*Card{card}, p.Library()...))
-	return nil
-}
-
 func (e *shuffleHandAndGraveyardIntoLibraryAndDrawEffect) Apply(ctx *EffectContext) error {
 	for _, p := range ctx.Game.AllPlayers() {
 		// Move hand into library (copy slice since RemoveFromHand modifies it)
@@ -885,38 +793,6 @@ func (e *putFromHandOntoBattlefieldEffect) Apply(ctx *EffectContext) error {
 	return nil
 }
 
-func (e *searchLibraryToBattlefieldEffect) Apply(ctx *EffectContext) error {
-	p := ctx.Game.GetPlayer(ctx.Controller)
-	if p == nil {
-		return ErrPlayerNotFound
-	}
-	abilityCtx := AbilityContext{SourceID: ctx.SourceID, Controller: ctx.Controller}
-	lib := p.Library()
-	var candidates []*Card
-	for _, c := range lib {
-		if e.filter.Match(c, ctx.Game, abilityCtx) {
-			candidates = append(candidates, c)
-		}
-	}
-	if len(candidates) == 0 {
-		p.ShuffleLibrary()
-		return nil
-	}
-	card := p.ChooseCardFromLibrary(candidates, "search to battlefield", ctx.Game)
-	if card == nil {
-		p.ShuffleLibrary()
-		return nil
-	}
-	card, ok := p.RemoveFromLibrary(card.ID())
-	if !ok {
-		p.ShuffleLibrary()
-		return nil
-	}
-	p.ShuffleLibrary()
-	ctx.Game.PutOnBattlefield(card, ctx.Controller)
-	return nil
-}
-
 func (e *scryEffect) Apply(ctx *EffectContext) error {
 	p := ctx.Game.GetPlayer(ctx.Controller)
 	if p == nil {
@@ -948,10 +824,11 @@ func (e *chooseColorEffect) Apply(ctx *EffectContext) error {
 	if p == nil {
 		return ErrPlayerNotFound
 	}
-	perm := ctx.Game.FindPermanent(ctx.SourceID)
+	perm := ctx.Game.MutablePermanent(ctx.SourceID)
 	if perm == nil {
 		return nil
 	}
 	perm.ChosenColor = p.ChooseManaColor(e.reason)
+	ctx.Game.ApplyContinuousEffects()
 	return nil
 }

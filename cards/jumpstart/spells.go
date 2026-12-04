@@ -1207,15 +1207,7 @@ func registerSpells() {
 							if perm == nil {
 								continue
 							}
-							card := perm.Card
-							owner := card.Owner()
-							if owner == uuid.Nil() {
-								owner = perm.ControllerID()
-							}
-							g.RemoveFromBattlefield(perm)
-							if pl := g.GetPlayer(owner); pl != nil {
-								pl.AddToHand(card)
-							}
+							g.BouncePermanentToHand(perm)
 						}
 						return nil
 					},
@@ -1520,17 +1512,7 @@ func registerSpells() {
 					controllerPlayer := g.GetPlayer(controller)
 					if attacking && controllerPlayer != nil && ownerPlayer != nil &&
 						controllerPlayer.ChooseMayAbility("put "+card.Name()+" on top of "+ownerPlayer.Name()+"'s library instead of returning to hand") {
-						permID := perm.ID()
-						permController := perm.ControllerID()
-						g.RemoveFromBattlefield(perm)
-						ownerPlayer.SetLibrary(append([]*Card{card}, ownerPlayer.Library()...))
-						g.FireEvent(GameEvent{
-							Type:     EvtZoneChange,
-							SourceID: permID,
-							PlayerID: permController,
-							FromZone: ZoneBattlefield,
-							ToZone:   ZoneLibrary,
-						})
+						g.PutPermanentIntoLibrary(perm, false)
 						return nil
 					}
 					g.BouncePermanentToHand(perm)
@@ -1736,15 +1718,7 @@ func registerSpells() {
 						}
 					}
 					for _, perm := range toBounce {
-						card := perm.Card
-						ownerID := card.Owner()
-						if ownerID == uuid.Nil() {
-							ownerID = perm.ControllerID()
-						}
-						g.RemoveFromBattlefield(perm)
-						if owner := g.GetPlayer(ownerID); owner != nil {
-							owner.AddToHand(card)
-						}
+						g.BouncePermanentToHand(perm)
 					}
 					return nil
 				},

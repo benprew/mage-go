@@ -33,7 +33,7 @@ func TestEventSourceWasColor_UsesRecoloredPermanentLKI(t *testing.T) {
 	perm.ColorOverride = &black
 	evt := &GameEvent{SourceID: perm.ID()}
 
-	g.RemoveFromBattlefield(perm)
+	g.PutPermanentIntoGraveyard(perm)
 
 	if !((EventSourceWasColor{Color: Black}).CheckTriggerCond(evt, g, perm.ID(), a.PlayerID())) {
 		t.Error("departed permanent did not retain its black color override in LKI")

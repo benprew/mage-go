@@ -410,28 +410,19 @@ func registerArtifacts() {
 							counters: target.Counters,
 							owner:    target.ControllerID(),
 						}
-						card := target.Card
 						// Collect attached Auras before removing creature
-						var auraCards []*Card
+						var auras []*Permanent
 						for _, attID := range target.Attachments {
 							att := g.FindPermanent(attID)
 							if att != nil && att.Card.HasSubType("Aura") {
-								auraCards = append(auraCards, att.Card)
+								auras = append(auras, att)
 								noted[att.Card.ID()] = notedState{owner: att.ControllerID()}
 							}
 						}
-						// Remove Auras from battlefield first
-						for _, attID := range target.Attachments {
-							att := g.FindPermanent(attID)
-							if att != nil && att.Card.HasSubType("Aura") {
-								g.RemoveFromBattlefield(att)
-							}
+						for _, att := range auras {
+							g.ExilePermanentBy(att, sourceID)
 						}
-						g.RemoveFromBattlefield(target)
-						g.ExileCard(card, sourceID)
-						for _, auraCard := range auraCards {
-							g.ExileCard(auraCard, sourceID)
-						}
+						g.ExilePermanentBy(target, sourceID)
 						return nil
 					}),
 				GenericCost(3),

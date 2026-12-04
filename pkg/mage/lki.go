@@ -10,7 +10,7 @@ import (
 // Deferred follow-up steps for the LKI framework (steps A-C are done):
 //
 // Step D — Extend LKI to non-battlefield zone changes. Today only
-// RemoveFromBattlefield captures a snapshot. CR 113.7a / 603.10 cover
+// leaveBattlefield captures a snapshot. CR 113.7a / 603.10 cover
 // any zone change, so spells fizzling off the stack (stack -> graveyard
 // / exile), discards (hand -> graveyard), milled cards (library ->
 // graveyard), and exile-from-anywhere paths should snapshot too. Cards
@@ -117,7 +117,7 @@ func (v livePermanentView) ViewAbilities() []Ability        { return v.p.Runtime
 // CurrentToughness on the cloned permanent would consult continuous
 // effects sourced from the now-removed permanent and return zero.
 //
-// LKI is recorded by RemoveFromBattlefield just before the permanent
+// LKI is recorded by leaveBattlefield just before the permanent
 // leaves g.battlefield, read via Game.LKI(id) or Game.LookupObject(id),
 // and cleared at end-of-turn cleanup.
 type PermanentLKI struct {

@@ -418,9 +418,10 @@ func TestZoneChangeRestoresThePrintedDefinition(t *testing.T) {
 	if permanent.CurrentPower(g) != 2 || card.Definition().Power() != 3 {
 		t.Fatal("entry did not retain a separate printed face")
 	}
-	g.RemoveFromBattlefield(permanent)
+	g.ExilePermanent(permanent)
+	exiled, _ := g.RemoveFromExile(card.ID())
 	g.resolution.SetMode(0)
-	returned := g.PutOnBattlefield(card, owner)
+	returned := g.PutOnBattlefield(exiled, owner)
 	if returned.CurrentPower(g) != 3 {
 		t.Fatal("a prior battlefield characteristic survived a zone change")
 	}

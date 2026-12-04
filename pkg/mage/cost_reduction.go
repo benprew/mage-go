@@ -268,7 +268,7 @@ func AmountByTotalPower(f ObjectFilter) SpellAmount {
 			if !f.Match(p, g, ability) {
 				continue
 			}
-			pw := max(p.Card.Power(), 0)
+			pw := max(p.CurrentPower(g), 0)
 			total += pw
 		}
 		return total

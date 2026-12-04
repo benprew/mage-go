@@ -504,10 +504,10 @@ func (g *Game) SetCreatureDamageRedirect(creatureID, playerID uuid.UUID) {
 // SetAttackerDamageRedirect sets a redirect: damage from a specific attacking creature
 // to a player is dealt to the absorber permanent instead (Shimian Night Stalker).
 func (g *Game) SetAttackerDamageRedirect(attackerID, absorberID uuid.UUID) {
-	g.effects.AddReplacement(&attackerDamageRedirectReplacement{
+	g.effects.AddReplacement(&playerToCreatureRedirectReplacement{
 		duration:       EndOfTurn,
 		attackerID:     attackerID,
-		absorberPermID: absorberID,
+		redirectPermID: absorberID,
 	})
 }
 
@@ -525,18 +525,26 @@ func (g *Game) SetSanctuaryActive(playerID uuid.UUID) {
 // replacement: while sourceID is on the battlefield, the controller may skip
 // their normal draw during their draw step to activate sanctuary protection.
 func (g *Game) AddIslandSanctuaryReplacement(playerID, sourceID uuid.UUID) {
-	g.effects.AddReplacement(&islandSanctuaryReplacement{
+	g.effects.AddReplacement(&optionalNormalDrawReplacement{
 		sourceID: sourceID, duration: WhileOnBattlefield,
 		playerID: playerID,
+		prompt:   "skip your draw to activate Island Sanctuary",
+		onReplace: func(g *Game, p Player) {
+			g.SetSanctuaryActive(p.PlayerID())
+		},
 	})
 }
 
 // AddFastingReplacement registers the Fasting draw replacement: while sourceID is
 // on the battlefield, the controller may skip their draw step to gain 2 life.
 func (g *Game) AddFastingReplacement(playerID, sourceID uuid.UUID) {
-	g.effects.AddReplacement(&fastingReplacement{
+	g.effects.AddReplacement(&optionalNormalDrawReplacement{
 		sourceID: sourceID, duration: WhileOnBattlefield,
 		playerID: playerID,
+		prompt:   "skip your draw step to gain 2 life",
+		onReplace: func(g *Game, p Player) {
+			g.PlayerGainLife(p, 2)
+		},
 	})
 }
 
@@ -597,9 +605,10 @@ func (g *Game) PreventAllDamageFrom(sourceID uuid.UUID) {
 
 // SetArtifactDamageRedirect sets a creature that absorbs artifact damage dealt to a player.
 func (g *Game) SetArtifactDamageRedirect(controllerID, permID uuid.UUID) {
-	g.effects.AddCycleReplacement(&artifactDamageRedirectReplacement{
+	g.effects.AddCycleReplacement(&playerToCreatureRedirectReplacement{
 		controllerID:   controllerID,
 		redirectPermID: permID,
+		artifactOnly:   true,
 	})
 }
 
@@ -974,6 +983,11 @@ func (g *Game) ExecuteAttackers(playerID uuid.UUID, attackerIDs []uuid.UUID) {
 		if atk == nil || !atk.CanDeclareAsAttacker(g) {
 			continue
 		}
+		if g.effects.Rules.IsSanctuaryActive(defender.PlayerID()) {
+			if !atk.HasKeyword(Flying) && !atk.HasKeyword(Islandwalk) {
+				continue
+			}
+		}
 		if !g.PayAttackCosts(atk, playerID, false) {
 			continue
 		}
@@ -989,63 +1003,37 @@ func (g *Game) ExecuteAttackers(playerID uuid.UUID, attackerIDs []uuid.UUID) {
 		})
 	}
 	g.combat.SnapshotAttackedAlone()
+	if len(g.combat.Groups) > 0 {
+		g.FireEvent(GameEvent{
+			Type:     EvtAttackersDeclared,
+			PlayerID: playerID,
+			Amount:   len(g.combat.Groups),
+		})
+	}
 }
 
 // ExecuteBlockers declares blockers from explicit assignments for AI search clones.
-// It mirrors doDeclareBlockers but accepts explicit block assignments.
+// It delegates to applyBlockerAssignments so search clones enforce the same
+// Lure, landwalk, and blocker-count rules as live combat.
 func (g *Game) ExecuteBlockers(assignments []BlockAssignment) {
-	blockerCount := make(map[uuid.UUID]int)
-	for _, ba := range assignments {
-		blocker := g.FindPermanent(ba.BlockerID)
-		attacker := g.FindPermanent(ba.AttackerID)
-		if blocker == nil || attacker == nil {
-			continue
-		}
-		if !blocker.CanDeclareAsBlocker(g) || !CanBlock(blocker, attacker, g) {
-			continue
-		}
-		maxBlocks := 1
-		if blocker.HasKeyword(CanBlockAny) {
-			maxBlocks = 999
-		} else if blocker.HasKeyword(CanBlockAdditional) {
-			maxBlocks = 2
-		}
-		if blockerCount[ba.BlockerID] >= maxBlocks {
-			continue
-		}
-		firstForBlocker := blockerCount[ba.BlockerID] == 0
-		blockerCount[ba.BlockerID]++
-		g.combat.AddBlocker(ba.BlockerID, ba.AttackerID)
-		g.trackers.Turn.RecordBlocked(ba.BlockerID, ba.AttackerID)
-		g.FireEvent(GameEvent{
-			Type:     EvtDeclaredBlocker,
-			SourceID: ba.BlockerID,
-			TargetID: ba.AttackerID,
-			Flag:     firstForBlocker,
-		})
+	defenderID := uuid.Nil()
+	if defender := g.NonActivePlayerObj(); defender != nil {
+		defenderID = defender.PlayerID()
 	}
-	g.combat.SnapshotBlockedAlone()
-
-	// Mirror doDeclareBlockers: fire EvtBlockersDecl once after all blockers are
-	// assigned, then resolve the resulting triggers. Without this, combat
-	// abilities that key off the declare-blockers step are invisible to AI
-	// search clones — e.g. Murk Dwellers' "attacks and isn't blocked, it gets
-	// +2/+0" never fires, so the solver evaluates an unblocked Murk Dwellers as
-	// a 2/2 dealing 2 instead of a 4/2 dealing 4. The event is fired even when
-	// no blockers were declared, since "isn't blocked" triggers fire then.
-	g.FireEvent(GameEvent{Type: EvtBlockersDecl})
+	g.applyBlockerAssignments(defenderID, assignments)
 	g.PutTriggersOnStack()
 	g.ResolveStack()
 }
 
 // ExecuteCombatDamage resolves first-strike and normal combat damage for AI search clones.
 func (g *Game) ExecuteCombatDamage() {
-	g.damage.SetResolvingCombatDamage(true)
 	if g.combat.HasFirstStrikers(g) {
+		g.damage.SetResolvingCombatDamage(true)
 		g.combat.ResolveDamage(g, true)
-		g.CheckStateBasedActions()
+		g.damage.SetResolvingCombatDamage(false)
 		g.flushCombatDamageAggregator()
 	}
+	g.damage.SetResolvingCombatDamage(true)
 	g.combat.ResolveDamage(g, false)
 	g.damage.SetResolvingCombatDamage(false)
 	g.flushCombatDamageAggregator()

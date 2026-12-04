@@ -115,15 +115,7 @@ func TestMultiTargetDistinctControllers(t *testing.T) {
 								if perm == nil {
 									continue
 								}
-								card := perm.Card
-								owner := card.Owner()
-								if owner == uuid.Nil() {
-									owner = perm.ControllerID()
-								}
-								g.RemoveFromBattlefield(perm)
-								if pl := g.GetPlayer(owner); pl != nil {
-									pl.AddToHand(card)
-								}
+								g.BouncePermanentToHand(perm)
 							}
 							return nil
 						}),

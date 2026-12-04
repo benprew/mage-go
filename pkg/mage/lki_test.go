@@ -9,7 +9,7 @@ import (
 
 // TestLookupObject_LiveAndSnapshot verifies LKIView's transparent fallback:
 // while a permanent is on the battlefield LookupObject returns a live view;
-// after RemoveFromBattlefield captures LKI it returns the snapshot view,
+// after leaveBattlefield captures LKI it returns the snapshot view,
 // and both paths answer the same predicates (HasType, HasKeyword, Power)
 // per CR 603.6c.
 func TestLookupObject_LiveAndSnapshot(t *testing.T) {

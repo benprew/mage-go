@@ -51,9 +51,6 @@ func (e *selectedLifeEffect) Apply(ctx *EffectContext) error {
 			ctx.Game.PlayerLoseLife(player, amount)
 		} else {
 			ctx.Game.PlayerGainLife(player, amount)
-			if !ctx.Game.IsLichActive(id) {
-				ctx.Game.FireEvent(core.GameEvent{Type: core.EvtLifeGained, PlayerID: id, Amount: amount})
-			}
 		}
 	}
 	return nil

@@ -44,8 +44,9 @@ func TestBronzeTabletEntersTappedAndTargetsByOwner(t *testing.T) {
 	}
 	a := g.GetPlayer(gametest.PlayerA)
 	b := g.GetPlayer(gametest.PlayerB)
-	g.RemoveFromBattlefield(eligible)
-	controlledByA := g.PutOnBattlefield(eligible.Card, a.PlayerID())
+	g.ExilePermanent(eligible)
+	card, _ := g.RemoveFromExile(eligible.ID())
+	controlledByA := g.PutOnBattlefield(card, a.PlayerID())
 	ownedByA := mage.NewArtifact("Wrong Owner", "{1}")
 	ownedByA.SetOwner(a.PlayerID())
 	wrongOwner := g.PutOnBattlefield(ownedByA, b.PlayerID())

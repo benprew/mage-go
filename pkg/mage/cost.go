@@ -42,7 +42,8 @@ type contextualActionCost interface {
 }
 
 type manaCostPerTarget struct {
-	perTarget ManaCost
+	perTarget   ManaCost
+	freeTargets int
 }
 
 // ManaCostPerTarget creates a contextual mana cost multiplied by the number
@@ -52,37 +53,28 @@ func ManaCostPerTarget(cost string) Cost {
 	return &manaCostPerTarget{perTarget: ParseManaCost(cost)}
 }
 
+// ManaCostPerTargetBeyondFirst creates a contextual mana cost multiplied by
+// the number of targets beyond the first (max(0, len(targets) - 1)).
+func ManaCostPerTargetBeyondFirst(cost string) Cost {
+	return &manaCostPerTarget{perTarget: ParseManaCost(cost), freeTargets: 1}
+}
+
 func (c *manaCostPerTarget) CanPay(uuid.UUID, uuid.UUID, *Game) bool { return true }
 func (c *manaCostPerTarget) Pay(uuid.UUID, uuid.UUID, *Game) error {
 	return fmt.Errorf("per-target mana cost requires action context")
 }
-func (c *manaCostPerTarget) Text() string { return c.perTarget.String() + " for each target" }
+func (c *manaCostPerTarget) Text() string {
+	if c.freeTargets == 1 {
+		return c.perTarget.String() + " for each target beyond the first"
+	}
+	return c.perTarget.String() + " for each target"
+}
 func (c *manaCostPerTarget) resolveActionCost(ctx actionCostContext) Cost {
-	return &ManaCostPayment{MC: multiplyManaCost(c.perTarget, len(ctx.Targets))}
-}
-
-type manaCostPerTargetBeyondFirst struct {
-	perTarget ManaCost
-}
-
-// ManaCostPerTargetBeyondFirst creates a contextual mana cost multiplied by
-// the number of targets beyond the first (max(0, len(targets) - 1)).
-func ManaCostPerTargetBeyondFirst(cost string) Cost {
-	return &manaCostPerTargetBeyondFirst{perTarget: ParseManaCost(cost)}
-}
-
-func (c *manaCostPerTargetBeyondFirst) CanPay(uuid.UUID, uuid.UUID, *Game) bool { return true }
-func (c *manaCostPerTargetBeyondFirst) Pay(uuid.UUID, uuid.UUID, *Game) error {
-	return fmt.Errorf("per-target mana cost requires action context")
-}
-func (c *manaCostPerTargetBeyondFirst) Text() string {
-	return c.perTarget.String() + " for each target beyond the first"
-}
-func (c *manaCostPerTargetBeyondFirst) resolveActionCost(ctx actionCostContext) Cost {
-	if len(ctx.Targets) <= 1 {
+	count := len(ctx.Targets) - c.freeTargets
+	if count <= 0 {
 		return &ManaCostPayment{}
 	}
-	return &ManaCostPayment{MC: multiplyManaCost(c.perTarget, len(ctx.Targets)-1)}
+	return &ManaCostPayment{MC: multiplyManaCost(c.perTarget, count)}
 }
 
 func multiplyManaCost(mc ManaCost, n int) ManaCost {
@@ -908,7 +900,7 @@ func (c *returnToHandCost) Pay(sourceID, controller uuid.UUID, g *Game) error {
 	ability := AbilityContext{SourceID: sourceID, Controller: controller}
 	var candidates []*Permanent
 	for _, p := range g.zones.battlefield {
-		if p.ControllerID() == controller && (c.includeSource || p.ID() != sourceID) && c.matchFilter(p, g, ability) {
+		if !p.PhasedOut && p.ControllerID() == controller && (c.includeSource || p.ID() != sourceID) && c.matchFilter(p, g, ability) {
 			candidates = append(candidates, p)
 		}
 	}
@@ -920,24 +912,7 @@ func (c *returnToHandCost) Pay(sourceID, controller uuid.UUID, g *Game) error {
 	if chosen == nil {
 		return fmt.Errorf("no permanent chosen")
 	}
-	isToken := chosen.IsToken
-	chosenID := chosen.ID()
-	chosenController := chosen.ControllerID()
-	card := chosen.Card
-	g.RemoveFromBattlefield(chosen)
-	if !isToken {
-		owner := g.GetPlayer(card.Owner())
-		if owner != nil {
-			owner.AddToHand(card)
-		}
-	}
-	g.FireEvent(GameEvent{
-		Type:     EvtZoneChange,
-		SourceID: chosenID,
-		PlayerID: chosenController,
-		FromZone: ZoneBattlefield,
-		ToZone:   ZoneHand,
-	})
+	g.BouncePermanentToHand(chosen)
 	return nil
 }
 
@@ -962,23 +937,7 @@ func (*returnSourceToHandCost) Pay(sourceID, _ uuid.UUID, g *Game) error {
 	if perm == nil {
 		return ErrSourceNotFound
 	}
-	isToken := perm.IsToken
-	permID := perm.ID()
-	controller := perm.ControllerID()
-	card := perm.Card
-	g.RemoveFromBattlefield(perm)
-	if !isToken {
-		if owner := g.GetPlayer(card.Owner()); owner != nil {
-			owner.AddToHand(card)
-		}
-	}
-	g.FireEvent(GameEvent{
-		Type:     EvtZoneChange,
-		SourceID: permID,
-		PlayerID: controller,
-		FromZone: ZoneBattlefield,
-		ToZone:   ZoneHand,
-	})
+	g.BouncePermanentToHand(perm)
 	return nil
 }
 

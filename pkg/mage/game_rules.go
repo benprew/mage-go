@@ -24,9 +24,7 @@ type GameRules struct {
 	UnlimitedLandPlays       bool                    // true if a player can play unlimited lands (Fastbond)
 	sanctuaryActive          map[uuid.UUID]bool      // player -> if true, only flying/islandwalk can attack them
 	lichActive               map[uuid.UUID]uuid.UUID // player -> source permanent ID of active Lich
-	skipNextDraw             map[uuid.UUID]bool      // player -> if true, skip normal draw in draw step
 	channelActive            map[uuid.UUID]bool      // players with Channel active this turn
-	minimumLife              map[uuid.UUID]bool      // players whose life can't go below 1 (Ali from Cairo)
 	maxHandSize              map[uuid.UUID]int       // player -> max hand size override (Cursed Rack)
 	expansionCastBlock       []string                // set codes blocked from casting/playing
 	NullifiedLandwalks       map[Attr]bool           // landwalk attrs that are nullified (Great Wall, etc.)
@@ -87,19 +85,28 @@ func (r *GameRules) Clone() *GameRules {
 		UnlimitedLandPlays:       r.UnlimitedLandPlays,
 		sanctuaryActive:          clonePopulatedRuleMap(r.sanctuaryActive),
 		lichActive:               clonePopulatedRuleMap(r.lichActive),
-		skipNextDraw:             clonePopulatedRuleMap(r.skipNextDraw),
 		channelActive:            clonePopulatedRuleMap(r.channelActive),
-		minimumLife:              clonePopulatedRuleMap(r.minimumLife),
 		maxHandSize:              clonePopulatedRuleMap(r.maxHandSize),
 		NullifiedLandwalks:       cloneWritableRuleMap(r.NullifiedLandwalks),
 		ActivationCostReductions: cloneWritableRuleMap(r.ActivationCostReductions),
+		entersTappedRules:        slices.Clone(r.entersTappedRules),
 		untapRestrictions:        slices.Clone(r.untapRestrictions),
+		SpellCostReducers:        slices.Clone(r.SpellCostReducers),
+		SpellCostIncreasers:      slices.Clone(r.SpellCostIncreasers),
+		UncounterableFilters:     slices.Clone(r.UncounterableFilters),
+		FlashGrants:              slices.Clone(r.FlashGrants),
+		cantCastSpells:           clonePopulatedRuleMap(r.cantCastSpells),
+		revealedTopCard:          clonePopulatedRuleMap(r.revealedTopCard),
+		additionalLandPlays:      clonePopulatedRuleMap(r.additionalLandPlays),
+		cantPlayLands:            r.cantPlayLands,
+		landsCantEnter:           r.landsCantEnter,
+		deepWaterActive:          clonePopulatedRuleMap(r.deepWaterActive),
 	}
-	if len(r.SpellCostReducers) > 0 {
-		clone.SpellCostReducers = slices.Clone(r.SpellCostReducers)
-	}
-	if len(r.SpellCostIncreasers) > 0 {
-		clone.SpellCostIncreasers = slices.Clone(r.SpellCostIncreasers)
+	if len(r.playLandsFromZones) > 0 {
+		clone.playLandsFromZones = make(map[uuid.UUID]map[Zone]bool, len(r.playLandsFromZones))
+		for pid, zones := range r.playLandsFromZones {
+			clone.playLandsFromZones[pid] = clonePopulatedRuleMap(zones)
+		}
 	}
 	if len(r.expansionCastBlock) > 0 {
 		clone.expansionCastBlock = slices.Clone(r.expansionCastBlock)
@@ -131,7 +138,6 @@ func (r *GameRules) ResetPerCycle() {
 	clear(r.SpellCostReductions)
 	clear(r.SpellTypeCostReductions)
 	clear(r.ManaConversion)
-	clear(r.minimumLife)
 	r.expansionCastBlock = r.expansionCastBlock[:0]
 	clear(r.NullifiedLandwalks)
 	clear(r.ActivationCostReductions)
@@ -352,27 +358,6 @@ func (r *GameRules) ClearLich(playerID uuid.UUID) {
 }
 
 // ---------------------------------------------------------------------------
-// Skip Draw
-// ---------------------------------------------------------------------------
-
-// SetSkipNextDraw marks a player to skip their next draw step draw.
-func (r *GameRules) SetSkipNextDraw(playerID uuid.UUID) {
-	if r.skipNextDraw == nil {
-		r.skipNextDraw = make(map[uuid.UUID]bool)
-	}
-	r.skipNextDraw[playerID] = true
-}
-
-// ShouldSkipDraw returns true and clears the flag if the player should skip their draw.
-func (r *GameRules) ShouldSkipDraw(playerID uuid.UUID) bool {
-	if r.skipNextDraw[playerID] {
-		delete(r.skipNextDraw, playerID)
-		return true
-	}
-	return false
-}
-
-// ---------------------------------------------------------------------------
 // Mana Conversion
 // ---------------------------------------------------------------------------
 
@@ -412,28 +397,6 @@ func (r *GameRules) IsChannelActive(playerID uuid.UUID) bool {
 // ClearChannelActive clears Channel state (called at end of turn).
 func (r *GameRules) ClearChannelActive() {
 	clear(r.channelActive)
-}
-
-// ---------------------------------------------------------------------------
-// Minimum Life (Ali from Cairo)
-// ---------------------------------------------------------------------------
-
-// SetMinimumLife marks a player as having minimum-life protection (Ali from Cairo).
-func (r *GameRules) SetMinimumLife(playerID uuid.UUID) {
-	if r.minimumLife == nil {
-		r.minimumLife = make(map[uuid.UUID]bool)
-	}
-	r.minimumLife[playerID] = true
-}
-
-// IsMinimumLifeActive returns true if the player's life can't go below 1.
-func (r *GameRules) IsMinimumLifeActive(playerID uuid.UUID) bool {
-	return r.minimumLife[playerID]
-}
-
-// ClearMinimumLife resets minimum-life state (called when effect source leaves).
-func (r *GameRules) ClearMinimumLife() {
-	clear(r.minimumLife)
 }
 
 // ---------------------------------------------------------------------------

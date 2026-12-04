@@ -158,18 +158,11 @@ func (e *moveObjectsEffect) Apply(ctx *EffectContext) error {
 			case ZoneBattlefield:
 				continue
 			case ZoneLibrary:
-				owner := permanent.Card.Owner()
-				controller := permanent.ControllerID()
-				if owner == uuid.Nil() {
-					owner = controller
-				}
-				ctx.Game.RemoveFromBattlefield(permanent)
-				if !permanent.IsToken {
-					e.putCard(ctx, permanent.Card, owner, ZoneBattlefield, nil, &worldTime)
-				}
-				event := GameEvent{Type: EvtZoneChange, SourceID: id, PlayerID: controller, FromZone: ZoneBattlefield, ToZone: ZoneLibrary}
-				ctx.Game.FireEvent(event)
-				ctx.Game.checkAbilitiesForEvent(ctx.Game.LKIAbilities(id), &event, id, controller)
+				ctx.Game.leaveBattlefield(permanent, ZoneLibrary, leaveBattlefieldOpts{
+					putInLibrary: func(card *Card, owner uuid.UUID) {
+						e.putCard(ctx, card, owner, ZoneBattlefield, nil, &worldTime)
+					},
+				})
 			}
 			continue
 		}

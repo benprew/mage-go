@@ -142,7 +142,7 @@ func TestGrantSubTypeToControlled_RevertsWhenSourceLeaves(t *testing.T) {
 	if lord == nil {
 		t.Fatal("lord not found")
 	}
-	g.RemoveFromBattlefield(lord)
+	g.PutPermanentIntoGraveyard(lord)
 	g.Effects.Apply(g.Game)
 
 	elf := g.FindPermanentByName("Test Plain Elf", g.getPlayerID(PlayerA))

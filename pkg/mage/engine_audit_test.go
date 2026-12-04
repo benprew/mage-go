@@ -137,8 +137,8 @@ func TestAuditStateTriggerCloneAndReentry(t *testing.T) {
 	if len(clone.triggers.Pending()) != 1 || len(g.triggers.Pending()) != 0 {
 		t.Fatal("clone changed original trigger state")
 	}
-	card := p.Card
-	g.RemoveFromBattlefield(p)
+	g.ExilePermanent(p)
+	card, _ := g.RemoveFromExile(p.ID())
 	g.PutOnBattlefield(card, a.PlayerID())
 	g.CheckStateTriggers()
 	if len(g.triggers.Pending()) != 1 {

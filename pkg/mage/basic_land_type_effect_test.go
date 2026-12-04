@@ -150,7 +150,7 @@ func TestBecomesBasicLandTargetEffectRestoresPrintedAbilitiesWhenEffectEnds(t *t
 	effect := BecomesBasicLandTargetEffect(land.ID(), WhileOnBattlefield, "Forest")
 	g.AddContinuousEffect(effect, source.ID())
 
-	g.RemoveFromBattlefield(source)
+	g.PutPermanentIntoGraveyard(source)
 
 	if land.HasSubType("Forest") || !land.HasSubType("Mountain") {
 		t.Fatalf("land subtypes after effect ended: Forest=%v Mountain=%v", land.HasSubType("Forest"), land.HasSubType("Mountain"))
@@ -190,7 +190,7 @@ func TestBecomesBasicLandTargetEffectSuppressesAndRestoresPrintedKeywords(t *tes
 		t.Fatal("printed indestructible was not removed")
 	}
 
-	g.RemoveFromBattlefield(source)
+	g.PutPermanentIntoGraveyard(source)
 	if !land.HasKeyword(Indestructible) {
 		t.Fatal("printed indestructible was not restored")
 	}
@@ -311,7 +311,7 @@ func TestBecomesBasicLandTargetEffectSuppressesAndRestoresPrintedStaticAbilities
 		t.Fatalf("P/T while printed static ability suppressed = %d/%d, want 1/1", power, toughness)
 	}
 
-	g.RemoveFromBattlefield(typeChanger)
+	g.PutPermanentIntoGraveyard(typeChanger)
 	if power, toughness := target.CurrentPower(g), target.CurrentToughness(g); power != 2 || toughness != 2 {
 		t.Fatalf("P/T after printed static ability restored = %d/%d, want 2/2", power, toughness)
 	}
@@ -329,7 +329,7 @@ func TestBecomesBasicLandTargetUntilSourceLeavesSurvivesPhasing(t *testing.T) {
 	}
 
 	g.PhaseIn(phased)
-	g.RemoveFromBattlefield(source)
+	g.PutPermanentIntoGraveyard(source)
 	if land.HasSubType("Forest") || !land.HasSubType("Mountain") {
 		t.Fatal("basic land type effect did not end when its source left the battlefield")
 	}

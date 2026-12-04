@@ -81,7 +81,7 @@ func TestGameClonePendingAbilityAliases(t *testing.T) {
 				t.Fatal("expected one pending trigger")
 			}
 			if removed {
-				g.RemoveFromBattlefield(host)
+				g.ExilePermanent(host)
 			}
 			branch := g.Clone()
 			pending := branch.triggers.pending[0].ability

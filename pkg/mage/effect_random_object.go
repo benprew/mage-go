@@ -5,102 +5,81 @@ import (
 	"uuid"
 )
 
-type applyToRandomPermanentEffect struct {
+type applyToRandomEffect struct {
 	effect Effect
-	filter ObjectFilter
+	label  string
+	pick   func(*EffectContext) uuid.UUID
+}
+
+func (e *applyToRandomEffect) Text() string {
+	return fmt.Sprintf("apply %s to %s", e.effect.Text(), e.label)
+}
+
+func (e *applyToRandomEffect) Properties() EffectProperties {
+	return e.effect.Properties()
+}
+
+func (e *applyToRandomEffect) Apply(ctx *EffectContext) error {
+	targetID := e.pick(ctx)
+	if targetID == uuid.Nil() {
+		return nil
+	}
+	return ctx.withIterationTargets([]uuid.UUID{targetID}, e.effect)
 }
 
 // ApplyToRandomPermanent creates an effect that applies effect to one random
 // battlefield permanent matching filter. It does nothing when none match.
 func ApplyToRandomPermanent(effect Effect, filter ObjectFilter) Effect {
-	return &applyToRandomPermanentEffect{effect: effect, filter: filter}
-}
-
-func (e *applyToRandomPermanentEffect) Text() string {
-	return fmt.Sprintf("apply %s to a random %s", e.effect.Text(), e.filter.Text())
-}
-func (e *applyToRandomPermanentEffect) Properties() EffectProperties {
-	return e.effect.Properties()
-}
-func (e *applyToRandomPermanentEffect) Apply(ctx *EffectContext) error {
-	permanent := ctx.Game.RandomPermanent(e.filter, ctx.abilityContext())
-	if permanent == nil {
-		return nil
+	return &applyToRandomEffect{
+		effect: effect,
+		label:  "a random " + filter.Text(),
+		pick: func(ctx *EffectContext) uuid.UUID {
+			if permanent := ctx.Game.RandomPermanent(filter, ctx.abilityContext()); permanent != nil {
+				return permanent.ID()
+			}
+			return uuid.Nil()
+		},
 	}
-	return ApplyEffect(ctx.Game, e.effect, ctx.SourceID, ctx.Controller, []uuid.UUID{permanent.ID()})
-}
-
-type applyToRandomSpellOrPermanentEffect struct {
-	effect Effect
 }
 
 // ApplyToRandomSpellOrPermanent creates an effect that applies effect to one
 // random spell on the stack or permanent on the battlefield. It does nothing
 // when neither kind of object exists.
 func ApplyToRandomSpellOrPermanent(effect Effect) Effect {
-	return &applyToRandomSpellOrPermanentEffect{effect: effect}
-}
-
-func (e *applyToRandomSpellOrPermanentEffect) Text() string {
-	return fmt.Sprintf("apply %s to a random spell or permanent", e.effect.Text())
-}
-func (e *applyToRandomSpellOrPermanentEffect) Properties() EffectProperties {
-	return e.effect.Properties()
-}
-func (e *applyToRandomSpellOrPermanentEffect) Apply(ctx *EffectContext) error {
-	targetID := ctx.Game.RandomSpellOrPermanent()
-	if targetID == uuid.Nil() {
-		return nil
+	return &applyToRandomEffect{
+		effect: effect,
+		label:  "a random spell or permanent",
+		pick: func(ctx *EffectContext) uuid.UUID {
+			return ctx.Game.RandomSpellOrPermanent()
+		},
 	}
-	return ApplyEffect(ctx.Game, e.effect, ctx.SourceID, ctx.Controller, []uuid.UUID{targetID})
-}
-
-type applyToRandomPlayerEffect struct {
-	effect Effect
 }
 
 // ApplyToRandomPlayer creates an effect that applies effect to one random
 // player. It does nothing when the game has no players.
 func ApplyToRandomPlayer(effect Effect) Effect {
-	return &applyToRandomPlayerEffect{effect: effect}
-}
-
-func (e *applyToRandomPlayerEffect) Text() string {
-	return fmt.Sprintf("apply %s to a random player", e.effect.Text())
-}
-func (e *applyToRandomPlayerEffect) Properties() EffectProperties {
-	return e.effect.Properties()
-}
-func (e *applyToRandomPlayerEffect) Apply(ctx *EffectContext) error {
-	player := ctx.Game.RandomPlayer()
-	if player == nil {
-		return nil
+	return &applyToRandomEffect{
+		effect: effect,
+		label:  "a random player",
+		pick: func(ctx *EffectContext) uuid.UUID {
+			if player := ctx.Game.RandomPlayer(); player != nil {
+				return player.PlayerID()
+			}
+			return uuid.Nil()
+		},
 	}
-	return ApplyEffect(ctx.Game, e.effect, ctx.SourceID, ctx.Controller, []uuid.UUID{player.PlayerID()})
-}
-
-type applyToRandomDamageTargetEffect struct {
-	effect Effect
 }
 
 // ApplyToRandomDamageTarget creates an effect that applies effect to one
 // random creature or player. It does nothing when no candidate exists.
 func ApplyToRandomDamageTarget(effect Effect) Effect {
-	return &applyToRandomDamageTargetEffect{effect: effect}
-}
-
-func (e *applyToRandomDamageTargetEffect) Text() string {
-	return fmt.Sprintf("apply %s to a random creature or player", e.effect.Text())
-}
-func (e *applyToRandomDamageTargetEffect) Properties() EffectProperties {
-	return e.effect.Properties()
-}
-func (e *applyToRandomDamageTargetEffect) Apply(ctx *EffectContext) error {
-	targetID := ctx.Game.RandomDamageTarget()
-	if targetID == uuid.Nil() {
-		return nil
+	return &applyToRandomEffect{
+		effect: effect,
+		label:  "a random creature or player",
+		pick: func(ctx *EffectContext) uuid.UUID {
+			return ctx.Game.RandomDamageTarget()
+		},
 	}
-	return ApplyEffect(ctx.Game, e.effect, ctx.SourceID, ctx.Controller, []uuid.UUID{targetID})
 }
 
 type setSourceChosenColorAtRandomEffect struct{}
@@ -142,5 +121,5 @@ func (*changeSourceToRandomColorEffect) Apply(ctx *EffectContext) error {
 	if ctx.Game.FindPermanent(ctx.SourceID) == nil {
 		return nil
 	}
-	return ApplyEffect(ctx.Game, ChangeColorEffect(ctx.Game.RandomColor()), ctx.SourceID, ctx.Controller, []uuid.UUID{ctx.SourceID})
+	return ctx.withIterationTargets([]uuid.UUID{ctx.SourceID}, ChangeColorEffect(ctx.Game.RandomColor()))
 }

@@ -29,8 +29,9 @@ func TestSharedAbilityActivationCountsUseSourceIncarnation(t *testing.T) {
 	if !ability.CanActivate(AbilityContext{SourceID: b.ID(), Controller: owner}, g) {
 		t.Fatal("branch changed original activation count")
 	}
-	g.RemoveFromBattlefield(a)
-	a = g.PutOnBattlefield(a.Card, owner)
+	g.ExilePermanent(a)
+	card, _ := g.RemoveFromExile(a.ID())
+	a = g.PutOnBattlefield(card, owner)
 	if !ability.CanActivate(AbilityContext{SourceID: a.ID(), Controller: owner}, g) {
 		t.Fatal("new incarnation retained activation count")
 	}
@@ -83,7 +84,7 @@ func TestGrantedActivationLimitSurvivesAnotherGrantLeaving(t *testing.T) {
 	if err := g.ActivateAbilityByIndex(owner, host.ID(), 1, nil); err != nil {
 		t.Fatal(err)
 	}
-	g.RemoveFromBattlefield(first)
+	g.ExilePermanent(first)
 	if err := g.ActivateAbilityByIndex(owner, host.ID(), 0, nil); err == nil {
 		t.Fatal("remaining grant lost its activation count")
 	}

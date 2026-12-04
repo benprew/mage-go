@@ -34,8 +34,9 @@ func TestPermanentAbilityLifetimeIsolation(t *testing.T) {
 	if card.Power() != 0 {
 		t.Fatal("LKI changed live card")
 	}
-	g.RemoveFromBattlefield(p)
-	returned := g.PutOnBattlefield(card, owner)
+	g.ExilePermanent(p)
+	exiled, _ := g.RemoveFromExile(card.ID())
+	returned := g.PutOnBattlefield(exiled, owner)
 	if err := g.ActivateAbilityByIndex(owner, returned.ID(), 0, nil); err != nil {
 		t.Fatal("new incarnation retained count:", err)
 	}

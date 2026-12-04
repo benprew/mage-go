@@ -1203,7 +1203,13 @@ func applyBecomesBasicLand(g *Game, target *Permanent, subtypes []string) {
 // until the effect's source changes zones. It remains active while the source
 // is phased out because phasing is not a zone change.
 func BecomesBasicLandTargetUntilSourceLeaves(targetID uuid.UUID, subtypes ...string) ContinuousEffect {
-	return BecomesBasicLandTargetEffect(targetID, Indefinite, subtypes...)
+	validateBasicLandSubtypes("BecomesBasicLandTargetUntilSourceLeaves", subtypes)
+	return TargetEffectWhen(LayerType, Indefinite, targetID, func(g *Game, target *Permanent) error {
+		applyBecomesBasicLand(g, target, subtypes)
+		return nil
+	}, func(g *Game, sourceID uuid.UUID) bool {
+		return g.FindPermanentIncludingPhased(sourceID) != nil
+	})
 }
 
 func isLandSubtype(subtype string) bool {
@@ -1477,7 +1483,7 @@ func AnimateTargetLand(targetID uuid.UUID, opts AnimateLandOptions, duration Dur
 // the time the ETB effect resolves.
 func AnimateLandWhileSourceOnBattlefield(targetID uuid.UUID, opts AnimateLandOptions) ContinuousEffect {
 	return FuncContinuousEffect(LayerType, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
-		target := g.FindPermanent(targetID)
+		target := g.MutablePermanent(targetID)
 		if target == nil {
 			return nil
 		}
@@ -1716,10 +1722,12 @@ func BodyguardContinuous() ContinuousEffect {
 		if src == nil {
 			return nil
 		}
-		g.effects.AddCycleReplacement(&bodyguardReplacement{
+		g.effects.AddCycleReplacement(&playerToCreatureRedirectReplacement{
 			sourceID:        sourceID,
 			controllerID:    src.ControllerID(),
-			bodyguardPermID: src.ID(),
+			redirectPermID:  src.ID(),
+			combatOnly:      true,
+			requireUntapped: true,
 		})
 		return nil
 	}, SourceUntapped)
@@ -1734,7 +1742,7 @@ func PersonalIncarnationRedirect() ContinuousEffect {
 		if src == nil {
 			return nil
 		}
-		g.effects.AddCycleReplacement(&playerDamageRedirectReplacement{
+		g.effects.AddCycleReplacement(&playerToCreatureRedirectReplacement{
 			sourceID:       sourceID,
 			controllerID:   src.ControllerID(),
 			redirectPermID: src.ID(),

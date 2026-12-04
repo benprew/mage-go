@@ -1226,12 +1226,7 @@ func registerCreatures() {
 						if chosen == nil || chosen.ID() == sourceID {
 							return nil
 						}
-						owner := g.GetPlayer(chosen.Card.Owner())
-						if owner == nil {
-							return nil
-						}
-						g.RemoveFromBattlefield(chosen)
-						owner.AddToHand(chosen.Card)
+						g.BouncePermanentToHand(chosen)
 						return nil
 					},
 				),

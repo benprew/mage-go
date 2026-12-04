@@ -388,10 +388,7 @@ func (e *PreventDamageEffect) Text() string {
 	} else if isSourceSelector(e.selector) {
 		object = "source"
 	}
-	if _, ok := e.amount.(xValue); ok {
-		return "Prevent the next X damage to " + object
-	}
-	return fmt.Sprintf("Prevent the next %d damage to %s", e.amount.Resolve(NewEffectContext(nil, uuid.Nil(), uuid.Nil(), nil)), object)
+	return fmt.Sprintf("Prevent the next %s damage to %s", e.amount.Text(), object)
 }
 func (e *PreventDamageEffect) Properties() EffectProperties {
 	return EffectProperties{Outcome: OutcomeBenefit}

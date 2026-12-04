@@ -63,36 +63,23 @@ type preventionShieldReplacement struct {
 	remaining int
 }
 
-func (r *preventionShieldReplacement) Matches(a Action, g GameReader) bool {
-	switch act := a.(type) {
-	case *DamageToPlayerAction:
-		return act.PlayerID() == r.targetID
-	case *DamageToCreatureAction:
-		return act.PermanentID() == r.targetID
-	}
-	return false
+func (r *preventionShieldReplacement) Matches(a Action, _ GameReader) bool {
+	act, ok := a.(DamageAction)
+	return ok && act.TargetID() == r.targetID
 }
 
-func (r *preventionShieldReplacement) Replace(a Action, g *Game) Action {
-	switch act := a.(type) {
-	case *DamageToPlayerAction:
-		prevented := min(act.Amount(), r.remaining)
-		r.remaining -= prevented
-		newAmount := act.Amount() - prevented
-		if newAmount <= 0 {
-			return nil
-		}
-		return act.WithAmount(newAmount)
-	case *DamageToCreatureAction:
-		prevented := min(act.Amount(), r.remaining)
-		r.remaining -= prevented
-		newAmount := act.Amount() - prevented
-		if newAmount <= 0 {
-			return nil
-		}
-		return act.WithAmount(newAmount)
+func (r *preventionShieldReplacement) Replace(a Action, _ *Game) Action {
+	act, ok := a.(DamageAction)
+	if !ok {
+		return a
 	}
-	return a
+	prevented := min(act.Amount(), r.remaining)
+	r.remaining -= prevented
+	newAmount := act.Amount() - prevented
+	if newAmount <= 0 {
+		return nil
+	}
+	return act.WithDamageAmount(newAmount)
 }
 
 func (r *preventionShieldReplacement) IsActive(_ GameReader) bool {
@@ -172,13 +159,8 @@ type fogReplacement struct {
 }
 
 func (r *fogReplacement) Matches(a Action, _ GameReader) bool {
-	switch act := a.(type) {
-	case *DamageToPlayerAction:
-		return act.IsCombatDamage()
-	case *DamageToCreatureAction:
-		return act.IsCombatDamage()
-	}
-	return false
+	act, ok := a.(DamageAction)
+	return ok && act.IsCombatDamage()
 }
 
 func (r *fogReplacement) Replace(a Action, g *Game) Action {
@@ -420,7 +402,7 @@ func (r *reverseDamageReplacement) Replace(a Action, g *Game) Action {
 	act := a.(*DamageToPlayerAction)
 	p := g.GetPlayer(r.playerID)
 	if p != nil {
-		p.GainLife(act.Amount())
+		g.PlayerGainLife(p, act.Amount())
 	}
 	r.consumed = true
 	return nil
@@ -435,118 +417,71 @@ func (r *reverseDamageReplacement) Clone() ReplacementEffect {
 	return &c
 }
 
+func (*reverseDamageReplacement) IsPreventionEffect() bool { return true }
+
 // ---------------------------------------------------------------------------
-// 8. Bodyguard: redirect unblocked combat damage to a creature (Veteran Bodyguard)
+// 8. Player-to-creature damage redirect (Bodyguard, Personal Incarnation,
+//    Martyrs of Korlis, Shimian Night Stalker)
 // ---------------------------------------------------------------------------
 
-type bodyguardReplacement struct {
+type playerToCreatureRedirectReplacement struct {
 	replacementBase
-	controllerID    uuid.UUID
-	bodyguardPermID uuid.UUID
+	controllerID    uuid.UUID // optional: if non-nil, only redirect damage to this player
+	redirectPermID  uuid.UUID
+	attackerID      uuid.UUID // optional: if non-nil, only redirect damage from this source
+	combatOnly      bool
+	requireUntapped bool
+	artifactOnly    bool
 }
 
-func (r *bodyguardReplacement) Matches(a Action, g GameReader) bool {
+func (r *playerToCreatureRedirectReplacement) Matches(a Action, g GameReader) bool {
 	act, ok := a.(*DamageToPlayerAction)
 	if !ok {
 		return false
 	}
-	if !act.IsCombatDamage() || act.PlayerID() != r.controllerID {
+	if r.controllerID != uuid.Nil() && act.PlayerID() != r.controllerID {
 		return false
 	}
-	bg := g.FindPermanent(r.bodyguardPermID)
-	return bg != nil && !bg.Tapped
-}
-
-func (r *bodyguardReplacement) Replace(a Action, g *Game) Action {
-	act := a.(*DamageToPlayerAction)
-	return NewDamageToCreatureAction(act.ActionSource(), r.bodyguardPermID, act.Amount(), act.IsCombatDamage())
-}
-
-func (r *bodyguardReplacement) IsActive(g GameReader) bool {
-	return g.FindPermanent(r.bodyguardPermID) != nil
-}
-
-func (r *bodyguardReplacement) Clone() ReplacementEffect {
-	c := *r
-	return &c
-}
-
-// ---------------------------------------------------------------------------
-// 9. Player damage redirect: redirect all damage to a creature (Personal Incarnation)
-// ---------------------------------------------------------------------------
-
-type playerDamageRedirectReplacement struct {
-	replacementBase
-	controllerID   uuid.UUID
-	redirectPermID uuid.UUID
-}
-
-func (r *playerDamageRedirectReplacement) Matches(a Action, g GameReader) bool {
-	act, ok := a.(*DamageToPlayerAction)
-	if !ok {
+	if r.combatOnly && !act.IsCombatDamage() {
 		return false
 	}
-	if act.PlayerID() != r.controllerID {
+	if r.attackerID != uuid.Nil() && act.ActionSource() != r.attackerID {
 		return false
 	}
-	return g.FindPermanent(r.redirectPermID) != nil
+	if r.artifactOnly {
+		sourceCard := g.FindCardAnywhere(act.ActionSource())
+		if sourceCard == nil || !sourceCard.HasType(TypeArtifact) {
+			return false
+		}
+	}
+	target := g.FindPermanent(r.redirectPermID)
+	if target == nil {
+		return false
+	}
+	if r.requireUntapped && target.Tapped {
+		return false
+	}
+	return true
 }
 
-func (r *playerDamageRedirectReplacement) Replace(a Action, g *Game) Action {
+func (r *playerToCreatureRedirectReplacement) Replace(a Action, _ *Game) Action {
 	act := a.(*DamageToPlayerAction)
 	return NewDamageToCreatureAction(act.ActionSource(), r.redirectPermID, act.Amount(), act.IsCombatDamage())
 }
 
-func (r *playerDamageRedirectReplacement) IsActive(g GameReader) bool {
+func (r *playerToCreatureRedirectReplacement) IsActive(g GameReader) bool {
 	return g.FindPermanent(r.redirectPermID) != nil
 }
 
-func (r *playerDamageRedirectReplacement) Clone() ReplacementEffect {
+func (r *playerToCreatureRedirectReplacement) Clone() ReplacementEffect {
 	c := *r
 	return &c
 }
 
-// ---------------------------------------------------------------------------
-// 10. Artifact damage redirect: redirect artifact damage to a creature (Martyrs of Korlis)
-// ---------------------------------------------------------------------------
-
-type artifactDamageRedirectReplacement struct {
-	replacementBase
-	controllerID   uuid.UUID
-	redirectPermID uuid.UUID
-}
-
-func (r *artifactDamageRedirectReplacement) Matches(a Action, g GameReader) bool {
-	act, ok := a.(*DamageToPlayerAction)
-	if !ok {
-		return false
-	}
-	if act.PlayerID() != r.controllerID {
-		return false
-	}
-	sourceCard := g.FindCardAnywhere(act.ActionSource())
-	if sourceCard == nil {
-		return false
-	}
-	return sourceCard.HasType(TypeArtifact)
-}
-
-func (r *artifactDamageRedirectReplacement) Replace(a Action, g *Game) Action {
-	act := a.(*DamageToPlayerAction)
-	return NewDamageToCreatureAction(act.ActionSource(), r.redirectPermID, act.Amount(), act.IsCombatDamage())
-}
-
-func (r *artifactDamageRedirectReplacement) IsActive(g GameReader) bool {
-	return g.FindPermanent(r.redirectPermID) != nil
-}
-
-func (r *artifactDamageRedirectReplacement) Clone() ReplacementEffect {
-	c := *r
-	return &c
-}
+func (*playerToCreatureRedirectReplacement) IsDamageRedirectEffect() bool { return true }
 
 // ---------------------------------------------------------------------------
-// 11. Creature damage redirect: redirect creature damage to a player (Jade Monolith)
+// 9. Creature damage redirect: redirect creature damage to a player (Jade Monolith)
 // ---------------------------------------------------------------------------
 
 type creatureDamageRedirectReplacement struct {
@@ -579,37 +514,7 @@ func (r *creatureDamageRedirectReplacement) Clone() ReplacementEffect {
 	return &c
 }
 
-// ---------------------------------------------------------------------------
-// 12. Attacker damage redirect: redirect damage from specific attacker to absorber (Shimian Night Stalker)
-// ---------------------------------------------------------------------------
-
-type attackerDamageRedirectReplacement struct {
-	replacementBase
-	attackerID     uuid.UUID
-	absorberPermID uuid.UUID
-}
-
-func (r *attackerDamageRedirectReplacement) Matches(a Action, g GameReader) bool {
-	act, ok := a.(*DamageToPlayerAction)
-	if !ok {
-		return false
-	}
-	return act.ActionSource() == r.attackerID
-}
-
-func (r *attackerDamageRedirectReplacement) Replace(a Action, g *Game) Action {
-	act := a.(*DamageToPlayerAction)
-	return NewDamageToCreatureAction(act.ActionSource(), r.absorberPermID, act.Amount(), act.IsCombatDamage())
-}
-
-func (r *attackerDamageRedirectReplacement) IsActive(g GameReader) bool {
-	return g.FindPermanent(r.absorberPermID) != nil
-}
-
-func (r *attackerDamageRedirectReplacement) Clone() ReplacementEffect {
-	c := *r
-	return &c
-}
+func (*creatureDamageRedirectReplacement) IsDamageRedirectEffect() bool { return true }
 
 // ---------------------------------------------------------------------------
 // 13. Lich life gain: draw cards instead of gaining life
@@ -724,79 +629,37 @@ func (r *skipDrawReplacement) Clone() ReplacementEffect {
 }
 
 // ---------------------------------------------------------------------------
-// 16. Island Sanctuary: optional skip-draw with sanctuary protection
+// 16. Optional normal-draw replacement (Island Sanctuary, Fasting)
 // ---------------------------------------------------------------------------
 
-type islandSanctuaryReplacement struct {
+type optionalNormalDrawReplacement struct {
 	replacementBase
-	playerID uuid.UUID
+	playerID  uuid.UUID
+	prompt    string
+	onReplace func(g *Game, p Player)
 }
 
-func (r *islandSanctuaryReplacement) Matches(a Action, _ GameReader) bool {
+func (r *optionalNormalDrawReplacement) Matches(a Action, _ GameReader) bool {
 	act, ok := a.(*DrawCardAction)
-	if !ok {
-		return false
-	}
-	// IsNormalDraw is set only for the active player's draw-step draw, so
-	// matching on it + playerID covers Oracle's "during your draw step" gate.
-	return act.IsNormalDraw() && act.PlayerID() == r.playerID
+	return ok && act.IsNormalDraw() && act.PlayerID() == r.playerID
 }
 
-func (r *islandSanctuaryReplacement) Replace(a Action, g *Game) Action {
+func (r *optionalNormalDrawReplacement) Replace(a Action, g *Game) Action {
 	p := g.GetPlayer(r.playerID)
-	if p == nil {
+	if p == nil || !p.ChooseMayAbility(r.prompt) {
 		return a
 	}
-	if !p.ChooseMayAbility("skip your draw to activate Island Sanctuary") {
-		return a
+	if r.onReplace != nil {
+		r.onReplace(g, p)
 	}
-	g.SetSanctuaryActive(r.playerID)
 	return nil
 }
 
-func (r *islandSanctuaryReplacement) IsActive(g GameReader) bool {
+func (r *optionalNormalDrawReplacement) IsActive(g GameReader) bool {
 	return g.FindPermanent(r.sourceID) != nil
 }
 
-func (r *islandSanctuaryReplacement) Clone() ReplacementEffect {
-	c := *r
-	return &c
-}
-
-// ---------------------------------------------------------------------------
-// Fasting: optional skip-draw to gain 2 life
-// ---------------------------------------------------------------------------
-
-type fastingReplacement struct {
-	replacementBase
-	playerID uuid.UUID
-}
-
-func (r *fastingReplacement) Matches(a Action, _ GameReader) bool {
-	act, ok := a.(*DrawCardAction)
-	if !ok {
-		return false
-	}
-	return act.IsNormalDraw() && act.PlayerID() == r.playerID
-}
-
-func (r *fastingReplacement) Replace(a Action, g *Game) Action {
-	p := g.GetPlayer(r.playerID)
-	if p == nil {
-		return a
-	}
-	if !p.ChooseMayAbility("skip your draw step to gain 2 life") {
-		return a
-	}
-	g.PlayerGainLife(p, 2)
-	return nil
-}
-
-func (r *fastingReplacement) IsActive(g GameReader) bool {
-	return g.FindPermanent(r.sourceID) != nil
-}
-
-func (r *fastingReplacement) Clone() ReplacementEffect {
+func (r *optionalNormalDrawReplacement) Clone() ReplacementEffect {
 	c := *r
 	return &c
 }
@@ -1035,6 +898,11 @@ func (*counterDamagePreventionReplacement) IsPreventionEffect() bool { return tr
 // The affected player can choose these with other applicable replacements.
 type PreventionEffect interface {
 	IsPreventionEffect() bool
+}
+
+// DamageRedirectEffect identifies effects that redirect damage to another target.
+type DamageRedirectEffect interface {
+	IsDamageRedirectEffect() bool
 }
 
 func (*preventionShieldReplacement) IsPreventionEffect() bool           { return true }

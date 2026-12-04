@@ -53,7 +53,7 @@ func TestCopyEffectUpdateAndLeave(t *testing.T) {
 	if source.Name() != "First" || !source.HasKeyword(Flying) {
 		t.Fatal("branch update changed original game")
 	}
-	branch.RemoveFromBattlefield(copied)
+	branch.PutPermanentIntoGraveyard(copied)
 	if copied.Card.Name() != "Original" || copied.Card.Power() != 0 {
 		t.Fatal("copy survived zone change")
 	}

@@ -32,10 +32,8 @@ var (
 	IsPlaneswalker = ObjectHasType(TypePlaneswalker)
 )
 
-// IsLegendary tests the printed supertype of the card that represents a permanent.
-var IsLegendary = LivePermanentFilter("legendary", func(p *Permanent, _ GameReader) bool {
-	return p.Card.HasSuperType(SuperLegendary)
-})
+// IsLegendary tests the legendary supertype across cards, permanents, and LKI.
+var IsLegendary = ObjectHasSuperType(SuperLegendary)
 
 // ControlledBy tests the controller against the given player.
 func ControlledBy(playerID uuid.UUID) ObjectFilter {

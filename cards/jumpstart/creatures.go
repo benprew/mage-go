@@ -3172,13 +3172,7 @@ func registerCreatures() {
 						if perm == nil {
 							return nil
 						}
-						owner := g.GetPlayer(perm.Card.Owner())
-						card := perm.Card
-						g.RemoveFromBattlefield(perm)
-						if owner != nil {
-							owner.AddToLibrary(card)
-							owner.ShuffleLibrary()
-						}
+						g.ShufflePermanentIntoLibrary(perm)
 						return nil
 					},
 				), false,
@@ -3286,13 +3280,7 @@ func registerCreatures() {
 					if perm == nil {
 						return nil
 					}
-					owner := g.GetPlayer(perm.Card.Owner())
-					card := perm.Card
-					g.RemoveFromBattlefield(perm)
-					if owner != nil {
-						owner.AddToLibrary(card)
-						owner.ShuffleLibrary()
-					}
+					g.ShufflePermanentIntoLibrary(perm)
 					return nil
 				},
 			))),
@@ -4767,17 +4755,15 @@ func registerCreatures() {
 					if perm == nil {
 						return nil
 					}
-					card := perm.Card
-					ownerID := card.Owner()
+					ownerID := perm.Card.Owner()
 					if ownerID == uuid.Nil() {
 						ownerID = perm.ControllerID()
 					}
-					g.RemoveFromBattlefield(perm)
+					g.BouncePermanentToHand(perm)
 					ownerP := g.GetPlayer(ownerID)
 					if ownerP == nil {
 						return nil
 					}
-					ownerP.AddToHand(card)
 					chosen := ownerP.ChooseCardsFromHand(1, "discard", g)
 					for _, c := range chosen {
 						ownerP.DiscardCard(c.ID())
@@ -4892,15 +4878,7 @@ func registerCreatures() {
 					if chosen == nil {
 						return nil
 					}
-					card := chosen.Card
-					ownerID := card.Owner()
-					if ownerID == uuid.Nil() {
-						ownerID = chosen.ControllerID()
-					}
-					g.RemoveFromBattlefield(chosen)
-					if owner := g.GetPlayer(ownerID); owner != nil {
-						owner.AddToHand(card)
-					}
+					g.BouncePermanentToHand(chosen)
 					return nil
 				},
 			), false)),

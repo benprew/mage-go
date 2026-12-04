@@ -164,6 +164,12 @@ func (g *Game) castCardFromZoneOptsWithCosts(playerID, cardID uuid.UUID, zone Zo
 	if card.HasType(TypeLand) {
 		return fmt.Errorf("can't cast a land")
 	}
+	if g.effects.Rules.IsCardExpansionBlocked(card.Name()) {
+		return fmt.Errorf("can't cast %s: blocked by expansion restriction", card.Name())
+	}
+	if g.effects.Rules.PlayerCantCastSpells(playerID) {
+		return fmt.Errorf("can't cast %s: a continuous effect prevents this player from casting spells", card.Name())
+	}
 
 	var mana ManaCost
 	if alternateMC != nil {
@@ -302,9 +308,7 @@ func (r *exileInsteadOfGraveyardReplacement) Replace(a Action, g *Game) Action {
 	if perm == nil {
 		return nil
 	}
-	card := perm.Card
-	g.RemoveFromBattlefield(perm)
-	g.ExileCard(card, r.sourceID)
+	g.ExilePermanentBy(perm, r.sourceID)
 	return nil
 }
 

@@ -751,7 +751,7 @@ func TestCloneGameRules(t *testing.T) {
 	g := NewGame(pA, pB)
 
 	g.effects.Rules.SetChannelActive(pA.PlayerID())
-	g.effects.Rules.SetMinimumLife(pA.PlayerID())
+	g.effects.Rules.SetDeepWaterActive(pA.PlayerID())
 	g.effects.Rules.LandUntapMax = 2
 	g.effects.Rules.UnlimitedLandPlays = true
 	g.effects.Rules.SpellCostIncreases[Red] = 1
@@ -762,8 +762,8 @@ func TestCloneGameRules(t *testing.T) {
 	if !c.effects.Rules.IsChannelActive(pA.PlayerID()) {
 		t.Error("ChannelActive should be copied")
 	}
-	if !c.effects.Rules.IsMinimumLifeActive(pA.PlayerID()) {
-		t.Error("MinimumLife should be copied")
+	if !c.effects.Rules.IsDeepWaterActive(pA.PlayerID()) {
+		t.Error("DeepWaterActive should be copied")
 	}
 	if c.effects.Rules.LandUntapMax != 2 {
 		t.Errorf("LandUntapMax: got %d, want 2", c.effects.Rules.LandUntapMax)

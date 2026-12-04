@@ -1898,9 +1898,7 @@ func registerSpells() {
 						kept := you.ChoosePermanent(landPerms, "put up to one land onto the battlefield tapped", g)
 						for _, perm := range landPerms {
 							if kept == nil || perm.ID() != kept.ID() {
-								// Return unchosen lands to target's graveyard.
-								g.RemoveFromBattlefield(perm)
-								target.AddToGraveyard(perm.Card)
+								g.PutPermanentIntoGraveyard(perm)
 							}
 						}
 						return nil
@@ -2649,24 +2647,8 @@ func registerSpells() {
 						if ownerPlayer == nil {
 							return nil
 						}
-						permID := perm.ID()
-						permController := perm.ControllerID()
 						choice := ownerPlayer.ChooseMode([]string{"top", "bottom"}, "put "+card.Name()+" on top or bottom of your library")
-						g.RemoveFromBattlefield(perm)
-						if choice == 0 {
-							// top of library
-							ownerPlayer.SetLibrary(append([]*Card{card}, ownerPlayer.Library()...))
-						} else {
-							// bottom of library
-							ownerPlayer.SetLibrary(append(ownerPlayer.Library(), card))
-						}
-						g.FireEvent(GameEvent{
-							Type:     EvtZoneChange,
-							SourceID: permID,
-							PlayerID: permController,
-							FromZone: ZoneBattlefield,
-							ToZone:   ZoneLibrary,
-						})
+						g.PutPermanentIntoLibrary(perm, choice != 0)
 						return nil
 					},
 				),

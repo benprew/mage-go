@@ -1,6 +1,7 @@
 package mage
 
 import (
+	"strconv"
 	"strings"
 	"uuid"
 
@@ -309,7 +310,7 @@ func TargetMustBeBlockedIfAble(targetID uuid.UUID, duration Duration) Continuous
 // "you control"). Used by Champion of Lambholt: "Creatures with power less
 // than ~'s power can't block creatures you control."
 func PreventBlockByPowerLessThanSource(blockerFilter ObjectFilter) ContinuousEffect {
-	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+	return FuncContinuousEffect(layerPostPT, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
 		src := g.FindPermanent(sourceID)
 		if src == nil {
 			return nil
@@ -347,90 +348,45 @@ func PreventBlockByPowerLessThanSource(blockerFilter ObjectFilter) ContinuousEff
 // Used by Goblin Goon: "Goblin Goon can't attack if defending player controls
 // as many or more creatures than you do." (Goblin Goon's exact text is
 // "more"; this constructor expresses the more-strict variant.)
+func revokeCombatAttrByCountComparison(filter ObjectFilter, attr Attr, allowEqual bool) ContinuousEffect {
+	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		src := g.FindPermanent(sourceID)
+		if src == nil {
+			return nil
+		}
+		opp := g.GetOpponent(src.ControllerID())
+		if opp == nil {
+			return nil
+		}
+		ability := AbilityContext{SourceID: sourceID, Controller: src.ControllerID()}
+		mine := g.CountBattlefield(And(ControlledBy(ability.Controller), filter), ability)
+		theirs := g.CountBattlefield(And(ControlledBy(opp.PlayerID()), filter), ability)
+		if theirs > mine || (allowEqual && theirs == mine) {
+			g.effects.RevokeAttr(sourceID, attr)
+		}
+		return nil
+	})
+}
+
+// PreventAttackingIfDefenderControlsMore revokes AttrCanAttack from the source
+// while the defending player controls strictly more matching permanents than
+// the source's controller does.
 func PreventAttackingIfDefenderControlsMore(filter ObjectFilter) ContinuousEffect {
-	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
-		src := g.FindPermanent(sourceID)
-		if src == nil {
-			return nil
-		}
-		ability := AbilityContext{SourceID: sourceID, Controller: src.ControllerID()}
-		mine := g.CountBattlefield(And(ControlledBy(ability.Controller), filter), ability)
-		other := g.NonActivePlayerObj()
-		// Source's defender (the opposing player from the source controller's POV).
-		var defID uuid.UUID
-		for _, pl := range g.players {
-			if pl.PlayerID() != src.ControllerID() {
-				defID = pl.PlayerID()
-				break
-			}
-		}
-		_ = other
-		theirs := g.CountBattlefield(And(ControlledBy(defID), filter), ability)
-		if theirs > mine {
-			g.effects.RevokeAttr(sourceID, AttrCanAttack)
-		}
-		return nil
-	})
+	return revokeCombatAttrByCountComparison(filter, AttrCanAttack, false)
 }
 
-// PreventAttackingIfDefenderControlsAsManyOrMore is the strict variant of
-// PreventAttackingIfDefenderControlsMore. It revokes AttrCanAttack from
-// the source unless the source's controller controls strictly more
-// permanents matching filter than the defending player does. Used by
-// Goblin Goon: "Goblin Goon can't attack unless you control more
-// creatures than defending player." (Equality also revokes; Oracle
-// requires "more" from your side.)
+// PreventAttackingIfDefenderControlsAsManyOrMore revokes AttrCanAttack from
+// the source unless the source's controller controls strictly more matching
+// permanents than the defending player does.
 func PreventAttackingIfDefenderControlsAsManyOrMore(filter ObjectFilter) ContinuousEffect {
-	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
-		src := g.FindPermanent(sourceID)
-		if src == nil {
-			return nil
-		}
-		ability := AbilityContext{SourceID: sourceID, Controller: src.ControllerID()}
-		mine := g.CountBattlefield(And(ControlledBy(ability.Controller), filter), ability)
-		var defID uuid.UUID
-		for _, pl := range g.players {
-			if pl.PlayerID() != src.ControllerID() {
-				defID = pl.PlayerID()
-				break
-			}
-		}
-		theirs := g.CountBattlefield(And(ControlledBy(defID), filter), ability)
-		if mine <= theirs {
-			g.effects.RevokeAttr(sourceID, AttrCanAttack)
-		}
-		return nil
-	})
+	return revokeCombatAttrByCountComparison(filter, AttrCanAttack, true)
 }
 
-// PreventBlockingIfAttackerControlsAsManyOrMore is the block-side analogue
-// of PreventAttackingIfDefenderControlsAsManyOrMore. It revokes
-// AttrCanBlock from the source unless the source's controller controls
-// strictly more permanents matching filter than the attacking player
-// does. Used by Goblin Goon: "Goblin Goon can't block unless you
-// control more creatures than attacking player." Treats the opposing
-// 2-player seat as the attacking-player.
+// PreventBlockingIfAttackerControlsAsManyOrMore revokes AttrCanBlock from the
+// source unless the source's controller controls strictly more matching
+// permanents than the attacking player does.
 func PreventBlockingIfAttackerControlsAsManyOrMore(filter ObjectFilter) ContinuousEffect {
-	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
-		src := g.FindPermanent(sourceID)
-		if src == nil {
-			return nil
-		}
-		ability := AbilityContext{SourceID: sourceID, Controller: src.ControllerID()}
-		mine := g.CountBattlefield(And(ControlledBy(ability.Controller), filter), ability)
-		var attID uuid.UUID
-		for _, pl := range g.players {
-			if pl.PlayerID() != src.ControllerID() {
-				attID = pl.PlayerID()
-				break
-			}
-		}
-		theirs := g.CountBattlefield(And(ControlledBy(attID), filter), ability)
-		if mine <= theirs {
-			g.effects.RevokeAttr(sourceID, AttrCanBlock)
-		}
-		return nil
-	})
+	return revokeCombatAttrByCountComparison(filter, AttrCanBlock, true)
 }
 
 // PowerLessOrEqual returns a ObjectFilter matching creatures whose current
@@ -438,7 +394,7 @@ func PreventBlockingIfAttackerControlsAsManyOrMore(filter ObjectFilter) Continuo
 // less" (Ghirapur Guide).
 func PowerLessOrEqual(n int) ObjectFilter {
 	filter := And(IsCreature, HasPowerLTE(n))
-	filter.label = "power " + itoa(n) + " or less"
+	filter.label = "power " + strconv.Itoa(n) + " or less"
 	return filter
 }
 
@@ -446,31 +402,7 @@ func PowerLessOrEqual(n int) ObjectFilter {
 // power is > n. The natural complement for "can't be blocked except by
 // creatures with power N+1 or greater" expressions.
 func PowerGreaterThan(n int) ObjectFilter {
-	return CharacteristicFilter("power greater than "+itoa(n), func(o ObjectView, _ GameReader) bool {
+	return CharacteristicFilter("power greater than "+strconv.Itoa(n), func(o ObjectView, _ GameReader) bool {
 		return o.ViewHasType(TypeCreature) && o.ViewPower() > n
 	})
-}
-
-// itoa converts a small int to a decimal string without importing strconv
-// into this hot-path file. Handles negatives.
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	var buf [20]byte
-	i := len(buf)
-	for n > 0 {
-		i--
-		buf[i] = byte('0' + n%10)
-		n /= 10
-	}
-	if neg {
-		i--
-		buf[i] = '-'
-	}
-	return string(buf[i:])
 }

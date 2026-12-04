@@ -1,64 +1,90 @@
 package mage
 
-import "uuid"
+import (
+	"uuid"
+
+	. "github.com/benprew/mage-go/pkg/mage/core"
+)
 
 // LifeGainModifierFn rewrites the proposed life-gain amount for a given
-// gaining player. Multiple modifiers compose in registration order.
+// gaining player.
 type LifeGainModifierFn func(g *Game, gainingPlayerID uuid.UUID, amount int) int
 
-// lifeGainModifierEntry pairs a life-gain modifier with its source
-// permanent. Entries whose source has left the battlefield are skipped
-// during ApplyLifeGainModifiers.
-type lifeGainModifierEntry struct {
-	sourceID uuid.UUID
-	fn       LifeGainModifierFn
+type lifeGainModifierReplacement struct {
+	replacementBase
+	fn LifeGainModifierFn
 }
 
-// AddLifeGainModifier registers a life-gain-amount modifier scoped to the
-// given source permanent. Each modifier is applied (in registration
-// order) when the engine resolves a life-gain — see
-// ApplyLifeGainModifiers. Auto-cleared whenever the source permanent
-// leaves the battlefield.
-//
-// Example: Rhox Faithmender — "If you would gain life, you gain twice
-// that much life instead." The card registers a modifier that, when the
-// gaining player is the source's controller, returns 2*amount.
+func (r *lifeGainModifierReplacement) Matches(a Action, g GameReader) bool {
+	act, ok := a.(*LifeGainAction)
+	if !ok || act.Amount() <= 0 || r.fn == nil {
+		return false
+	}
+	game, ok := g.(*Game)
+	if !ok {
+		return false
+	}
+	return r.fn(game, act.PlayerID(), act.Amount()) != act.Amount()
+}
+
+func (r *lifeGainModifierReplacement) Replace(a Action, g *Game) Action {
+	act := a.(*LifeGainAction)
+	next := r.fn(g, act.PlayerID(), act.Amount())
+	if next <= 0 {
+		return nil
+	}
+	return act.WithAmount(next)
+}
+
+func (r *lifeGainModifierReplacement) IsActive(g GameReader) bool {
+	return g.FindPermanent(r.sourceID) != nil
+}
+
+func (r *lifeGainModifierReplacement) Clone() ReplacementEffect {
+	cp := *r
+	return &cp
+}
+
+// AddLifeGainModifier registers a life-gain-amount replacement scoped to the
+// given source permanent. It clears when the source leaves the battlefield.
 func (g *Game) AddLifeGainModifier(sourceID uuid.UUID, fn LifeGainModifierFn) {
-	g.lifeGainModifiers = append(g.lifeGainModifiers, lifeGainModifierEntry{sourceID: sourceID, fn: fn})
+	if fn == nil {
+		return
+	}
+	g.effects.AddReplacement(&lifeGainModifierReplacement{
+		sourceID: sourceID,
+		duration: WhileOnBattlefield,
+		fn:       fn,
+	})
 }
 
 // LifeGainModifierFactory builds a per-instance LifeGainModifierFn given the
-// source permanent's ID and controller (captured at ETB time). Used by
-// WithLifeGainReplacement so cards can express "your" / "an opponent's"
-// scoping without re-implementing the ETB+register boilerplate.
+// source permanent's ID and current controller.
 type LifeGainModifierFactory func(sourceID, controllerID uuid.UUID) LifeGainModifierFn
 
-// WithLifeGainReplacement registers a life-gain replacement on this permanent
-// at ETB. The factory captures the source/controller so card text like "If
-// you would gain life..." (Rhox Faithmender) and "If an opponent would gain
-// life..." can be expressed without per-card FuncEffect boilerplate. The
-// modifier auto-clears when the permanent leaves the battlefield (see
-// ApplyLifeGainModifiers). Per CR 614.6 multiple replacements stack
-// additively in registration order; CR 616 governs ordering when more than
-// one replacement applies to the same event.
+// WithLifeGainReplacement registers a static life-gain replacement effect on
+// this permanent (CR 614.6, CR 616.1).
 func WithLifeGainReplacement(factory LifeGainModifierFactory) CardOption {
-	return func(c *Card) {
-		c.AddAbility(EntersBattlefieldTrigger(
-			FuncEffect("install life-gain modifier",
-				EffectProperties{Outcome: OutcomeBenefit},
-				func(g *Game, sourceID, controller uuid.UUID, _ []uuid.UUID) error {
-					g.AddLifeGainModifier(sourceID, factory(sourceID, controller))
-					return nil
-				},
-			),
-			false,
-		))
-	}
+	return WithStaticAbility(FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
+		src := g.FindPermanent(sourceID)
+		if src == nil {
+			return nil
+		}
+		fn := factory(sourceID, src.ControllerID())
+		if fn == nil {
+			return nil
+		}
+		g.effects.AddCycleReplacement(&lifeGainModifierReplacement{
+			sourceID: sourceID,
+			duration: WhileOnBattlefield,
+			fn:       fn,
+		})
+		return nil
+	}))
 }
 
 // DoubleLifeGainForController is a LifeGainModifierFactory for
-// "If you would gain life, you gain twice that much life instead"
-// (Rhox Faithmender, Boon Reflection).
+// "If you would gain life, you gain twice that much life instead."
 func DoubleLifeGainForController(_, controllerID uuid.UUID) LifeGainModifierFn {
 	return func(_ *Game, gainingID uuid.UUID, amount int) int {
 		if gainingID == controllerID {
@@ -68,23 +94,15 @@ func DoubleLifeGainForController(_, controllerID uuid.UUID) LifeGainModifierFn {
 	}
 }
 
-// ApplyLifeGainModifiers runs all registered life-gain modifiers (whose
-// source is still on the battlefield) on the given proposed amount and
-// returns the resulting amount. Called by PlayerGainLife before the
-// life is actually awarded.
+// ApplyLifeGainModifiers runs registered life-gain replacement effects on the
+// proposed amount and returns the resulting life-gain amount.
 func (g *Game) ApplyLifeGainModifiers(gainingPlayerID uuid.UUID, amount int) int {
 	if amount <= 0 {
 		return amount
 	}
-	out := amount
-	live := g.lifeGainModifiers[:0]
-	for _, m := range g.lifeGainModifiers {
-		if g.FindPermanent(m.sourceID) == nil {
-			continue
-		}
-		live = append(live, m)
-		out = m.fn(g, gainingPlayerID, out)
+	result := g.effects.ApplyReplacements(NewLifeGainAction(uuid.Nil(), gainingPlayerID, amount), g)
+	if lga, ok := result.(*LifeGainAction); ok {
+		return lga.Amount()
 	}
-	g.lifeGainModifiers = live
-	return out
+	return 0
 }

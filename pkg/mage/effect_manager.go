@@ -202,19 +202,23 @@ func (e *targetEffect) GetDuration() Duration        { return e.duration }
 
 func (e *targetEffect) Active(ctx *EffectContext) bool {
 	g := ctx.Game
+	if ctx.continuous.expired {
+		return false
+	}
 	if g.FindPermanent(e.targetID) == nil {
 		if g.FindPermanentIncludingPhased(e.targetID) != nil {
 			return false
 		}
-		ctx.continuous.expired = true
-		return false
-	}
-	if ctx.continuous.expired {
+		if ctx.latchExpiration {
+			ctx.continuous.expired = true
+		}
 		return false
 	}
 	if e.active != nil {
 		if !e.active(g, ctx.SourceID) {
-			ctx.continuous.expired = true
+			if ctx.latchExpiration {
+				ctx.continuous.expired = true
+			}
 			return false
 		}
 	}
@@ -320,6 +324,16 @@ func (em *EffectManager) AddWithController(effect ContinuousEffect, sourceID, co
 	})
 }
 
+func isTapMaintainedEffect(e ContinuousEffect) bool {
+	switch te := e.(type) {
+	case *targetEffect:
+		return te.tapMaintained
+	case *controlContinuousEffect:
+		return te.tapMaintained
+	}
+	return false
+}
+
 // SourceTapMaintainedStatus inspects the tap-maintained continuous effects the
 // given source keeps active by remaining tapped. hasEffect reports whether the
 // source has any such effect at all; targetLives reports whether at least one of
@@ -362,6 +376,38 @@ func (em *EffectManager) Remove(sourceID uuid.UUID) {
 	em.RemoveReplacements(sourceID)
 }
 
+// RemoveSourceLeftBattlefield removes source-bound continuous and replacement
+// effects when sourceID leaves the battlefield while preserving EndOfTurn,
+// EndOfCombat, UntilYourNextTurn, and Indefinite effects (CR 611.2a).
+func (em *EffectManager) RemoveSourceLeftBattlefield(sourceID uuid.UUID) {
+	filtered := em.effects[:0]
+	for _, e := range em.effects {
+		if e.SourceID() == sourceID && e.GetDuration() == WhileOnBattlefield {
+			continue
+		}
+		filtered = append(filtered, e)
+	}
+	em.effects = filtered
+
+	replFiltered := em.replacements[:0]
+	for _, r := range em.replacements {
+		if r.SourceID() == sourceID && r.GetDuration() == WhileOnBattlefield {
+			continue
+		}
+		replFiltered = append(replFiltered, r)
+	}
+	em.replacements = replFiltered
+
+	cycleFiltered := em.cycleReplacements[:0]
+	for _, r := range em.cycleReplacements {
+		if r.SourceID() == sourceID {
+			continue
+		}
+		cycleFiltered = append(cycleFiltered, r)
+	}
+	em.cycleReplacements = cycleFiltered
+}
+
 // RemoveEndOfTurn removes all effects with EndOfTurn duration.
 func (em *EffectManager) RemoveEndOfTurn() {
 	filtered := em.effects[:0]
@@ -385,19 +431,21 @@ func (em *EffectManager) RemoveEndOfCombat() {
 }
 
 // RemoveUntilYourNextTurn removes all effects with UntilYourNextTurn duration
-// whose source is controlled by the given player. Called at the beginning of
-// each player's upkeep to expire "until your next upkeep" effects.
+// controlled by the given player. Called at the beginning of each player's
+// upkeep to expire "until your next upkeep" effects.
 func (em *EffectManager) RemoveUntilYourNextTurn(g *Game, controllerID uuid.UUID) {
 	filtered := em.effects[:0]
 	for _, e := range em.effects {
 		if e.GetDuration() == UntilYourNextTurn {
-			src := g.FindPermanent(e.SourceID())
-			if src != nil && src.ControllerID() == controllerID {
-				continue // remove this effect
-			}
-			// Source left battlefield — also remove
-			if src == nil {
-				continue
+			if e.controllerID != uuid.Nil() {
+				if e.controllerID == controllerID {
+					continue
+				}
+			} else {
+				src := g.FindPermanentIncludingPhased(e.SourceID())
+				if src == nil || src.ControllerID() == controllerID {
+					continue
+				}
 			}
 		}
 		filtered = append(filtered, e)
@@ -512,13 +560,16 @@ func (em *EffectManager) Apply(g *Game) {
 		p.toughBonus = 0
 	}
 
-	// Remove effects whose source is no longer on the battlefield
-	// EndOfTurn and EndOfCombat effects persist until cleanup regardless of source (e.g., Giant Growth, Jade Statue)
-	// Indefinite effects persist as long as they self-report active (e.g., Sleight of Mind)
+	// Prune expired effects and WhileOnBattlefield effects whose source left
+	// the battlefield. Phased-out sources stay registered so their static
+	// effects resume when they phase back in.
 	active := em.effects[:0]
 	for _, e := range em.effects {
+		if e.expired && !isTapMaintainedEffect(e.ContinuousEffect) {
+			continue
+		}
 		dur := e.GetDuration()
-		if dur == EndOfTurn || dur == EndOfCombat || dur == Indefinite || g.FindPermanent(e.SourceID()) != nil {
+		if dur == EndOfTurn || dur == EndOfCombat || dur == UntilYourNextTurn || dur == Indefinite || g.FindPermanentIncludingPhased(e.SourceID()) != nil {
 			active = append(active, e)
 		}
 	}
@@ -747,18 +798,30 @@ func (em *EffectManager) RemoveReplacements(sourceID uuid.UUID) {
 // Returns nil if the action was fully prevented/replaced.
 // Each replacement fires at most once per event to prevent infinite loops.
 func (em *EffectManager) ApplyReplacements(action Action, g *Game) Action {
-	if dca, ok := action.(*DamageToCreatureAction); ok {
-		if perm := g.FindPermanent(dca.PermanentID()); perm != nil && perm.HasAttr(AttrDamageCantBePreventedOrRedirected) {
-			return action
-		}
-	}
 	applied := make(map[ReplacementEffect]bool)
 	for action != nil {
+		cantPreventOrRedirect := false
+		if dca, ok := action.(*DamageToCreatureAction); ok {
+			if perm := g.FindPermanent(dca.PermanentID()); perm != nil && perm.HasAttr(AttrDamageCantBePreventedOrRedirected) {
+				cantPreventOrRedirect = true
+			}
+		}
 		var candidates []ReplacementEffect
 		seen := make(map[ReplacementEffect]bool)
 		for _, list := range [2][]ReplacementEffect{em.replacements, em.cycleReplacements} {
 			for _, r := range list {
-				if !applied[r] && !seen[r] && r.IsActive(g) && r.Matches(action, g) {
+				if applied[r] || seen[r] {
+					continue
+				}
+				if cantPreventOrRedirect {
+					if prev, ok := r.(PreventionEffect); ok && prev.IsPreventionEffect() {
+						continue
+					}
+					if redir, ok := r.(DamageRedirectEffect); ok && redir.IsDamageRedirectEffect() {
+						continue
+					}
+				}
+				if r.IsActive(g) && r.Matches(action, g) {
 					candidates = append(candidates, r)
 					seen[r] = true
 				}

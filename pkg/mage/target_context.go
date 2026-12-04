@@ -106,20 +106,15 @@ func (f ObjectFilter) evaluate(o ObjectView, ability AbilityContext, g GameReade
 
 // PossibleTargets evaluates a target without changing game state.
 func PossibleTargets(target Target, controller uuid.UUID, source *Card, g *Game, ctx TargetingContext) []uuid.UUID {
-	switch t := target.(type) {
-	case *countBoundTarget:
-		return PossibleTargets(t.inner, controller, source, g, ctx)
-	case *randomTarget:
-		return PossibleTargets(t.inner, controller, source, g, ctx)
-	case *opponentChosenTarget:
-		return PossibleTargets(t.inner, controller, source, g, ctx)
-	case interface {
-		PossibleWithContext(uuid.UUID, *Card, *Game, TargetingContext) []uuid.UUID
-	}:
-		return t.PossibleWithContext(controller, source, g, ctx)
-	default:
-		return target.Possible(controller, source, g)
+	if w, ok := target.(targetWrapper); ok {
+		return PossibleTargets(w.UnwrapTarget(), controller, source, g, ctx)
 	}
+	if t, ok := target.(interface {
+		PossibleWithContext(uuid.UUID, *Card, *Game, TargetingContext) []uuid.UUID
+	}); ok {
+		return t.PossibleWithContext(controller, source, g, ctx)
+	}
+	return target.Possible(controller, source, g)
 }
 
 // ObjectFilter returns the structured characteristic restriction.
@@ -131,23 +126,14 @@ func (t *SpellOnStackTarget) ObjectFilter() ObjectFilter { return t.objectFilter
 // TargetsUseX reports whether target characteristics depend on X.
 func TargetsUseX(targets []Target) bool {
 	for _, target := range targets {
-		switch t := target.(type) {
-		case *countBoundTarget:
-			if TargetsUseX([]Target{t.inner}) {
+		if w, ok := target.(targetWrapper); ok {
+			if TargetsUseX([]Target{w.UnwrapTarget()}) {
 				return true
 			}
-		case *randomTarget:
-			if TargetsUseX([]Target{t.inner}) {
-				return true
-			}
-		case *opponentChosenTarget:
-			if TargetsUseX([]Target{t.inner}) {
-				return true
-			}
-		default:
-			if slices.ContainsFunc(targetObjectFilters(t), ObjectFilter.UsesX) {
-				return true
-			}
+			continue
+		}
+		if slices.ContainsFunc(targetObjectFilters(target), ObjectFilter.UsesX) {
+			return true
 		}
 	}
 	return false
@@ -197,13 +183,8 @@ func (f ObjectFilter) candidateXValues(manaValues []int) ([]int, bool) {
 }
 
 func targetCandidateXValues(target Target, player Player, g *Game) ([]int, bool) {
-	switch t := target.(type) {
-	case *countBoundTarget:
-		return targetCandidateXValues(t.inner, player, g)
-	case *randomTarget:
-		return targetCandidateXValues(t.inner, player, g)
-	case *opponentChosenTarget:
-		return targetCandidateXValues(t.inner, player, g)
+	if w, ok := target.(targetWrapper); ok {
+		return targetCandidateXValues(w.UnwrapTarget(), player, g)
 	}
 	filters := targetObjectFilters(target)
 	if !slices.ContainsFunc(filters, ObjectFilter.UsesX) {
@@ -337,8 +318,8 @@ func (g *Game) SpellMaxXByTargetCount(controller uuid.UUID, card *Card, candidat
 		return nil
 	}
 	if !slices.ContainsFunc(card.AdditionalCosts(), func(cost Cost) bool {
-		_, ok := cost.(*manaCostPerTargetBeyondFirst)
-		return ok
+		c, ok := cost.(*manaCostPerTarget)
+		return ok && c.freeTargets == 1
 	}) {
 		return nil
 	}
