@@ -319,8 +319,13 @@ func (a *ActionDefinition) canActivateWithoutPayingCosts(ctx AbilityContext, g *
 		if perm.ControllerID() == controller && a.permission.OpponentOnlyMayUse {
 			return false
 		}
-	} else if isManaAbility {
-		return false
+	} else {
+		if isManaAbility || a.ActivationZone() == ZoneBattlefield {
+			return false
+		}
+		if g.findCardInZone(controller, ctx.SourceID, a.ActivationZone()) == nil {
+			return false
+		}
 	}
 	if a.timing == YourTurnOnly && g.ActivePlayerObj().PlayerID() != controller {
 		return false

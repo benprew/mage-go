@@ -1,7 +1,6 @@
 package mage
 
 import (
-	"maps"
 	"slices"
 	"uuid"
 
@@ -49,7 +48,7 @@ func (zs *ZoneSystem) clone(ctx *gameCloneContext) ZoneSystem {
 				Card:       ctx.card(ec.Card),
 				ExiledBy:   ec.ExiledBy,
 				FaceDown:   ec.FaceDown,
-				RevealedTo: append([]uuid.UUID(nil), ec.RevealedTo...),
+				RevealedTo: slices.Clone(ec.RevealedTo),
 			}
 		}
 	}
@@ -69,19 +68,11 @@ func (zs *ZoneSystem) clone(ctx *gameCloneContext) ZoneSystem {
 		}
 	}
 
-	// Deep copy cast-from-exile permissions.
 	if len(zs.castFromExilePermissions) > 0 {
-		clone.castFromExilePermissions = make([]CastableFromExilePermission, len(zs.castFromExilePermissions))
-		copy(clone.castFromExilePermissions, zs.castFromExilePermissions)
+		clone.castFromExilePermissions = slices.Clone(zs.castFromExilePermissions)
 	}
 
-	// Deep copy exile-instead tags.
-	if len(zs.exileInsteadCards) > 0 {
-		clone.exileInsteadCards = make(map[uuid.UUID]uuid.UUID, len(zs.exileInsteadCards))
-		maps.Copy(clone.exileInsteadCards, zs.exileInsteadCards)
-	} else {
-		clone.exileInsteadCards = make(map[uuid.UUID]uuid.UUID)
-	}
+	clone.exileInsteadCards = cloneNonNilMap(zs.exileInsteadCards)
 
 	return clone
 }
@@ -341,7 +332,7 @@ func (zs *ZoneSystem) ExileCard(card *Card, exiledBy uuid.UUID) {
 
 // ExileCardFaceDown moves a card to the exile zone face down.
 func (zs *ZoneSystem) ExileCardFaceDown(card *Card, exiledBy uuid.UUID, revealedTo ...uuid.UUID) {
-	rev := append([]uuid.UUID(nil), revealedTo...)
+	rev := slices.Clone(revealedTo)
 	zs.exile = append(zs.exile, ExiledCard{
 		Card:       card,
 		ExiledBy:   exiledBy,
@@ -408,7 +399,7 @@ func (zs *ZoneSystem) RemoveExiledCardBySource(exiledBy uuid.UUID) []ExiledCard 
 func (zs *ZoneSystem) ReplaceExiledCard(cardID uuid.UUID, replacement *Card) bool {
 	for i := range zs.exile {
 		if zs.exile[i].Card.ID() == cardID {
-			zs.exile = append([]ExiledCard(nil), zs.exile...)
+			zs.exile = slices.Clone(zs.exile)
 			zs.exile[i].Card = replacement
 			return true
 		}

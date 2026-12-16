@@ -615,8 +615,7 @@ func (e *ForEachBlockerOfTargetData) Apply(ctx *EffectContext) error {
 	if group == nil {
 		return nil
 	}
-	blockerIDs := make([]uuid.UUID, len(group.BlockerIDs))
-	copy(blockerIDs, group.BlockerIDs)
+	blockerIDs := slices.Clone(group.BlockerIDs)
 	return ctx.withIterationTargets(blockerIDs, e.Inner)
 }
 

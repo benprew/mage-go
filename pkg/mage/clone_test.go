@@ -7,10 +7,7 @@ import (
 	. "github.com/benprew/mage-go/pkg/mage/core"
 )
 
-var (
-	cloneCardSliceSink []*Card
-	cloneGameSink      *Game
-)
+var cloneGameSink *Game
 
 // setupTestGame creates a mid-game state with permanents, hand cards, and various state.
 func setupTestGame() *Game {
@@ -972,17 +969,6 @@ func TestCloneNestedUUIDMapIsolation(t *testing.T) {
 	c.damage.damageDealtBy[permID][newSource] = true
 	if g.damage.damageDealtBy[permID][newSource] {
 		t.Error("Original inner map should not be affected by clone mutation")
-	}
-}
-
-func TestCloneCardSliceAllocFree(t *testing.T) {
-	card := NewCreature("Alloc Bear", "{1}{G}", 2, 2)
-	cards := []*Card{card, card, card}
-	allocs := testing.AllocsPerRun(1000, func() {
-		cloneCardSliceSink = cloneCardSlice(cards)
-	})
-	if allocs != 0 {
-		t.Fatalf("cloneCardSlice allocated: got %.2f allocs/run, want 0", allocs)
 	}
 }
 

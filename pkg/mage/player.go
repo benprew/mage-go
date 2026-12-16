@@ -3,6 +3,7 @@ package mage
 import (
 	"fmt"
 	"math/rand"
+	"slices"
 	"uuid"
 
 	. "github.com/benprew/mage-go/pkg/mage/core"
@@ -319,9 +320,7 @@ func (p *BasePlayer) setRandomSource(r *RandomSource) {
 func (p *BasePlayer) ShuffleLibrary() {
 	// Library backing arrays are shared across game clones (see cloneCardSlice).
 	// Copy into a fresh array before shuffling so we don't mutate the parent's view.
-	fresh := make([]*Card, len(p.library))
-	copy(fresh, p.library)
-	p.library = fresh
+	p.library = slices.Clone(p.library)
 	if p.random != nil {
 		p.random.Shuffle(len(p.library), func(i, j int) {
 			p.library[i], p.library[j] = p.library[j], p.library[i]
@@ -404,9 +403,7 @@ func (p *BasePlayer) ChooseCardsFromHand(amount int, reason string, g GameReader
 	if amount > len(hand) {
 		amount = len(hand)
 	}
-	result := make([]*Card, amount)
-	copy(result, hand[:amount])
-	return result
+	return slices.Clone(hand[:amount])
 }
 
 func (p *BasePlayer) ChooseCardFromHand(candidates []*Card, reason string, g GameReader) *Card {

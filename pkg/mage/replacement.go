@@ -217,42 +217,6 @@ func (r *creatureCombatDamagePreventionReplacement) Clone() ReplacementEffect {
 
 func (*creatureCombatDamagePreventionReplacement) IsPreventionEffect() bool { return true }
 
-type playerDamageFromFlyingCreaturesPreventionReplacement struct {
-	replacementBase
-	playerID uuid.UUID
-}
-
-func (r *playerDamageFromFlyingCreaturesPreventionReplacement) Matches(a Action, g GameReader) bool {
-	act, ok := a.(*DamageToPlayerAction)
-	if !ok || act.PlayerID() != r.playerID {
-		return false
-	}
-	srcID := act.ActionSource()
-	if srcID == uuid.Nil() {
-		return false
-	}
-	perm := g.FindPermanent(srcID)
-	if perm != nil {
-		return perm.HasType(TypeCreature) && perm.HasKeyword(Flying)
-	}
-	return false
-}
-
-func (r *playerDamageFromFlyingCreaturesPreventionReplacement) Replace(a Action, _ *Game) Action {
-	return nil
-}
-
-func (r *playerDamageFromFlyingCreaturesPreventionReplacement) IsActive(_ GameReader) bool {
-	return true
-}
-
-func (r *playerDamageFromFlyingCreaturesPreventionReplacement) Clone() ReplacementEffect {
-	c := *r
-	return &c
-}
-
-func (*playerDamageFromFlyingCreaturesPreventionReplacement) IsPreventionEffect() bool { return true }
-
 // ---------------------------------------------------------------------------
 // 4. Forcefield: reduce unblocked combat damage to player to 1
 // ---------------------------------------------------------------------------
@@ -336,45 +300,6 @@ func (r *sourcePreventionReplacement) IsActive(_ GameReader) bool {
 }
 
 func (r *sourcePreventionReplacement) Clone() ReplacementEffect {
-	c := *r
-	return &c
-}
-
-// 6. Type prevention: prevent all damage from one source of a matching card type
-// ---------------------------------------------------------------------------
-
-type typePreventionReplacement struct {
-	replacementBase
-	playerID uuid.UUID
-	cardType CardType
-	consumed bool
-}
-
-func (r *typePreventionReplacement) Matches(a Action, g GameReader) bool {
-	act, ok := a.(*DamageToPlayerAction)
-	if !ok {
-		return false
-	}
-	if act.PlayerID() != r.playerID {
-		return false
-	}
-	sourceCard := g.FindCardAnywhere(act.ActionSource())
-	if sourceCard == nil {
-		return false
-	}
-	return sourceCard.HasType(r.cardType)
-}
-
-func (r *typePreventionReplacement) Replace(a Action, g *Game) Action {
-	r.consumed = true
-	return nil
-}
-
-func (r *typePreventionReplacement) IsActive(_ GameReader) bool {
-	return !r.consumed
-}
-
-func (r *typePreventionReplacement) Clone() ReplacementEffect {
 	c := *r
 	return &c
 }
@@ -763,71 +688,56 @@ type damagePreventionRuleReplacement struct {
 	toPlayerID uuid.UUID
 }
 
+func damageSourceView(sourceID uuid.UUID, g GameReader) ObjectView {
+	if sourceID == uuid.Nil() {
+		return nil
+	}
+	if view := g.LookupObject(sourceID); view != nil {
+		return view
+	}
+	if card := g.FindCardAnywhere(sourceID); card != nil {
+		return card
+	}
+	return nil
+}
+
 func (r *damagePreventionRuleReplacement) Matches(a Action, g GameReader) bool {
+	dmg, ok := a.(DamageAction)
+	if !ok {
+		return false
+	}
+	if r.combatOnly && !dmg.IsCombatDamage() {
+		return false
+	}
+	if r.noncombatOnly && dmg.IsCombatDamage() {
+		return false
+	}
 	ability := abilityContextForSource(g, r.sourceID)
 	switch act := a.(type) {
 	case *DamageToPlayerAction:
-		// Player-targeted rules: a rule with toPlayerID set protects that
-		// player; otherwise (legacy) the rule must have a "from" filter and
-		// no "to" filter (source-only prevention like Lady Evangela).
 		if r.toPlayerID != uuid.Nil() {
 			if act.PlayerID() != r.toPlayerID {
 				return false
 			}
-			if !r.from.IsZero() {
-				source := g.FindPermanent(act.ActionSource())
-				if !r.from.Match(source, g, ability) {
-					return false
-				}
-			}
-			if r.combatOnly && !act.IsCombatDamage() {
-				return false
-			}
-			if r.noncombatOnly && act.IsCombatDamage() {
+			if !r.from.IsZero() && !r.from.Match(damageSourceView(act.ActionSource(), g), g, ability) {
 				return false
 			}
 			return true
 		}
-		if !r.to.IsZero() {
+		if !r.to.IsZero() || r.from.IsZero() {
 			return false
 		}
-		if r.from.IsZero() {
-			return false
-		}
-		source := g.FindPermanent(act.ActionSource())
-		if !r.from.Match(source, g, ability) {
-			return false
-		}
-		if r.combatOnly && !act.IsCombatDamage() {
-			return false
-		}
-		if r.noncombatOnly && act.IsCombatDamage() {
-			return false
-		}
-		return true
+		return r.from.Match(damageSourceView(act.ActionSource(), g), g, ability)
 	case *DamageToCreatureAction:
-		if r.playerOnly {
+		if r.playerOnly || (r.from.IsZero() && r.to.IsZero()) {
 			return false
 		}
-		// A rule scoped exclusively to a target player (toPlayerID set, no
-		// from/to filters) protects only that player, not creatures.
-		if r.from.IsZero() && r.to.IsZero() {
-			return false
-		}
-		source := g.FindPermanent(act.ActionSource())
 		target := g.FindPermanent(act.PermanentID())
 		if target == nil {
 			return false
 		}
-		fromMatch := r.from.IsZero() || r.from.Match(source, g, ability)
-		toMatch := r.to.Match(target, g, ability)
-		if r.combatOnly && !act.IsCombatDamage() {
-			return false
-		}
-		if r.noncombatOnly && act.IsCombatDamage() {
-			return false
-		}
-		return fromMatch && toMatch
+		fromMatch := r.from.IsZero() || r.from.Match(damageSourceView(act.ActionSource(), g), g, ability)
+		return fromMatch && r.to.Match(target, g, ability)
 	}
 	return false
 }
@@ -911,7 +821,6 @@ func (*forcefieldReplacement) IsPreventionEffect() bool                 { return
 func (*sourcePreventionReplacement) IsPreventionEffect() bool           { return true }
 func (*sourcePreventionShieldReplacement) IsPreventionEffect() bool     { return true }
 func (*halfDamagePreventionShieldReplacement) IsPreventionEffect() bool { return true }
-func (*typePreventionReplacement) IsPreventionEffect() bool             { return true }
 func (*damagePreventionRuleReplacement) IsPreventionEffect() bool       { return true }
 
 // ---------------------------------------------------------------------------

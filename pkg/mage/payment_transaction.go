@@ -2,6 +2,7 @@ package mage
 
 import (
 	"fmt"
+	"slices"
 	"uuid"
 
 	. "github.com/benprew/mage-go/pkg/mage/core"
@@ -50,7 +51,7 @@ func (g *Game) prepareCostPaymentTransaction(spec costPaymentSpec, validation *G
 		sourceID:               spec.SourceID,
 		mana:                   spec.Mana,
 		lifeLoss:               spec.LifeLoss,
-		costs:                  append([]Cost(nil), spec.Costs...),
+		costs:                  slices.Clone(spec.Costs),
 		optionalOutcomes:       spec.OptionalOutcomes,
 		spellContext:           spec.SpellContext,
 		manaSolution:           solution,
@@ -150,27 +151,7 @@ func (g *Game) prepareActionPaymentTransaction(spec actionPaymentSpec) (*costPay
 		return nil, err
 	}
 
-	var mana ManaCost
-	var nonMana []Cost
-	for _, cost := range locked {
-		switch payment := cost.(type) {
-		case *ManaCostPayment:
-			component := payment.MC
-			if spec.ApplyActivationReduction {
-				component = payment.reducedCost(spec.SourceID, g)
-			}
-			if component.HasX {
-				component.Generic += spec.XValue * max(1, component.XCount)
-				component.HasX = false
-				component.XCount = 0
-			}
-			addActionManaCost(&mana, component)
-		case *xManaCost:
-			mana.Generic += spec.XValue
-		default:
-			nonMana = append(nonMana, cost)
-		}
-	}
+	mana, nonMana := splitAndResolveManaCosts(locked, spec.XValue, spec.SourceID, g, spec.ApplyActivationReduction)
 
 	return g.prepareCostPaymentTransaction(costPaymentSpec{
 		Controller:       spec.Controller,

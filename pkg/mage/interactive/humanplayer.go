@@ -69,7 +69,7 @@ func (p *HumanPlayer) DeclareAttackers(g *mage.Game) []uuid.UUID {
 		State:   state,
 		Prompt:  PromptDeclareAttackers,
 		Options: attackerOptions(eligible),
-		Log:     append([]string(nil), p.gameLog...),
+		Log:     slices.Clone(p.gameLog),
 	}) {
 		return nil
 	}
@@ -93,7 +93,7 @@ func (p *HumanPlayer) DeclareBlockers(g *mage.Game) []mage.BlockAssignment {
 		State:   state,
 		Prompt:  PromptDeclareBlockers,
 		Options: blockerOptions(g, p.PlayerID(), eligible),
-		Log:     append([]string(nil), p.gameLog...),
+		Log:     slices.Clone(p.gameLog),
 	}) {
 		return nil
 	}
@@ -114,7 +114,7 @@ func (p *HumanPlayer) GetBlockerOrder(g *mage.Game, attacker *mage.Permanent, bl
 		State:   state,
 		Prompt:  PromptAssignCombatDamage,
 		Options: combatDamageOptions(g, attacker, blockers, totalPower),
-		Log:     append([]string(nil), p.gameLog...),
+		Log:     slices.Clone(p.gameLog),
 	}) {
 		return nil
 	}
@@ -141,7 +141,7 @@ func (p *HumanPlayer) GetCombatDamageAssignment(g *mage.Game, attacker *mage.Per
 		State:   state,
 		Prompt:  PromptAssignCombatDamage,
 		Options: combatDamageOptions(g, attacker, blockers, totalPower),
-		Log:     append([]string(nil), p.gameLog...),
+		Log:     slices.Clone(p.gameLog),
 	}) {
 		return nil
 	}
@@ -196,7 +196,7 @@ func (p *HumanPlayer) ChooseDamageDistribution(possible []uuid.UUID, total int, 
 		State:   state,
 		Prompt:  PromptAssignDamage,
 		Options: []ActionOption{opt},
-		Log:     append([]string(nil), p.gameLog...),
+		Log:     slices.Clone(p.gameLog),
 	}) {
 		return p.BasePlayer.ChooseDamageDistribution(possible, total, reason, g)
 	}
@@ -283,7 +283,7 @@ func (p *HumanPlayer) ChooseTargets(possible []uuid.UUID, minimum, maximum int, 
 	}
 	var selected []uuid.UUID
 	for len(selected) < maximum && len(opts) > 0 {
-		choices := append([]ChoiceOption(nil), opts...)
+		choices := slices.Clone(opts)
 		if len(selected) >= minimum {
 			choices = append(choices, ChoiceOption{Label: "Done"})
 		}

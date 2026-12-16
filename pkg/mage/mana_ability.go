@@ -1,6 +1,7 @@
 package mage
 
 import (
+	"slices"
 	"uuid"
 
 	. "github.com/benprew/mage-go/pkg/mage/core"
@@ -83,22 +84,14 @@ func (ma *ManaAbility) PrimaryColor() Color {
 // as a tap-for-mana source. It recognizes both ManaAbility and activated
 // abilities whose only cost is tapping and whose effects only add mana.
 func ManaProductionsForAbility(a Ability) []ManaProduction {
-	productions := abilityManaProductions(UnwrapAbility(a), nil, uuid.Nil())
-	if productions == nil {
-		return nil
-	}
-	return append([]ManaProduction(nil), productions...)
+	return slices.Clone(abilityManaProductions(UnwrapAbility(a), nil, uuid.Nil()))
 }
 
 // ManaProductionsForAbilityInGame returns the mana an ability currently
 // produces for sourceID. Unlike ManaProductionsForAbility, it resolves dynamic
 // production callbacks against live game state.
 func ManaProductionsForAbilityInGame(a Ability, g GameReader, sourceID uuid.UUID) []ManaProduction {
-	productions := abilityManaProductions(UnwrapAbility(a), g, sourceID)
-	if productions == nil {
-		return nil
-	}
-	return append([]ManaProduction(nil), productions...)
+	return slices.Clone(abilityManaProductions(UnwrapAbility(a), g, sourceID))
 }
 
 // ChosenColorManaProductions produces one mana of the source permanent's
@@ -120,7 +113,7 @@ func NewManaAbility(c Color, afterProduction ...Effect) *ManaAbility {
 		id:             uuid.New(),
 		abilityType:    AbilityMana,
 		Productions:    []ManaProduction{{Color: c, Amount: 1}},
-		postProduction: append([]Effect(nil), afterProduction...),
+		postProduction: slices.Clone(afterProduction),
 	}
 }
 
@@ -146,7 +139,7 @@ func NewDynamicManaAbility(productions ManaProductionFunc, afterProduction ...Ef
 		id:                 uuid.New(),
 		abilityType:        AbilityMana,
 		dynamicProductions: productions,
-		postProduction:     append([]Effect(nil), afterProduction...),
+		postProduction:     slices.Clone(afterProduction),
 	}
 }
 

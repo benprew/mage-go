@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"uuid"
@@ -106,8 +107,7 @@ func (ai *AIPlayer) ChooseCardsFromHand(amount int, reason string, g mage.GameRe
 		return nil
 	}
 	gg := gameOf(g)
-	sorted := make([]*mage.Card, len(hand))
-	copy(sorted, hand)
+	sorted := slices.Clone(hand)
 	sort.SliceStable(sorted, func(i, j int) bool {
 		return ai.discardKeepValue(sorted[i], gg) < ai.discardKeepValue(sorted[j], gg)
 	})

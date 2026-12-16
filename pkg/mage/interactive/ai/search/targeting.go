@@ -1,6 +1,7 @@
 package search
 
 import (
+	"slices"
 	"sort"
 	"uuid"
 
@@ -103,7 +104,7 @@ func topTargetCombinationsFiltered(g *mage.Game, playerID uuid.UUID, source *mag
 				return
 			}
 			if remaining == 0 {
-				selections = append(selections, append([]scoredTarget(nil), current...))
+				selections = append(selections, slices.Clone(current))
 				return
 			}
 			for i := start; i <= len(scored)-remaining; i++ {
@@ -123,12 +124,11 @@ func topTargetCombinationsFiltered(g *mage.Game, playerID uuid.UUID, source *mag
 			return
 		}
 		if group == len(groups) {
-			cp := append([]uuid.UUID(nil), current...)
-			combos = append(combos, cp)
+			combos = append(combos, slices.Clone(current))
 			return
 		}
 		for _, selection := range groups[group] {
-			next := append([]uuid.UUID(nil), current...)
+			next := slices.Clone(current)
 			for _, candidate := range selection {
 				next = append(next, candidate.id)
 			}

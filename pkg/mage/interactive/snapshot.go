@@ -237,8 +237,7 @@ func snapshotStack(g *mage.Game) []StackItemState {
 		var targetIDs []uuid.UUID
 		if len(obj.Targets) > 0 {
 			targetNames = make([]string, len(obj.Targets))
-			targetIDs = make([]uuid.UUID, len(obj.Targets))
-			copy(targetIDs, obj.Targets)
+			targetIDs = slices.Clone(obj.Targets)
 			for i, tid := range obj.Targets {
 				targetNames[i] = resolveTargetName(g, tid)
 			}

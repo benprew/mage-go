@@ -8,9 +8,6 @@ import (
 	. "github.com/benprew/mage-go/pkg/mage/core"
 )
 
-// For cloning UUID maps with generic
-type UUIDMap[V any] map[uuid.UUID]V
-
 // Clone creates an independent simulation branch with the same object IDs.
 // Definitions are shared. Mutable card and game state is private.
 // Interactive callbacks are cleared, and players
@@ -45,11 +42,8 @@ func (ctx *gameCloneContext) game(g *Game) *Game {
 	c.triggers = g.triggers.clone(ctx)
 	c.mana = g.mana.Clone()
 	c.damage = g.damage.Clone()
-	c.originalOwners = cloneUUIDMap(g.originalOwners)
-	if c.originalOwners == nil {
-		c.originalOwners = make(map[uuid.UUID]uuid.UUID)
-	}
-	c.anteResult = append([]OwnershipChange(nil), g.anteResult...)
+	c.originalOwners = cloneNonNilMap(g.originalOwners)
+	c.anteResult = slices.Clone(g.anteResult)
 
 	// Deep copy players, wrapping in SearchPlayer for non-interactive choices.
 	c.players = make([]Player, len(g.players))
@@ -77,71 +71,48 @@ func (ctx *gameCloneContext) game(g *Game) *Game {
 
 // player copies player state and uses automatic choices.
 func (ctx *gameCloneContext) player(p Player) *SearchPlayer {
-	bp, ok := p.(*BasePlayer)
-	if !ok {
-		// Try to extract BasePlayer from SearchPlayer or other wrappers.
-		if sp, ok := p.(*SearchPlayer); ok {
-			bp = sp.BasePlayer
-		} else {
-			// Fallback: create a minimal BasePlayer with matching state.
-			bp = extractBasePlayer(p)
-		}
+	if sp, ok := p.(*SearchPlayer); ok {
+		return NewSearchPlayer(ctx.basePlayer(sp.BasePlayer))
 	}
-	return NewSearchPlayer(ctx.basePlayer(bp))
+	if bp, ok := p.(*BasePlayer); ok {
+		return NewSearchPlayer(ctx.basePlayer(bp))
+	}
+	return NewSearchPlayer(ctx.playerFromInterface(p))
 }
 
-// extractBasePlayer creates a BasePlayer from any Player interface.
-func extractBasePlayer(p Player) *BasePlayer {
-	bp := &BasePlayer{
+func (ctx *gameCloneContext) basePlayer(bp *BasePlayer) *BasePlayer {
+	return ctx.clonePlayerState(bp, bp.lost)
+}
+
+func (ctx *gameCloneContext) playerFromInterface(p Player) *BasePlayer {
+	lost := false
+	if loss, ok := p.(interface{ hasLost() bool }); ok {
+		lost = loss.hasLost()
+	} else if !p.IsAlive() && p.Life() > 0 {
+		lost = true
+	}
+	return ctx.clonePlayerState(p, lost)
+}
+
+func (ctx *gameCloneContext) clonePlayerState(p Player, lost bool) *BasePlayer {
+	clone := &BasePlayer{
 		id:              p.PlayerID(),
 		name:            p.Name(),
 		life:            p.Life(),
+		lost:            lost,
 		drewFromEmpty:   p.DrewFromEmpty(),
-		manaPool:        NewManaPool(),
-		poisonCounters:  p.PoisonCounters(),
 		lastDrawnCardID: p.LastDrawnCardID(),
-	}
-	if loss, ok := p.(interface{ hasLost() bool }); ok {
-		bp.lost = loss.hasLost()
-	} else if !p.IsAlive() && p.Life() > 0 {
-		bp.lost = true
-	}
-	// Copy zones.
-	bp.hand = cloneCardSlice(p.Hand())
-	bp.graveyard = cloneCardSlice(p.Graveyard())
-	bp.library = cloneCardSlice(p.Library())
-	bp.ante = cloneCardSlice(p.Ante())
-	// Copy mana pool.
-	bp.manaPool.RestorePool(p.ManaPool().SnapshotPool())
-	if len(p.ManaPool().ManaConversions) > 0 {
-		bp.manaPool.ManaConversions = make(map[Color]Color)
-		maps.Copy(bp.manaPool.ManaConversions, p.ManaPool().ManaConversions)
-	}
-	return bp
-}
-
-// basePlayer copies player state and preserves identity.
-func (ctx *gameCloneContext) basePlayer(bp *BasePlayer) *BasePlayer {
-	clone := &BasePlayer{
-		id:              bp.id,
-		name:            bp.name,
-		life:            bp.life,
-		lost:            bp.lost,
-		drewFromEmpty:   bp.drewFromEmpty,
-		lastDrawnCardID: bp.lastDrawnCardID,
-		poisonCounters:  bp.poisonCounters,
+		poisonCounters:  p.PoisonCounters(),
 		manaPool:        NewManaPool(),
+		hand:            ctx.cardList(p.Hand()),
+		graveyard:       ctx.cardList(p.Graveyard()),
+		library:         ctx.cardList(p.Library()),
+		ante:            ctx.cardList(p.Ante()),
 	}
-	// Keep zone references within this simulation branch.
-	clone.hand = ctx.cardList(bp.hand)
-	clone.graveyard = ctx.cardList(bp.graveyard)
-	clone.library = ctx.cardList(bp.library)
-	clone.ante = ctx.cardList(bp.ante)
-	// Copy mana pool state.
-	clone.manaPool.RestorePool(bp.manaPool.SnapshotPool())
-	if len(bp.manaPool.ManaConversions) > 0 {
-		clone.manaPool.ManaConversions = make(map[Color]Color)
-		maps.Copy(clone.manaPool.ManaConversions, bp.manaPool.ManaConversions)
+	pool := p.ManaPool()
+	clone.manaPool.RestorePool(pool.SnapshotPool())
+	if len(pool.ManaConversions) > 0 {
+		clone.manaPool.ManaConversions = maps.Clone(pool.ManaConversions)
 	}
 	return clone
 }
@@ -180,13 +151,12 @@ func clonePermanentInto(dst, src *Permanent) {
 	}
 	for family := range subtypeFamilyCount {
 		dst.subtypeFamilyOverrideSet[family] = src.subtypeFamilyOverrideSet[family]
-		dst.subtypeFamilyOverrides[family] = append([]string(nil), src.subtypeFamilyOverrides[family]...)
-		dst.subtypeFamilyAdditions[family] = append([]string(nil), src.subtypeFamilyAdditions[family]...)
+		dst.subtypeFamilyOverrides[family] = slices.Clone(src.subtypeFamilyOverrides[family])
+		dst.subtypeFamilyAdditions[family] = slices.Clone(src.subtypeFamilyAdditions[family])
 	}
 	// Deep copy attachments.
 	if len(src.Attachments) > 0 {
-		dst.Attachments = make([]uuid.UUID, len(src.Attachments))
-		copy(dst.Attachments, src.Attachments)
+		dst.Attachments = slices.Clone(src.Attachments)
 	}
 	// A full slice expression prevents append from changing the source slice.
 	if n := len(src.RuntimeAbilities); n > 0 {
@@ -194,12 +164,10 @@ func clonePermanentInto(dst, src *Permanent) {
 	}
 	// Deep copy subtype override.
 	if len(src.SubTypeOverride) > 0 {
-		dst.SubTypeOverride = make([]string, len(src.SubTypeOverride))
-		copy(dst.SubTypeOverride, src.SubTypeOverride)
+		dst.SubTypeOverride = slices.Clone(src.SubTypeOverride)
 	}
 	if len(src.SubTypeAdditions) > 0 {
-		dst.SubTypeAdditions = make([]string, len(src.SubTypeAdditions))
-		copy(dst.SubTypeAdditions, src.SubTypeAdditions)
+		dst.SubTypeAdditions = slices.Clone(src.SubTypeAdditions)
 	}
 	// Deep copy BasePTOverride if non-nil (it's a *[2]int).
 	if src.BasePTOverride != nil {
@@ -208,8 +176,7 @@ func clonePermanentInto(dst, src *Permanent) {
 	}
 	// Deep copy ColorOverride if non-nil.
 	if src.ColorOverride != nil {
-		colors := make([]Color, len(*src.ColorOverride))
-		copy(colors, *src.ColorOverride)
+		colors := slices.Clone(*src.ColorOverride)
 		dst.ColorOverride = &colors
 	}
 }
@@ -234,76 +201,54 @@ func cloneStackObject(obj *StackObject) *StackObject {
 	return newGameCloneContext().stackObject(obj)
 }
 
-func (ctx *gameCloneContext) stackObject(obj *StackObject) *StackObject {
+func cloneStackObjectBase(obj *StackObject) *StackObject {
 	clone := &StackObject{
-		stateKey:          obj.stateKey,
-		ExileOnLeaveStack: obj.ExileOnLeaveStack,
-		ID:                obj.ID,
-		Card:              ctx.card(obj.Card),
-		Controller:        obj.Controller,
-		SourceID:          obj.SourceID,
-		SourceIncarnation: obj.SourceIncarnation,
-		TargetSource:      ctx.card(obj.TargetSource),
-		IsAbility:         obj.IsAbility,
-		XValue:            obj.XValue,
-		ModeChoice:        obj.ModeChoice,
-		EventAmount:       obj.EventAmount,
-		EventSourceID:     obj.EventSourceID,
-		damageTotal:       obj.damageTotal,
-		counterTotal:      obj.counterTotal,
-		IsCopy:            obj.IsCopy,
-		CastZone:          obj.CastZone,
-		FlashSacrifice:    obj.FlashSacrifice,
-		CastContext:       ctx.castContext(obj.CastContext),
+		stateKey:                obj.stateKey,
+		ExileOnLeaveStack:       obj.ExileOnLeaveStack,
+		BuybackPaid:             obj.BuybackPaid,
+		ID:                      obj.ID,
+		Controller:              obj.Controller,
+		SourceID:                obj.SourceID,
+		SourceIncarnation:       obj.SourceIncarnation,
+		IsAbility:               obj.IsAbility,
+		XValue:                  obj.XValue,
+		ModeChoice:              obj.ModeChoice,
+		EventAmount:             obj.EventAmount,
+		EventSourceID:           obj.EventSourceID,
+		damageTotal:             obj.damageTotal,
+		counterTotal:            obj.counterTotal,
+		IsCopy:                  obj.IsCopy,
+		CastZone:                obj.CastZone,
+		FlashSacrifice:          obj.FlashSacrifice,
+		TargetGroups:            cloneTargetGroups(obj.TargetGroups),
+		RememberedObjects:       slices.Clone(obj.RememberedObjects),
+		rememberedZones:         maps.Clone(obj.rememberedZones),
+		rememberedIncarnations:  maps.Clone(obj.rememberedIncarnations),
+		declaredTargets:         obj.declaredTargets,
+		interveningSourceFilter: obj.interveningSourceFilter,
+		interveningCondition:    obj.interveningCondition,
+		Effects:                 slices.Clone(obj.Effects),
+		Targets:                 slices.Clone(obj.Targets),
+		TargetSpecs:             slices.Clone(obj.TargetSpecs),
+		DamageDistribution:      maps.Clone(obj.DamageDistribution),
+		CounterDistribution:     maps.Clone(obj.CounterDistribution),
+		TargetIncarnations:      maps.Clone(obj.TargetIncarnations),
+		TargetZones:             maps.Clone(obj.TargetZones),
+		ModalTargets:            cloneTargetGroups(obj.ModalTargets),
 	}
-	clone.TargetGroups = cloneTargetGroups(obj.TargetGroups)
-	clone.TriggerEvent = ctx.event(obj.TriggerEvent)
-	clone.RememberedObjects = append([]uuid.UUID(nil), obj.RememberedObjects...)
-	clone.rememberedZones = maps.Clone(obj.rememberedZones)
-	clone.rememberedIncarnations = maps.Clone(obj.rememberedIncarnations)
-	clone.declaredTargets = obj.declaredTargets
-	clone.interveningSourceFilter = obj.interveningSourceFilter
-	clone.interveningCondition = obj.interveningCondition
 	if obj.ColorOverride != nil {
-		colors := append([]Color(nil), (*obj.ColorOverride)...)
+		colors := slices.Clone(*obj.ColorOverride)
 		clone.ColorOverride = &colors
 	}
-	if len(obj.ModalTargets) > 0 {
-		clone.ModalTargets = make([][]uuid.UUID, len(obj.ModalTargets))
-		for i, t := range obj.ModalTargets {
-			if len(t) > 0 {
-				cp := make([]uuid.UUID, len(t))
-				copy(cp, t)
-				clone.ModalTargets[i] = cp
-			}
-		}
-	}
-	// Share Effect interface refs.
-	if len(obj.Effects) > 0 {
-		clone.Effects = make([]Effect, len(obj.Effects))
-		copy(clone.Effects, obj.Effects)
-	}
-	// Copy targets.
-	if len(obj.Targets) > 0 {
-		clone.Targets = make([]uuid.UUID, len(obj.Targets))
-		copy(clone.Targets, obj.Targets)
-	}
-	if len(obj.TargetSpecs) > 0 {
-		clone.TargetSpecs = ctx.targetList(obj.TargetSpecs)
-	}
-	if len(obj.DamageDistribution) > 0 {
-		clone.DamageDistribution = make(map[uuid.UUID]int, len(obj.DamageDistribution))
-		maps.Copy(clone.DamageDistribution, obj.DamageDistribution)
-	}
-	if len(obj.CounterDistribution) > 0 {
-		clone.CounterDistribution = make(map[uuid.UUID]int, len(obj.CounterDistribution))
-		maps.Copy(clone.CounterDistribution, obj.CounterDistribution)
-	}
-	clone.TargetIncarnations = maps.Clone(obj.TargetIncarnations)
-	if len(obj.TargetZones) > 0 {
-		clone.TargetZones = make(map[uuid.UUID]Zone, len(obj.TargetZones))
-		maps.Copy(clone.TargetZones, obj.TargetZones)
-	}
+	return clone
+}
+
+func (ctx *gameCloneContext) stackObject(obj *StackObject) *StackObject {
+	clone := cloneStackObjectBase(obj)
+	clone.Card = ctx.card(obj.Card)
+	clone.TargetSource = ctx.card(obj.TargetSource)
+	clone.CastContext = ctx.castContext(obj.CastContext)
+	clone.TriggerEvent = ctx.event(obj.TriggerEvent)
 	return clone
 }
 
@@ -313,12 +258,11 @@ func cloneCombat(c *Combat) *Combat {
 		return nil
 	}
 	clone := &Combat{
-		Attackers:     cloneUUIDBoolMap(c.Attackers),
-		FirstStruck:   cloneUUIDBoolMap(c.FirstStruck),
+		Attackers:     cloneNonNilMap(c.Attackers),
+		FirstStruck:   cloneNonNilMap(c.FirstStruck),
 		AttackedAlone: c.AttackedAlone,
 		BlockedAlone:  c.BlockedAlone,
 	}
-	// Deep copy groups.
 	if len(c.Groups) > 0 {
 		clone.Groups = make([]*CombatGroup, len(c.Groups))
 		for i, g := range c.Groups {
@@ -327,52 +271,24 @@ func cloneCombat(c *Combat) *Combat {
 				DefenderID:             g.DefenderID,
 				Blocked:                g.Blocked,
 				soleBlockerWhenBlocked: g.soleBlockerWhenBlocked,
-			}
-			if len(g.BlockerIDs) > 0 {
-				cg.BlockerIDs = make([]uuid.UUID, len(g.BlockerIDs))
-				copy(cg.BlockerIDs, g.BlockerIDs)
+				BlockerIDs:             slices.Clone(g.BlockerIDs),
 			}
 			clone.Groups[i] = cg
 		}
 	}
-	// Deep copy bands (UUID -> []UUID).
-	if len(c.Bands) > 0 {
-		clone.Bands = make(map[uuid.UUID][]uuid.UUID, len(c.Bands))
-		for k, v := range c.Bands {
-			members := make([]uuid.UUID, len(v))
-			copy(members, v)
-			clone.Bands[k] = members
-		}
-	} else {
-		clone.Bands = make(map[uuid.UUID][]uuid.UUID)
-	}
+	clone.Bands = cloneSliceMap(c.Bands)
 	return clone
 }
 
 // effectManager copies effect state and preserves definition references.
 func (ctx *gameCloneContext) effectManager(em *EffectManager) *EffectManager {
 	clone := &EffectManager{
-		attrDeltas:            make(map[uuid.UUID]map[Attr]int),
-		blockPairRestrictions: cloneNestedUUIDMap(em.blockPairRestrictions),
-		minBlockers:           cloneUUIDIntMap(em.minBlockers),
-	}
-	if len(em.cantBeBlockedExceptByRules) > 0 {
-		clone.cantBeBlockedExceptByRules = make(map[uuid.UUID][]ObjectFilter, len(em.cantBeBlockedExceptByRules))
-		for k, v := range em.cantBeBlockedExceptByRules {
-			clone.cantBeBlockedExceptByRules[k] = slices.Clone(v)
-		}
-	}
-	if len(em.canBlockOnlyRules) > 0 {
-		clone.canBlockOnlyRules = make(map[uuid.UUID][]ObjectFilter, len(em.canBlockOnlyRules))
-		for k, v := range em.canBlockOnlyRules {
-			clone.canBlockOnlyRules[k] = slices.Clone(v)
-		}
-	}
-	if len(em.attackCosts) > 0 {
-		clone.attackCosts = make(map[uuid.UUID][]Cost, len(em.attackCosts))
-		for k, v := range em.attackCosts {
-			clone.attackCosts[k] = slices.Clone(v)
-		}
+		attrDeltas:                 make(map[uuid.UUID]map[Attr]int),
+		blockPairRestrictions:      cloneNestedMap(em.blockPairRestrictions),
+		minBlockers:                cloneNonNilMap(em.minBlockers),
+		cantBeBlockedExceptByRules: cloneSliceMapOrNil(em.cantBeBlockedExceptByRules),
+		canBlockOnlyRules:          cloneSliceMapOrNil(em.canBlockOnlyRules),
+		attackCosts:                cloneSliceMapOrNil(em.attackCosts),
 	}
 	// Active effects retain private bindings and execution state.
 	if len(em.effects) > 0 {
@@ -403,101 +319,47 @@ func cloneReplacementSlice(src []ReplacementEffect) []ReplacementEffect {
 
 // --- Map clone helpers ---
 
-// cloneCardSlice shares the backing array with the source but forces cap == len
-// so any subsequent append on either side allocates a new backing array.
-// Mutation paths that would otherwise touch shared memory (middle-element
-// removal in RemoveFromHand/Graveyard/Library/Ante, ShuffleLibrary) are required to
-// allocate fresh slices — see player.go.
-func cloneCardSlice(src []*Card) []*Card {
-	if len(src) == 0 {
-		return nil
-	}
-	return src[:len(src):len(src)]
-}
-
-func cloneUUIDBoolMap(src map[uuid.UUID]bool) map[uuid.UUID]bool {
+func cloneNonNilMap[K comparable, V any](src map[K]V) map[K]V {
 	if src == nil {
-		return make(map[uuid.UUID]bool)
+		return make(map[K]V)
 	}
-	dst := make(map[uuid.UUID]bool, len(src))
-	maps.Copy(dst, src)
-	return dst
+	return maps.Clone(src)
 }
 
-// cloneUUIDMap returns nil for nil or empty input, avoiding the
-// per-Clone allocation of an empty map header. Use this for fields whose
-// write paths lazy-initialize the map on first write.
-func cloneUUIDMap[V any](src UUIDMap[V]) UUIDMap[V] {
-	if len(src) == 0 {
-		return nil
+func cloneNestedMap[K1, K2 comparable, V any](src map[K1]map[K2]V) map[K1]map[K2]V {
+	if src == nil {
+		return make(map[K1]map[K2]V)
 	}
-	dst := make(UUIDMap[V], len(src))
-	maps.Copy(dst, src)
-	return dst
-}
-
-// cloneUUIDColorMap deep-copies a nested per-player color tally so a search
-// clone can't mutate the real per-duel counters through a shared inner map.
-func cloneUUIDColorMap(src map[uuid.UUID]map[Color]int) map[uuid.UUID]map[Color]int {
-	if len(src) == 0 {
-		return nil
-	}
-	dst := make(map[uuid.UUID]map[Color]int, len(src))
+	dst := make(map[K1]map[K2]V, len(src))
 	for k, inner := range src {
-		ic := make(map[Color]int, len(inner))
-		maps.Copy(ic, inner)
-		dst[k] = ic
+		dst[k] = cloneNonNilMap(inner)
 	}
 	return dst
 }
 
-// cloneUUIDCardTypeMap deep-copies a nested per-player card-type tally.
-func cloneUUIDCardTypeMap(src map[uuid.UUID]map[CardType]int) map[uuid.UUID]map[CardType]int {
+func cloneNestedMapOrNil[K1, K2 comparable, V any](src map[K1]map[K2]V) map[K1]map[K2]V {
 	if len(src) == 0 {
 		return nil
 	}
-	dst := make(map[uuid.UUID]map[CardType]int, len(src))
-	for k, inner := range src {
-		ic := make(map[CardType]int, len(inner))
-		maps.Copy(ic, inner)
-		dst[k] = ic
-	}
-	return dst
+	return cloneNestedMap(src)
 }
 
-func cloneUUIDIntMap(src map[uuid.UUID]int) map[uuid.UUID]int {
+func cloneSliceMap[K comparable, E any](src map[K][]E) map[K][]E {
 	if src == nil {
-		return make(map[uuid.UUID]int)
+		return make(map[K][]E)
 	}
-	dst := make(map[uuid.UUID]int, len(src))
-	maps.Copy(dst, src)
-	return dst
-}
-
-func cloneNestedUUIDMap(src map[uuid.UUID]map[uuid.UUID]bool) map[uuid.UUID]map[uuid.UUID]bool {
-	if src == nil {
-		return make(map[uuid.UUID]map[uuid.UUID]bool)
-	}
-	dst := make(map[uuid.UUID]map[uuid.UUID]bool, len(src))
+	dst := make(map[K][]E, len(src))
 	for k, v := range src {
-		inner := make(map[uuid.UUID]bool, len(v))
-		maps.Copy(inner, v)
-		dst[k] = inner
+		dst[k] = slices.Clone(v)
 	}
 	return dst
 }
 
-func cloneBlockedThisTurn(src map[uuid.UUID][]uuid.UUID) map[uuid.UUID][]uuid.UUID {
-	if src == nil {
-		return make(map[uuid.UUID][]uuid.UUID)
+func cloneSliceMapOrNil[K comparable, E any](src map[K][]E) map[K][]E {
+	if len(src) == 0 {
+		return nil
 	}
-	dst := make(map[uuid.UUID][]uuid.UUID, len(src))
-	for k, v := range src {
-		s := make([]uuid.UUID, len(v))
-		copy(s, v)
-		dst[k] = s
-	}
-	return dst
+	return cloneSliceMap(src)
 }
 
 func cloneCustomState(src map[string]any) map[string]any {
@@ -524,34 +386,8 @@ func cloneParadigmState(src *paradigmState) *paradigmState {
 		return nil
 	}
 	return &paradigmState{
-		Resolved:            cloneNestedUUIDStringBoolMap(src.Resolved),
-		ExiledIDs:           cloneNestedUUIDStringUUIDMap(src.ExiledIDs),
-		RecurringRegistered: cloneNestedUUIDStringBoolMap(src.RecurringRegistered),
+		Resolved:            cloneNestedMap(src.Resolved),
+		ExiledIDs:           cloneNestedMap(src.ExiledIDs),
+		RecurringRegistered: cloneNestedMap(src.RecurringRegistered),
 	}
-}
-
-func cloneNestedUUIDStringBoolMap(src map[uuid.UUID]map[string]bool) map[uuid.UUID]map[string]bool {
-	if src == nil {
-		return make(map[uuid.UUID]map[string]bool)
-	}
-	dst := make(map[uuid.UUID]map[string]bool, len(src))
-	for k, inner := range src {
-		innerDst := make(map[string]bool, len(inner))
-		maps.Copy(innerDst, inner)
-		dst[k] = innerDst
-	}
-	return dst
-}
-
-func cloneNestedUUIDStringUUIDMap(src map[uuid.UUID]map[string]uuid.UUID) map[uuid.UUID]map[string]uuid.UUID {
-	if src == nil {
-		return make(map[uuid.UUID]map[string]uuid.UUID)
-	}
-	dst := make(map[uuid.UUID]map[string]uuid.UUID, len(src))
-	for k, inner := range src {
-		innerDst := make(map[string]uuid.UUID, len(inner))
-		maps.Copy(innerDst, inner)
-		dst[k] = innerDst
-	}
-	return dst
 }

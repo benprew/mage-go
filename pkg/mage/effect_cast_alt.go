@@ -157,64 +157,21 @@ func (g *Game) castCardFromZoneOptsWithCosts(playerID, cardID uuid.UUID, zone Zo
 		return fmt.Errorf("card %s not found in %s", cardID, zone)
 	}
 
-	// CR 117.6: a player can't cast a card with no mana cost using an
-	// alternate cost that doesn't specify an alternative; "without paying
-	// its mana cost" likewise can't be used to cast a card with no mana
-	// cost. Lands aren't cast.
-	if card.HasType(TypeLand) {
-		return fmt.Errorf("can't cast a land")
-	}
-	if g.effects.Rules.IsCardExpansionBlocked(card.Name()) {
-		return fmt.Errorf("can't cast %s: blocked by expansion restriction", card.Name())
-	}
-	if g.effects.Rules.PlayerCantCastSpells(playerID) {
-		return fmt.Errorf("can't cast %s: a continuous effect prevents this player from casting spells", card.Name())
-	}
-
 	var mana ManaCost
 	if alternateMC != nil {
 		mana = *alternateMC
 	}
-	if xValue > 0 && card.ManaCost().HasX && !mana.HasX {
-		return fmt.Errorf("x must be zero when casting %s without paying an X cost", card.Name())
-	}
-	announcement := castStackObjectOptions{
+	return g.castSpell(castSpellSpec{
+		PlayerID:          playerID,
 		Card:              card,
-		Controller:        playerID,
+		Zone:              zone,
+		Mana:              mana,
+		ExtraCosts:        extraCosts,
 		Targets:           targets,
 		XValue:            xValue,
-		CastZone:          zone,
 		ExileOnLeaveStack: exileOnLeaveStack,
-		SnapshotCast:      true,
-	}
-	if err := g.prepareSpellAnnouncement(&announcement); err != nil {
-		return err
-	}
-	payment, err := g.prepareSpellPaymentTransaction(spellPaymentSpec{
-		Card:       card,
-		Controller: playerID,
-		Zone:       zone,
-		Mana:       mana,
-		Costs:      extraCosts,
-		Targets:    announcement.Targets,
-		XValue:     xValue,
-		AnyColor:   anyColor,
+		AnyColor:          anyColor,
 	})
-	if err != nil {
-		return fmt.Errorf("cannot pay total cost for %s: %w", card.Name(), err)
-	}
-	if err := payment.Commit(); err != nil {
-		return err
-	}
-
-	if !card.ManaCost().HasX && !mana.HasX && g.resolution.X() != 0 && xValue == 0 {
-		announcement.XValue = g.resolution.X()
-		g.resolution.SetX(0)
-	}
-	announcement.BuybackPaid = payment.buybackPaid
-
-	_, err = g.pushCastSpellObject(announcement)
-	return err
 }
 
 // CastableFromExilePermission grants a player permission to cast a specific

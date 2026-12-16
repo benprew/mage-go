@@ -2,6 +2,7 @@ package interactive
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"uuid"
 
@@ -13,8 +14,7 @@ func captureForUndo(g *mage.Game, playerID uuid.UUID, logLen int) undoSnapshot {
 	if p == nil {
 		return undoSnapshot{}
 	}
-	hand := make([]*mage.Card, len(p.Hand()))
-	copy(hand, p.Hand())
+	hand := slices.Clone(p.Hand())
 	pool := p.ManaPool().SnapshotPool()
 	tapped := make(map[uuid.UUID]bool)
 	for _, perm := range g.AllBattlefield() {

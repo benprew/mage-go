@@ -1,6 +1,7 @@
 package search
 
 import (
+	"slices"
 	"uuid"
 
 	"github.com/benprew/mage-go/pkg/mage"
@@ -57,7 +58,7 @@ func (s *Strategy) replayAttackers(p mage.Player, g *mage.Game) ([]uuid.UUID, bo
 			continue
 		}
 		s.LastNodes = 0
-		return append([]uuid.UUID(nil), step.Attackers...), true
+		return slices.Clone(step.Attackers), true
 	}
 	return nil, false
 }
@@ -72,7 +73,7 @@ func (s *Strategy) replayBlockers(p mage.Player, g *mage.Game) ([]mage.BlockAssi
 			continue
 		}
 		s.LastNodes = 0
-		return append([]mage.BlockAssignment(nil), step.Blocks...), true
+		return slices.Clone(step.Blocks), true
 	}
 	return nil, false
 }
@@ -164,12 +165,8 @@ func cloneChainStep(step ChainStep) ChainStep {
 	if step.Move != nil {
 		out.Move = cloneMove(step.Move)
 	}
-	if step.Attackers != nil {
-		out.Attackers = append([]uuid.UUID{}, step.Attackers...)
-	}
-	if step.Blocks != nil {
-		out.Blocks = append([]mage.BlockAssignment{}, step.Blocks...)
-	}
+	out.Attackers = slices.Clone(step.Attackers)
+	out.Blocks = slices.Clone(step.Blocks)
 	return out
 }
 
@@ -178,8 +175,8 @@ func cloneMove(move *Move) *Move {
 		return nil
 	}
 	out := *move
-	out.Targets = append([]uuid.UUID(nil), move.Targets...)
-	out.Attackers = append([]uuid.UUID(nil), move.Attackers...)
+	out.Targets = slices.Clone(move.Targets)
+	out.Attackers = slices.Clone(move.Attackers)
 	return &out
 }
 

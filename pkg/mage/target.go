@@ -373,35 +373,6 @@ func (g *Game) acquireOpponentChosenTargets(controller uuid.UUID, sourceCard *Ca
 	return out
 }
 
-func expandTargetSpecs(specs []Target, chosen []uuid.UUID, x int) []Target {
-	if len(specs) == 0 || len(chosen) == 0 {
-		return nil
-	}
-	expanded := make([]Target, 0, len(chosen))
-	offset := 0
-	for i, spec := range specs {
-		minimum, maximum := TargetBounds(spec, x)
-		remainingRequired := 0
-		for _, later := range specs[i+1:] {
-			laterMinimum, _ := TargetBounds(later, x)
-			remainingRequired += laterMinimum
-		}
-		available := max(0, len(chosen)-offset-remainingRequired)
-		count := min(maximum, available)
-		if count < minimum {
-			count = min(minimum, len(chosen)-offset)
-		}
-		for range count {
-			expanded = append(expanded, spec)
-		}
-		offset += count
-	}
-	for len(expanded) < len(chosen) {
-		expanded = append(expanded, nil)
-	}
-	return expanded
-}
-
 // CreatureTarget targets a creature on the battlefield.
 type CreatureTarget struct{ *PermanentTarget }
 

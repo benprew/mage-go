@@ -1,6 +1,7 @@
 package mage
 
 import (
+	"slices"
 	"uuid"
 
 	. "github.com/benprew/mage-go/pkg/mage/core"
@@ -17,7 +18,7 @@ func cardColors(card *Card) []Color {
 // permanent, a stack object, or the source card of a spell on the stack.
 func (g *Game) EffectiveColors(objectID uuid.UUID) []Color {
 	if permanent := g.FindPermanent(objectID); permanent != nil {
-		return append([]Color(nil), permanent.Colors()...)
+		return slices.Clone(permanent.Colors())
 	}
 	object := g.stack.FindByID(objectID)
 	if object == nil {
@@ -25,12 +26,12 @@ func (g *Game) EffectiveColors(objectID uuid.UUID) []Color {
 	}
 	if object != nil {
 		if object.ColorOverride != nil {
-			return append([]Color(nil), (*object.ColorOverride)...)
+			return slices.Clone(*object.ColorOverride)
 		}
 		return cardColors(object.Card)
 	}
 	if objectID == g.resolution.ColorSourceID() && g.resolution.ColorOverride() != nil {
-		return append([]Color(nil), (*g.resolution.ColorOverride())...)
+		return slices.Clone(*g.resolution.ColorOverride())
 	}
 	return cardColors(g.FindCardAnywhere(objectID))
 }
@@ -80,7 +81,7 @@ func (e *objectColorEffect) Apply(ctx *EffectContext) error {
 	if target == nil || target.incarnationID != e.incarnationID {
 		return nil
 	}
-	override := append([]Color(nil), e.colors...)
+	override := slices.Clone(e.colors)
 	target.ColorOverride = &override
 	return nil
 }
@@ -89,7 +90,7 @@ func permanentColorEffect(permanent *Permanent, colors []Color) ContinuousEffect
 	effect := &objectColorEffect{
 		targetID:      permanent.ID(),
 		incarnationID: permanent.incarnationID,
-		colors:        append([]Color(nil), colors...),
+		colors:        slices.Clone(colors),
 	}
 	return effect
 }

@@ -1,7 +1,7 @@
 package mage
 
 import (
-	"maps"
+	"slices"
 	"uuid"
 
 	"github.com/benprew/mage-go/pkg/mage/core"
@@ -44,14 +44,11 @@ func (ts *TurnSchedule) Clone() *TurnSchedule {
 	if ts == nil {
 		return nil
 	}
-	cs := newTurnSchedule()
-	if len(ts.Remaining) > 0 {
-		cs.Remaining = make([]core.PhaseStep, len(ts.Remaining))
-		copy(cs.Remaining, ts.Remaining)
+	return &TurnSchedule{
+		Remaining:       slices.Clone(ts.Remaining),
+		SkipNextStep:    cloneNonNilMap(ts.SkipNextStep),
+		SkipNextTurnFor: cloneNonNilMap(ts.SkipNextTurnFor),
 	}
-	maps.Copy(cs.SkipNextStep, ts.SkipNextStep)
-	maps.Copy(cs.SkipNextTurnFor, ts.SkipNextTurnFor)
-	return cs
 }
 
 // ConsumeTurnSkip exposes consumeTurnSkip for external harnesses.

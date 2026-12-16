@@ -470,3 +470,313 @@ func TestDiesCreatureTriggerHonorsFilterViaLKI(t *testing.T) {
 		t.Fatalf("DiesCreatureTrigger did not fire for Goblin: %d", fired)
 	}
 }
+
+type surveilToGraveyardPlayer struct {
+	*BasePlayer
+}
+
+func (p *surveilToGraveyardPlayer) ChooseSurveilPlacement(top []*Card, _ string, _ GameReader) ([]uuid.UUID, []uuid.UUID) {
+	if len(top) == 0 {
+		return nil, nil
+	}
+	return []uuid.UUID{top[0].ID()}, nil
+}
+
+func watchGameEvents(g *Game, owner uuid.UUID, eventType EventType, dst *[]GameEvent) {
+	trig := NewTriggered(eventType, false, GainLife(0)).SetCondition(func(evt *GameEvent, _ GameReader, _, _ uuid.UUID) bool {
+		*dst = append(*dst, *evt)
+		return false
+	})
+	watcher := NewArtifact("Event Watcher", "{0}", WithAbility(trig))
+	watcher.SetOwner(owner)
+	g.PutOnBattlefield(watcher, owner)
+}
+
+func TestGraveyardActivatedAbilityFiresEventsAndValidatesTargets(t *testing.T) {
+	pA := NewBasePlayer("Alice")
+	pB := NewBasePlayer("Bob")
+	g := NewGame(pA, pB)
+
+	var activatedEvents []GameEvent
+	var targetedEvents []GameEvent
+	watchGameEvents(g, pA.PlayerID(), EvtAbilityActivated, &activatedEvents)
+	watchGameEvents(g, pA.PlayerID(), EvtBecomesTarget, &targetedEvents)
+
+	gyCard := NewSorcery("Grave Spark", "{R}",
+		WithGraveyardActivatedAbility(DealDamage(Fixed(2)), GenericCost(0), WithTarget(TargetCreature())),
+	)
+	gyCard.SetOwner(pA.PlayerID())
+	pA.AddToGraveyard(gyCard)
+
+	bear := NewCreature("Bear", "{1}{G}", 2, 2)
+	bear.SetOwner(pB.PlayerID())
+	bearPerm := g.PutOnBattlefield(bear, pB.PlayerID())
+
+	// Default graveyard ability is sorcery speed.
+	g.SetStep(DeclareAttackers)
+	if err := g.ActivateGraveyardAbility(pA.PlayerID(), gyCard.ID(), 0, []uuid.UUID{bearPerm.ID()}); err == nil {
+		t.Fatal("expected graveyard ability to reject activation during combat")
+	}
+
+	// Target legality is enforced on graveyard abilities just like battlefield abilities.
+	g.SetStep(PrecombatMain)
+	if err := g.ActivateGraveyardAbility(pA.PlayerID(), gyCard.ID(), 0, []uuid.UUID{pB.PlayerID()}); err == nil {
+		t.Fatal("expected graveyard ability targeting creature to reject a player target")
+	}
+
+	if err := g.ActivateGraveyardAbility(pA.PlayerID(), gyCard.ID(), 0, []uuid.UUID{bearPerm.ID()}); err != nil {
+		t.Fatalf("ActivateGraveyardAbility failed: %v", err)
+	}
+	if len(activatedEvents) != 1 || activatedEvents[0].SourceID != gyCard.ID() || activatedEvents[0].Flag {
+		t.Fatalf("expected 1 non-mana EvtAbilityActivated for %s, got %+v", gyCard.ID(), activatedEvents)
+	}
+	if len(targetedEvents) != 1 || targetedEvents[0].TargetID != bearPerm.ID() {
+		t.Fatalf("expected 1 EvtBecomesTarget for %s, got %+v", bearPerm.ID(), targetedEvents)
+	}
+}
+
+func TestManaAbilityActivationSetsFlagAndChecksRestrictions(t *testing.T) {
+	pA := NewBasePlayer("Alice")
+	pB := NewBasePlayer("Bob")
+	g := NewGame(pA, pB)
+	g.SetStep(PrecombatMain)
+
+	var activatedEvents []GameEvent
+	watchGameEvents(g, pA.PlayerID(), EvtAbilityActivated, &activatedEvents)
+
+	forest := NewLand("Forest", WithManaAbility(Green))
+	forest.SetOwner(pA.PlayerID())
+	perm := g.PutOnBattlefield(forest, pA.PlayerID())
+
+	if err := g.ActivateAbilityByIndex(pA.PlayerID(), perm.ID(), 0, nil); err != nil {
+		t.Fatalf("ActivateAbilityByIndex on mana ability failed: %v", err)
+	}
+	if len(activatedEvents) != 1 || !activatedEvents[0].Flag {
+		t.Fatalf("expected EvtAbilityActivated with Flag=true, got %+v", activatedEvents)
+	}
+
+	// Sorcery-speed mana ability is blocked outside main phase on ActivateAbilityByIndex.
+	restricted := NewArtifact("Restricted Rock", "{1}",
+		WithActivatedAbility(AddMana(Green, 1), Tap(), WithSorcerySpeed()),
+	)
+	restricted.SetOwner(pA.PlayerID())
+	rPerm := g.PutOnBattlefield(restricted, pA.PlayerID())
+	g.SetStep(DeclareAttackers)
+	if err := g.ActivateAbilityByIndex(pA.PlayerID(), rPerm.ID(), 0, nil); err == nil {
+		t.Fatal("expected sorcery-speed mana ability to be rejected during combat")
+	}
+}
+
+func TestAltZoneCastEnforcesPlayerCantCastSpells(t *testing.T) {
+	pA := NewBasePlayer("Alice")
+	pB := NewBasePlayer("Bob")
+	g := NewGame(pA, pB)
+	g.SetStep(PrecombatMain)
+
+	bolt := NewInstant("Shock", "{R}", WithAbility(NewTargetedSpell(TargetPlayer(), DealDamage(Fixed(2)))))
+	bolt.SetOwner(pA.PlayerID())
+	g.ExileCard(bolt, pA.PlayerID())
+
+	g.effects.Rules.AddCantCastSpells(pA.PlayerID())
+	if err := g.CastCardFromZoneWithoutPaying(pA.PlayerID(), bolt.ID(), ZoneExile, []uuid.UUID{pB.PlayerID()}, 0); err == nil {
+		t.Fatal("expected CastCardFromZoneWithoutPaying to fail when PlayerCantCastSpells is active")
+	}
+}
+
+func TestPerformSurveilEmitsZoneChangeToGraveyard(t *testing.T) {
+	pA := &surveilToGraveyardPlayer{BasePlayer: NewBasePlayer("Alice")}
+	pB := NewBasePlayer("Bob")
+	g := NewGame(pA, pB)
+
+	card := NewCreature("Top Bear", "{1}{G}", 2, 2)
+	card.SetOwner(pA.PlayerID())
+	pA.AddToLibrary(card)
+
+	var zoneChanges []GameEvent
+	watchGameEvents(g, pA.PlayerID(), EvtZoneChange, &zoneChanges)
+	zoneChanges = nil
+
+	g.PerformSurveil(pA, 1)
+
+	if len(pA.Graveyard()) != 1 || pA.Graveyard()[0].ID() != card.ID() {
+		t.Fatalf("expected surveiled card in graveyard, got %d cards", len(pA.Graveyard()))
+	}
+	if len(zoneChanges) != 1 || zoneChanges[0].FromZone != ZoneLibrary || zoneChanges[0].ToZone != ZoneGraveyard || zoneChanges[0].SourceID != card.ID() {
+		t.Fatalf("expected EvtZoneChange Library->Graveyard for %s, got %+v", card.ID(), zoneChanges)
+	}
+}
+
+func TestStackObjectCloneAndCopySemantics(t *testing.T) {
+	pA := NewBasePlayer("Alice")
+	pB := NewBasePlayer("Bob")
+	g := NewGame(pA, pB)
+
+	spell := NewInstant("Sample", "{1}{R}", WithAbility(NewTargetedSpell(TargetPlayer(), DealDamage(Fixed(2)))))
+	spell.SetOwner(pA.PlayerID())
+
+	override := []Color{Blue}
+	orig := &StackObject{
+		ID:                uuid.New(),
+		Card:              spell,
+		ColorOverride:     &override,
+		Controller:        pA.PlayerID(),
+		SourceID:          spell.ID(),
+		TargetSource:      spell,
+		XValue:            3,
+		ExileOnLeaveStack: true,
+		BuybackPaid:       true,
+		FlashSacrifice:    true,
+		Targets:           []uuid.UUID{pB.PlayerID()},
+		TargetGroups:      [][]uuid.UUID{{pB.PlayerID()}},
+		TargetZones:       map[uuid.UUID]Zone{pB.PlayerID(): ZoneBattlefield},
+		CastContext:       &CastContext{ColorsSpent: map[Color]int{Red: 1, Blue: 1}},
+	}
+
+	cloned := cloneStackObject(orig)
+	if !cloned.BuybackPaid || !cloned.ExileOnLeaveStack || !cloned.FlashSacrifice {
+		t.Fatalf("cloneStackObject dropped cast flags: %+v", cloned)
+	}
+	if cloned.ColorOverride == nil || len(*cloned.ColorOverride) != 1 || (*cloned.ColorOverride)[0] != Blue {
+		t.Fatalf("cloneStackObject dropped ColorOverride: %+v", cloned.ColorOverride)
+	}
+	(*cloned.ColorOverride)[0] = Black
+	if (*orig.ColorOverride)[0] != Blue {
+		t.Fatal("cloneStackObject shared ColorOverride backing slice")
+	}
+
+	cp := g.CopyStackObjectDirect(orig, pB.PlayerID(), false)
+	if !cp.IsCopy || cp.Controller != pB.PlayerID() || cp.ID == orig.ID {
+		t.Fatalf("CopyStackObjectDirect copy metadata wrong: %+v", cp)
+	}
+	if cp.BuybackPaid || cp.ExileOnLeaveStack || cp.FlashSacrifice || cp.ColorOverride != nil {
+		t.Fatalf("CopyStackObjectDirect must not copy non-copiable cast flags/color override: %+v", cp)
+	}
+	if cp.CastContext == nil || cp.CastContext.DistinctColorsSpent() != 2 {
+		t.Fatalf("CopyStackObjectDirect dropped CastContext: %+v", cp.CastContext)
+	}
+	if len(cp.TargetGroups) != 1 || len(cp.TargetGroups[0]) != 1 || cp.TargetGroups[0][0] != pB.PlayerID() {
+		t.Fatalf("CopyStackObjectDirect dropped TargetGroups: %+v", cp.TargetGroups)
+	}
+}
+
+func TestExecuteAttackersAndBlockersHonorRulesAndEvents(t *testing.T) {
+	pA := NewBasePlayer("Alice")
+	pB := NewBasePlayer("Bob")
+	g := NewGame(pA, pB)
+	g.SetStep(DeclareAttackers)
+
+	ground := NewCreature("Bear", "{1}{G}", 2, 2)
+	ground.SetOwner(pA.PlayerID())
+	groundPerm := g.PutOnBattlefield(ground, pA.PlayerID())
+	groundPerm.RevokeBaseAttr(AttrSummonSick)
+
+	swimmer := NewCreature("Merfolk", "{1}{U}", 2, 2, WithKeyword(Islandwalk))
+	swimmer.SetOwner(pA.PlayerID())
+	swimmerPerm := g.PutOnBattlefield(swimmer, pA.PlayerID())
+	swimmerPerm.RevokeBaseAttr(AttrSummonSick)
+
+	island := NewLand("Island", WithSubTypes("Island"))
+	island.SetOwner(pB.PlayerID())
+	g.PutOnBattlefield(island, pB.PlayerID())
+
+	blocker := NewCreature("Guard", "{W}", 1, 3)
+	blocker.SetOwner(pB.PlayerID())
+	blockerPerm := g.PutOnBattlefield(blocker, pB.PlayerID())
+
+	var atkDeclaredEvents []GameEvent
+	var blkDeclaredEvents []GameEvent
+	watchGameEvents(g, pA.PlayerID(), EvtAttackersDeclared, &atkDeclaredEvents)
+	watchGameEvents(g, pA.PlayerID(), EvtDeclaredBlocker, &blkDeclaredEvents)
+	g.ApplyContinuousEffects()
+
+	// Island Sanctuary blocks ground attackers without flying or islandwalk.
+	g.SetSanctuaryActive(pB.PlayerID())
+	g.ExecuteAttackers(pA.PlayerID(), []uuid.UUID{groundPerm.ID(), swimmerPerm.ID()})
+
+	if g.combat.IsAttacking(groundPerm.ID()) {
+		t.Fatal("ExecuteAttackers allowed non-flying, non-islandwalk creature through Island Sanctuary")
+	}
+	if !g.combat.IsAttacking(swimmerPerm.ID()) {
+		t.Fatal("ExecuteAttackers blocked islandwalk creature despite Island Sanctuary exemption")
+	}
+	if len(atkDeclaredEvents) != 1 || atkDeclaredEvents[0].Amount != 1 {
+		t.Fatalf("expected EvtAttackersDeclared with Amount=1, got %+v", atkDeclaredEvents)
+	}
+
+	// Blocker cannot block islandwalk attacker while defender controls an Island.
+	g.ExecuteBlockers([]BlockAssignment{{BlockerID: blockerPerm.ID(), AttackerID: swimmerPerm.ID()}})
+	if len(blkDeclaredEvents) != 0 {
+		t.Fatalf("ExecuteBlockers allowed illegal block against Islandwalk: %+v", blkDeclaredEvents)
+	}
+
+	// Clearing sanctuary and attacking with Bear allows blocking with PlayerID populated.
+	g.effects.Rules.ClearSanctuary(pB.PlayerID())
+	g.combat = NewCombat()
+	g.ExecuteAttackers(pA.PlayerID(), []uuid.UUID{groundPerm.ID()})
+	g.ExecuteBlockers([]BlockAssignment{{BlockerID: blockerPerm.ID(), AttackerID: groundPerm.ID()}})
+	if len(blkDeclaredEvents) != 1 || blkDeclaredEvents[0].PlayerID != pB.PlayerID() {
+		t.Fatalf("expected EvtDeclaredBlocker with PlayerID=%s, got %+v", pB.PlayerID(), blkDeclaredEvents)
+	}
+}
+
+func TestStackObjectCloneCoversAllFields(t *testing.T) {
+	spell := NewInstant("Sample", "{1}{R}")
+	override := []Color{Blue}
+	tid := uuid.New()
+	filter := IsCreature
+	orig := &StackObject{
+		RememberedObjects:       []uuid.UUID{tid},
+		rememberedZones:         map[uuid.UUID]Zone{tid: ZoneBattlefield},
+		rememberedIncarnations:  map[uuid.UUID]uuid.UUID{tid: uuid.New()},
+		TargetGroups:            [][]uuid.UUID{{tid}},
+		TriggerEvent:            &GameEvent{Type: EvtZoneChange, SourceID: tid},
+		declaredTargets:         true,
+		interveningSourceFilter: &filter,
+		interveningCondition:    CondAll(),
+		stateKey:                stateTriggerKey{sourceID: tid, abilityID: uuid.New()},
+		ID:                      uuid.New(),
+		Card:                    spell,
+		ColorOverride:           &override,
+		Controller:              uuid.New(),
+		SourceID:                spell.ID(),
+		SourceIncarnation:       uuid.New(),
+		Effects:                 []Effect{GainLife(1)},
+		Targets:                 []uuid.UUID{tid},
+		TargetSpecs:             []Target{TargetCreature()},
+		TargetSource:            spell,
+		IsAbility:               true,
+		XValue:                  2,
+		ModeChoice:              1,
+		EventAmount:             3,
+		EventSourceID:           uuid.New(),
+		DamageDistribution:      map[uuid.UUID]int{tid: 2},
+		damageTotal:             2,
+		CounterDistribution:     map[uuid.UUID]int{tid: 1},
+		counterTotal:            1,
+		IsCopy:                  true,
+		ModalTargets:            [][]uuid.UUID{{tid}},
+		CastZone:                ZoneGraveyard,
+		ExileOnLeaveStack:       true,
+		BuybackPaid:             true,
+		FlashSacrifice:          true,
+		TargetZones:             map[uuid.UUID]Zone{tid: ZoneBattlefield},
+		TargetIncarnations:      map[uuid.UUID]uuid.UUID{tid: uuid.New()},
+		CastContext:             &CastContext{ColorsSpent: map[Color]int{Red: 1}},
+	}
+
+	origVal := reflect.ValueOf(orig).Elem()
+	for i := range origVal.NumField() {
+		if origVal.Field(i).IsZero() {
+			t.Fatalf("test setup did not populate StackObject.%s", origVal.Type().Field(i).Name)
+		}
+	}
+
+	cloned := cloneStackObject(orig)
+	clonedVal := reflect.ValueOf(cloned).Elem()
+	for i := range clonedVal.NumField() {
+		name := clonedVal.Type().Field(i).Name
+		if clonedVal.Field(i).IsZero() {
+			t.Errorf("cloneStackObject did not copy field %s", name)
+		}
+	}
+}

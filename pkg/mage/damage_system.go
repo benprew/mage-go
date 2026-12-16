@@ -1,7 +1,6 @@
 package mage
 
 import (
-	"maps"
 	"uuid"
 
 	. "github.com/benprew/mage-go/pkg/mage/core"
@@ -42,44 +41,16 @@ func NewDamageSystem() DamageSystem {
 func (ds *DamageSystem) Clone() DamageSystem {
 	clone := DamageSystem{
 		resolvingCombatDamage: ds.resolvingCombatDamage,
+		damageReflection:      cloneNonNilMap(ds.damageReflection),
 	}
-	if len(ds.damageReflection) > 0 {
-		clone.damageReflection = make(map[uuid.UUID]damageReflectionEntry, len(ds.damageReflection))
-		maps.Copy(clone.damageReflection, ds.damageReflection)
-	} else {
-		clone.damageReflection = make(map[uuid.UUID]damageReflectionEntry)
-	}
-	if len(ds.damageDealtBy) > 0 {
-		clone.damageDealtBy = cloneNestedUUIDMap(ds.damageDealtBy)
-	} else {
-		clone.damageDealtBy = make(map[uuid.UUID]map[uuid.UUID]bool)
-	}
-	if len(ds.damageDealtToPlayersByPermanent) > 0 {
-		clone.damageDealtToPlayersByPermanent = cloneNestedUUIDMap(ds.damageDealtToPlayersByPermanent)
-	} else {
-		clone.damageDealtToPlayersByPermanent = make(map[uuid.UUID]map[uuid.UUID]bool)
-	}
-	if len(ds.damageDealtToPermanentsByPermanent) > 0 {
-		clone.damageDealtToPermanentsByPermanent = cloneNestedUUIDMap(ds.damageDealtToPermanentsByPermanent)
-	} else {
-		clone.damageDealtToPermanentsByPermanent = make(map[uuid.UUID]map[uuid.UUID]bool)
-	}
-	if len(ds.combatDamageThisStep) > 0 {
-		clone.combatDamageThisStep = make(map[uuid.UUID]map[uuid.UUID]int, len(ds.combatDamageThisStep))
-		for k, inner := range ds.combatDamageThisStep {
-			clone.combatDamageThisStep[k] = cloneUUIDIntMap(inner)
-		}
-	} else {
-		clone.combatDamageThisStep = make(map[uuid.UUID]map[uuid.UUID]int)
-	}
+	clone.damageDealtBy = cloneNestedMap(ds.damageDealtBy)
+	clone.damageDealtToPlayersByPermanent = cloneNestedMap(ds.damageDealtToPlayersByPermanent)
+	clone.damageDealtToPermanentsByPermanent = cloneNestedMap(ds.damageDealtToPermanentsByPermanent)
+	clone.combatDamageThisStep = cloneNestedMap(ds.combatDamageThisStep)
 	if len(ds.combatDamageSourcesThisStep) > 0 {
 		clone.combatDamageSourcesThisStep = make(map[uuid.UUID]map[uuid.UUID]map[uuid.UUID]int, len(ds.combatDamageSourcesThisStep))
 		for k, byRecip := range ds.combatDamageSourcesThisStep {
-			dst := make(map[uuid.UUID]map[uuid.UUID]int, len(byRecip))
-			for r, bySrc := range byRecip {
-				dst[r] = cloneUUIDIntMap(bySrc)
-			}
-			clone.combatDamageSourcesThisStep[k] = dst
+			clone.combatDamageSourcesThisStep[k] = cloneNestedMap(byRecip)
 		}
 	} else {
 		clone.combatDamageSourcesThisStep = make(map[uuid.UUID]map[uuid.UUID]map[uuid.UUID]int)

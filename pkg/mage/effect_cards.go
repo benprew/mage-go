@@ -739,7 +739,7 @@ func (*returnFromGraveyardToHandTargetEffect) Apply(ctx *EffectContext) error {
 func (e *shuffleHandAndGraveyardIntoLibraryAndDrawEffect) Apply(ctx *EffectContext) error {
 	for _, p := range ctx.Game.AllPlayers() {
 		// Move hand into library (copy slice since RemoveFromHand modifies it)
-		hand := append([]*Card(nil), p.Hand()...)
+		hand := slices.Clone(p.Hand())
 		for _, c := range hand {
 			p.RemoveFromHand(c.ID())
 			p.AddToLibrary(c)

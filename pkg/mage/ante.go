@@ -3,6 +3,7 @@ package mage
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"uuid"
 
@@ -90,7 +91,7 @@ func (g *Game) AnteCards() ([]*Card, error) {
 	for _, player := range g.players {
 		cards = append(cards, player.Ante()...)
 	}
-	return append([]*Card(nil), cards...), nil
+	return slices.Clone(cards), nil
 }
 
 // AnteCardsOwnedBy lists ante cards whose current owner is ownerID.
@@ -172,7 +173,7 @@ func (g *Game) removeCardForAnte(cardID uuid.UUID, from Zone) (*Card, uuid.UUID,
 	case ZoneStack:
 		for i, obj := range g.stack.objects {
 			if obj.Card != nil && obj.Card.ID() == cardID {
-				g.stack.objects = append(append([]*StackObject(nil), g.stack.objects[:i]...), g.stack.objects[i+1:]...)
+				g.stack.objects = append(slices.Clone(g.stack.objects[:i]), g.stack.objects[i+1:]...)
 				return obj.Card, obj.Controller, nil
 			}
 		}
@@ -257,7 +258,7 @@ func (g *Game) AnteResult() ([]OwnershipChange, error) {
 		return nil, ErrAnteDisabled
 	}
 	if g.anteSettled {
-		return append([]OwnershipChange(nil), g.anteResult...), nil
+		return slices.Clone(g.anteResult), nil
 	}
 	if !g.IsGameOver() {
 		return nil, errors.New("game is not finished")
@@ -294,7 +295,7 @@ func (g *Game) AnteResult() ([]OwnershipChange, error) {
 		}
 		return result[i].CardName < result[j].CardName
 	})
-	g.anteResult = append([]OwnershipChange(nil), result...)
+	g.anteResult = slices.Clone(result)
 	g.anteSettled = true
-	return append([]OwnershipChange(nil), result...), nil
+	return slices.Clone(result), nil
 }

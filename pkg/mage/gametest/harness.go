@@ -332,9 +332,7 @@ func (tg *TestGame) ChooseTargets(p PlayerRef, names ...string) {
 // damage, and the shares must add up to the spell's total damage.
 func (tg *TestGame) ChooseDamageDistribution(p PlayerRef, distribution map[string]int) {
 	tp := tg.GetPlayer(p)
-	cp := make(map[string]int, len(distribution))
-	maps.Copy(cp, distribution)
-	tp.chooseDamageDistribution = append(tp.chooseDamageDistribution, cp)
+	tp.chooseDamageDistribution = append(tp.chooseDamageDistribution, maps.Clone(distribution))
 }
 
 // ChoosePermanent scripts which permanent a player will choose when asked.

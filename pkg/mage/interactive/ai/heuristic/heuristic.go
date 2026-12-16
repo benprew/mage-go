@@ -1320,7 +1320,7 @@ func chooseBestLand(p mage.Player, g *mage.Game) *mage.Card {
 	for _, land := range lands {
 		score := 0
 		landColors, anyColor := landManaColors(land)
-		nextColors := copyColorCounts(baseColors)
+		nextColors := maps.Clone(baseColors)
 		if anyColor {
 			for _, color := range core.Colors() {
 				nextColors[color]++
@@ -1425,12 +1425,6 @@ func landManaColors(card *mage.Card) ([]core.Color, bool) {
 	}
 
 	return colors, anyColor
-}
-
-func copyColorCounts(src map[core.Color]int) map[core.Color]int {
-	dst := make(map[core.Color]int, len(src))
-	maps.Copy(dst, src)
-	return dst
 }
 
 func manaCanCast(mc core.ManaCost, colors map[core.Color]int, total int) bool {

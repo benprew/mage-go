@@ -412,9 +412,57 @@ func (ms *ManaSystem) ActivatePlannedManaSource(g *Game, playerID uuid.UUID, act
 		}
 	case *SimpleActivatedAbility:
 		g.markAbilityActivated(perm.ID(), activated.AbilityID(), action.AbilityIndex)
-		g.FireEvent(GameEvent{Type: EvtAbilityActivated, SourceID: perm.ID(), PlayerID: playerID})
+		g.FireEvent(GameEvent{Type: EvtAbilityActivated, SourceID: perm.ID(), PlayerID: playerID, Flag: true})
 	}
 	ms.FireTappedForMana(g, perm.ID(), playerID, productionsTotalAmount(action.Productions))
+	return nil
+}
+
+// activateManaAbility executes one tap-for-mana ability on perm by index.
+func (ms *ManaSystem) activateManaAbility(g *Game, playerID uuid.UUID, perm *Permanent, abilityIndex int, preferredColor Color, emitAbilityActivated bool) error {
+	if perm == nil || abilityIndex < 0 || abilityIndex >= len(perm.RuntimeAbilities) {
+		return ErrPermanentNotFound
+	}
+	if perm.ControllerID() != playerID {
+		return fmt.Errorf("only the controller may activate mana abilities")
+	}
+	if perm.HasAttr(AttrCantActivate) {
+		return fmt.Errorf("cannot activate mana ability of %s", perm.Name())
+	}
+	if perm.Tapped {
+		return fmt.Errorf("permanent is already tapped")
+	}
+	if !perm.CanTapForEffect(g) {
+		return fmt.Errorf("cannot tap %s for mana", perm.Name())
+	}
+	ability := perm.RuntimeAbilities[abilityIndex]
+	inner := UnwrapAbility(ability)
+	if activation, ok := inner.(interface {
+		manaActivationAllowed(AbilityContext, *Game) bool
+	}); ok && !activation.manaActivationAllowed(AbilityContext{SourceID: perm.ID(), Controller: playerID, AbilityIndex: abilityIndex}, g) {
+		return fmt.Errorf("cannot activate mana ability of %s", perm.Name())
+	}
+	productions := abilityManaProductions(ability, g, perm.ID())
+	if productions == nil {
+		return fmt.Errorf("permanent has no mana ability")
+	}
+	chosenAbility, _ := inner.(*ManaAbility)
+	g.TapPermanent(perm)
+	p := g.GetPlayer(playerID)
+	produced := 0
+	if p != nil {
+		produced = ms.AddManaProductions(g, productions, p, perm, preferredColor)
+		if err := ms.RunManaPostProduction(g, chosenAbility, p, perm); err != nil {
+			return err
+		}
+	}
+	if action, ok := inner.(*ActionDefinition); ok {
+		g.markAbilityActivated(perm.ID(), action.AbilityID(), abilityIndex)
+		g.FireEvent(GameEvent{Type: EvtAbilityActivated, SourceID: perm.ID(), PlayerID: playerID, Flag: true})
+	} else if emitAbilityActivated {
+		g.FireEvent(GameEvent{Type: EvtAbilityActivated, SourceID: perm.ID(), PlayerID: playerID, Flag: true})
+	}
+	ms.FireTappedForMana(g, perm.ID(), playerID, produced)
 	return nil
 }
 
@@ -434,9 +482,7 @@ func (ms *ManaSystem) TapForMana(g *Game, playerID, permanentID uuid.UUID, prefe
 		return fmt.Errorf("cannot activate mana ability of %s", perm.Name())
 	}
 
-	var chosen []ManaProduction
 	chosenIndex := -1
-	var firstProd []ManaProduction
 	firstIndex := -1
 	for index, a := range perm.RuntimeAbilities {
 		if activation, ok := UnwrapAbility(a).(interface {
@@ -448,41 +494,21 @@ func (ms *ManaSystem) TapForMana(g *Game, playerID, permanentID uuid.UUID, prefe
 		if productions == nil {
 			continue
 		}
-		if firstProd == nil {
-			firstProd = productions
+		if firstIndex == -1 {
 			firstIndex = index
 		}
 		if preferredColor != Colorless && productionsMatchColor(productions, preferredColor) {
-			chosen = productions
 			chosenIndex = index
 			break
 		}
 	}
-	if chosen == nil {
-		chosen = firstProd
+	if chosenIndex == -1 {
 		chosenIndex = firstIndex
 	}
-	if chosen == nil {
+	if chosenIndex == -1 {
 		return fmt.Errorf("permanent has no mana ability")
 	}
-	if !perm.CanTapForEffect(g) {
-		return fmt.Errorf("creature has summoning sickness")
-	}
-	inner := UnwrapAbility(perm.RuntimeAbilities[chosenIndex])
-	chosenAbility, _ := inner.(*ManaAbility)
-	g.TapPermanent(perm)
-	if p := g.GetPlayer(playerID); p != nil {
-		produced := ms.AddManaProductions(g, chosen, p, perm, preferredColor)
-		if err := ms.RunManaPostProduction(g, chosenAbility, p, perm); err != nil {
-			return err
-		}
-		if action, ok := inner.(*ActionDefinition); ok {
-			g.markAbilityActivated(perm.ID(), action.AbilityID(), chosenIndex)
-			g.FireEvent(GameEvent{Type: EvtAbilityActivated, SourceID: perm.ID(), PlayerID: playerID, Flag: true})
-		}
-		ms.FireTappedForMana(g, perm.ID(), playerID, produced)
-	}
-	return nil
+	return ms.activateManaAbility(g, playerID, perm, chosenIndex, preferredColor, false)
 }
 
 // AddManaFromAbility resolves a mana ability's productions and post-production effects.

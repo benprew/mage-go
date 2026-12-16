@@ -389,7 +389,7 @@ func (g *Game) prepareBattlefieldEntry(card *Card, controller uuid.UUID, colors 
 	perm := NewPermanent(card, controller)
 	perm.IsToken = isToken
 	if colors != nil {
-		override := append([]Color(nil), (*colors)...)
+		override := slices.Clone(*colors)
 		perm.ColorOverride = &override
 	}
 	perm.turnControlGained = g.turns.Turn()
@@ -738,8 +738,7 @@ func (g *Game) leaveBattlefield(perm *Permanent, dest Zone, opts leaveBattlefiel
 		}
 	}
 
-	attachments := make([]uuid.UUID, len(perm.Attachments))
-	copy(attachments, perm.Attachments)
+	attachments := slices.Clone(perm.Attachments)
 
 	g.zones.RemovePermanent(permID)
 	if g.triggers.zoneBatch == nil {
@@ -1220,64 +1219,16 @@ func (g *Game) drawCardRaw(p Player) (*Card, bool) {
 }
 
 // PerformScry executes the scry action for N cards (CR 701.18).
-// The player examines the top N cards of the library.
-// The player can put any number of these cards on the bottom of the library.
-// The player puts the remaining cards on top of the library in any order.
-// If the library contains fewer than N cards, the player examines all available cards.
-// The function returns the quantity of cards examined.
-//
-// The method delegates card placement to Player.ChooseScryPlacement.
-// The engine validates the returned IDs.
-// If an ID mismatch occurs, the engine puts all cards on top in the original order.
 func (g *Game) PerformScry(p Player, n int) int {
-	if p == nil || n <= 0 {
-		return 0
-	}
-	lib := p.Library()
-	if len(lib) == 0 {
-		return 0
-	}
-	count := min(n, len(lib))
-	top := make([]*Card, count)
-	copy(top, lib[:count])
-
-	bottom, topOrder := p.ChooseScryPlacement(top, "scry", g)
-	bottom, topOrder = validateScryPlacement(top, bottom, topOrder)
-
-	idToCard := make(map[uuid.UUID]*Card, count)
-	for _, c := range top {
-		idToCard[c.ID()] = c
-	}
-
-	rest := lib[count:]
-	newLib := make([]*Card, 0, len(lib))
-	for _, id := range topOrder {
-		newLib = append(newLib, idToCard[id])
-	}
-	newLib = append(newLib, rest...)
-	for _, id := range bottom {
-		newLib = append(newLib, idToCard[id])
-	}
-	p.SetLibrary(newLib)
-
-	g.FireEvent(GameEvent{
-		Type:     EvtScry,
-		PlayerID: p.PlayerID(),
-		Amount:   count,
-	})
-	return count
+	return g.performTopLibraryLook(p, n, false)
 }
 
-// PerformSurveil implements surveil N (CR 701.42): the player looks at the top
-// N cards of their library, then puts any number of them into their graveyard
-// and the rest on top of their library in any order. If the library has fewer
-// than N cards, the player surveils however many are present. Returns the
-// number of cards actually surveiled.
-//
-// The placement decision is delegated to Player.ChooseSurveilPlacement; the
-// engine validates the returned IDs and falls back to "all on top, original
-// order" on any mismatch so a buggy player implementation cannot lose cards.
+// PerformSurveil implements surveil N (CR 701.42).
 func (g *Game) PerformSurveil(p Player, n int) int {
+	return g.performTopLibraryLook(p, n, true)
+}
+
+func (g *Game) performTopLibraryLook(p Player, n int, surveil bool) int {
 	if p == nil || n <= 0 {
 		return 0
 	}
@@ -1286,11 +1237,15 @@ func (g *Game) PerformSurveil(p Player, n int) int {
 		return 0
 	}
 	count := min(n, len(lib))
-	top := make([]*Card, count)
-	copy(top, lib[:count])
+	top := slices.Clone(lib[:count])
 
-	graveyard, topOrder := p.ChooseSurveilPlacement(top, "surveil", g)
-	graveyard, topOrder = validateScryPlacement(top, graveyard, topOrder)
+	var moved, topOrder []uuid.UUID
+	if surveil {
+		moved, topOrder = p.ChooseSurveilPlacement(top, "surveil", g)
+	} else {
+		moved, topOrder = p.ChooseScryPlacement(top, "scry", g)
+	}
+	moved, topOrder = validateScryPlacement(top, moved, topOrder)
 
 	idToCard := make(map[uuid.UUID]*Card, count)
 	for _, c := range top {
@@ -1303,10 +1258,30 @@ func (g *Game) PerformSurveil(p Player, n int) int {
 		newLib = append(newLib, idToCard[id])
 	}
 	newLib = append(newLib, rest...)
+	if !surveil {
+		for _, id := range moved {
+			newLib = append(newLib, idToCard[id])
+		}
+		p.SetLibrary(newLib)
+		g.FireEvent(GameEvent{
+			Type:     EvtScry,
+			PlayerID: p.PlayerID(),
+			Amount:   count,
+		})
+		return count
+	}
+
 	p.SetLibrary(newLib)
-	for _, id := range graveyard {
+	for _, id := range moved {
 		if c, ok := idToCard[id]; ok {
 			p.AddToGraveyard(c)
+			g.FireEvent(GameEvent{
+				Type:     EvtZoneChange,
+				SourceID: c.ID(),
+				PlayerID: p.PlayerID(),
+				FromZone: ZoneLibrary,
+				ToZone:   ZoneGraveyard,
+			})
 		}
 	}
 	return count
@@ -1883,53 +1858,12 @@ func (g *Game) PutTriggersOnStack() {
 // A required target without a legal candidate produces a uuid.Nil() placeholder.
 // PutTriggersOnStack rejects that choice before it puts the ability on the stack.
 func (g *Game) chooseTriggerTargets(pt *pendingTrigger, declared []Target) []uuid.UUID {
-	controller := g.GetPlayer(pt.controller)
 	sourceCard := g.FindCardAnywhere(pt.sourceID)
-	var out []uuid.UUID
-	for _, t := range declared {
-		if pair, ok := t.(*randomActivePlayerExchangePairTarget); ok {
-			out = append(out, pair.chooseForTrigger(pt.controller, sourceCard, g)...)
-			continue
-		}
-		if random, ok := t.(*randomTarget); ok {
-			chosen := g.chooseRandomTargets(pt.controller, sourceCard, random, 0)
-			if len(chosen) == 0 && t.Min() > 0 {
-				out = append(out, uuid.Nil())
-			} else {
-				out = append(out, chosen...)
-			}
-			continue
-		}
-
-		possible := PossibleTargets(t, pt.controller, sourceCard, g, TargetingContext{X: 0, XSpecified: true, TriggerEvent: pt.event})
-		if len(possible) == 0 {
-			if t.Min() > 0 {
-				out = append(out, uuid.Nil())
-			}
-			continue
-		}
-		var chosen []uuid.UUID
-		// Some targets specify that the *opponent* (not the trigger's
-		// controller) chooses from the legal target set, e.g. Mausoleum
-		// Turnkey ("of an opponent's choice"). Such targets implement the
-		// OpponentChoosesTarget marker interface; we route the prompt to
-		// the opposing player.
-		chooser := controller
-		if oct, ok := t.(interface{ OpponentChoosesTarget() bool }); ok && oct.OpponentChoosesTarget() {
-			if opp := g.GetOpponent(pt.controller); opp != nil {
-				chooser = opp
-			}
-		}
-		if chooser != nil {
-			chosen = chooser.ChooseTargets(possible, t.Min(), t.Max(), g)
-		}
-		if len(chosen) == 0 && t.Min() > 0 {
-			chosen = possible[:1]
-		}
-
-		out = append(out, chosen...)
-	}
-	return out
+	return g.promptTargetsWithContext(pt.controller, sourceCard, declared, TargetingContext{
+		X:            0,
+		XSpecified:   true,
+		TriggerEvent: pt.event,
+	})
 }
 
 func reverseTriggers(s []*pendingTrigger) {
@@ -2284,7 +2218,7 @@ func addActionManaCost(total *ManaCost, add ManaCost) {
 }
 
 func (g *Game) prepareActionCosts(costs []Cost, targets []uuid.UUID, x int) []Cost {
-	ctx := actionCostContext{Targets: append([]uuid.UUID(nil), targets...), XValue: x}
+	ctx := actionCostContext{Targets: slices.Clone(targets), XValue: x}
 	resolved := make([]Cost, 0, len(costs))
 	var mana ManaCost
 	for _, cost := range costs {
@@ -2339,65 +2273,125 @@ func (g *Game) CastSpellByName(playerID uuid.UUID, name string, targets []uuid.U
 	return g.castSpellCard(playerID, card, targets, nil, nil, xValues...)
 }
 
+type castSpellSpec struct {
+	PlayerID          uuid.UUID
+	Card              *Card
+	Zone              Zone
+	Mana              ManaCost
+	ExtraCosts        []Cost
+	Targets           []uuid.UUID
+	TargetGroups      [][]uuid.UUID
+	Mode              *int
+	XValue            int
+	CheckTiming       bool
+	ExileOnLeaveStack bool
+	AnyColor          bool
+}
+
 func (g *Game) castSpellCard(playerID uuid.UUID, card *Card, targets []uuid.UUID, groups [][]uuid.UUID, mode *int, xValues ...int) error {
-
-	// CR 307.1, 302.1, 303.1, 301.1 — sorcery-speed timing. Any spell that
-	// is not an instant may be cast only during its controller's main phase,
-	// when the stack is empty, and when that player is the active player
-	// (i.e. could cast a sorcery).
-	// CR 702.8 — Flash: "You may cast this spell any time you could cast an
-	// instant." A card with Flash bypasses the sorcery-speed gate entirely.
-	flashSacrifice := false
-	if !card.HasType(TypeInstant) && !cardHasKeyword(card, Flash) && !g.effects.Rules.HasFlashGrant(g, playerID, card) {
-		notSorceryTiming := !g.turns.Step().IsMainPhase() || g.ActivePlayerObj().PlayerID() != playerID || !g.stack.IsEmpty()
-		if notSorceryTiming {
-			if card.HasFlashSacrifice() {
-				flashSacrifice = true
-			} else {
-				return ErrSorcerySpeed
-			}
-		}
-	}
-
-	// Check expansion block (City in a Bottle)
-	if g.effects.Rules.IsCardExpansionBlocked(card.Name()) {
-		return fmt.Errorf("can't cast %s: card is from a blocked expansion", card.Name())
-	}
-	// Check player-level cast prohibition (Angelic Arbiter, etc.)
-	if g.effects.Rules.PlayerCantCastSpells(playerID) {
-		return fmt.Errorf("can't cast %s: a continuous effect prevents this player from casting spells", card.Name())
-	}
-	if cond := card.CastCondition(); cond != nil {
-		ec := NewEffectContext(g, card.ID(), playerID, targets)
-		if !cond.Check(ec) {
-			return fmt.Errorf("can't cast %s: casting condition not met", card.Name())
-		}
-	}
-	// Determine X value
 	xValue := 0
 	if len(xValues) > 0 {
 		xValue = xValues[0]
 	}
-	announcement := castStackObjectOptions{
+	return g.castSpell(castSpellSpec{
+		PlayerID:     playerID,
 		Card:         card,
-		Controller:   playerID,
+		Zone:         ZoneHand,
+		Mana:         card.ManaCost(),
 		Targets:      targets,
 		TargetGroups: groups,
 		Mode:         mode,
 		XValue:       xValue,
-		CastZone:     ZoneHand,
-		SnapshotCast: true,
+		CheckTiming:  true,
+	})
+}
+
+func (g *Game) canCastSpellTiming(playerID uuid.UUID, card *Card) (allowed, flashSacrifice bool) {
+	if card.HasType(TypeInstant) || cardHasKeyword(card, Flash) || g.effects.Rules.HasFlashGrant(g, playerID, card) {
+		return true, false
+	}
+	if g.turns.Step().IsMainPhase() && g.ActivePlayerObj().PlayerID() == playerID && g.stack.IsEmpty() {
+		return true, false
+	}
+	if card.HasFlashSacrifice() {
+		return true, true
+	}
+	return false, false
+}
+
+func (g *Game) canPlayLandNow(playerID uuid.UUID) error {
+	if g.effects.Rules.CantPlayLands() {
+		return fmt.Errorf("players can't play lands")
+	}
+	if !g.turns.Step().IsMainPhase() {
+		return fmt.Errorf("can only play lands during a main phase")
+	}
+	if g.ActivePlayerObj().PlayerID() != playerID {
+		return fmt.Errorf("only the active player can play a land")
+	}
+	if g.trackers.Turn.LandsPlayed() >= g.MaxLandPlays() {
+		return fmt.Errorf("already played a land this turn")
+	}
+	return nil
+}
+
+func (g *Game) castSpell(spec castSpellSpec) error {
+	card := spec.Card
+	if card == nil {
+		return fmt.Errorf("nil card")
+	}
+	if card.HasType(TypeLand) {
+		return fmt.Errorf("can't cast a land")
+	}
+
+	flashSacrifice := false
+	if spec.CheckTiming {
+		var allowed bool
+		allowed, flashSacrifice = g.canCastSpellTiming(spec.PlayerID, card)
+		if !allowed {
+			return ErrSorcerySpeed
+		}
+	}
+
+	if g.effects.Rules.IsCardExpansionBlocked(card.Name()) {
+		return fmt.Errorf("can't cast %s: card is from a blocked expansion", card.Name())
+	}
+	if g.effects.Rules.PlayerCantCastSpells(spec.PlayerID) {
+		return fmt.Errorf("can't cast %s: a continuous effect prevents this player from casting spells", card.Name())
+	}
+	if cond := card.CastCondition(); cond != nil {
+		ec := NewEffectContext(g, card.ID(), spec.PlayerID, spec.Targets)
+		if !cond.Check(ec) {
+			return fmt.Errorf("can't cast %s: casting condition not met", card.Name())
+		}
+	}
+	if spec.XValue > 0 && card.ManaCost().HasX && !spec.Mana.HasX {
+		return fmt.Errorf("x must be zero when casting %s without paying an X cost", card.Name())
+	}
+
+	announcement := castStackObjectOptions{
+		Card:              card,
+		Controller:        spec.PlayerID,
+		Targets:           spec.Targets,
+		TargetGroups:      spec.TargetGroups,
+		Mode:              spec.Mode,
+		XValue:            spec.XValue,
+		CastZone:          spec.Zone,
+		ExileOnLeaveStack: spec.ExileOnLeaveStack,
+		SnapshotCast:      true,
 	}
 	if err := g.prepareSpellAnnouncement(&announcement); err != nil {
 		return err
 	}
 	payment, err := g.prepareSpellPaymentTransaction(spellPaymentSpec{
 		Card:       card,
-		Controller: playerID,
-		Zone:       ZoneHand,
-		Mana:       card.ManaCost(),
+		Controller: spec.PlayerID,
+		Zone:       spec.Zone,
+		Mana:       spec.Mana,
+		Costs:      spec.ExtraCosts,
 		Targets:    announcement.Targets,
-		XValue:     xValue,
+		XValue:     spec.XValue,
+		AnyColor:   spec.AnyColor,
 	})
 	if err != nil {
 		return fmt.Errorf("cannot pay total cost for %s: %w", card.Name(), err)
@@ -2406,8 +2400,7 @@ func (g *Game) castSpellCard(playerID uuid.UUID, card *Card, targets []uuid.UUID
 		return err
 	}
 
-	// If an additional cost set g.resolution.X (e.g. sacrifice-capture-CMC), use it
-	if !card.ManaCost().HasX && g.resolution.X() != 0 && xValue == 0 {
+	if !card.ManaCost().HasX && !spec.Mana.HasX && g.resolution.X() != 0 && spec.XValue == 0 {
 		announcement.XValue = g.resolution.X()
 		g.resolution.SetX(0)
 	}
@@ -2894,8 +2887,7 @@ func (g *Game) applyDrawReplacement(p Player, count int) {
 	if count == 0 {
 		return
 	}
-	candidates := make([]*Card, count)
-	copy(candidates, lib[:count])
+	candidates := slices.Clone(lib[:count])
 	chosen := p.ChooseCardFromLibrary(candidates, "choose card from Aladdin's Lamp", g)
 	if chosen == nil {
 		chosen = candidates[0]
@@ -2935,43 +2927,38 @@ func (g *Game) doDeclareAttackers() {
 		}
 	}
 
+	g.declareAttackers(active.PlayerID(), defender.PlayerID(), attackerIDs, true, active)
+	g.ResolveStack()
+}
+
+func (g *Game) declareAttackers(activeID, defenderID uuid.UUID, attackerIDs []uuid.UUID, promptCosts bool, activePlayer Player) {
 	for _, id := range attackerIDs {
 		atk := g.FindPermanent(id)
-		if atk == nil {
+		if atk == nil || !atk.CanDeclareAsAttacker(g) {
 			continue
 		}
-		if !atk.CanDeclareAsAttacker(g) {
-			continue
-		}
-		// Island Sanctuary: only flying or islandwalk creatures can attack
-		if g.effects.Rules.IsSanctuaryActive(defender.PlayerID()) {
+		if g.effects.Rules.IsSanctuaryActive(defenderID) {
 			if !atk.HasKeyword(Flying) && !atk.HasKeyword(Islandwalk) {
 				continue
 			}
 		}
-
-		// Attack costs (CR 508.1e): declined or unpayable means not declared.
-		if !g.PayAttackCosts(atk, active.PlayerID(), true) {
+		if !g.PayAttackCosts(atk, activeID, promptCosts) {
 			continue
 		}
-
-		// Tap attacker (unless vigilance)
 		if !atk.HasKeyword(Vigilance) {
 			g.TapPermanent(atk)
 		}
-
-		g.combat.AddAttacker(id, defender.PlayerID())
+		g.combat.AddAttacker(id, defenderID)
 		g.trackers.Turn.RecordAttacked(id)
 		g.FireEvent(GameEvent{
 			Type:     EvtDeclaredAttacker,
 			SourceID: id,
-			PlayerID: active.PlayerID(),
-			TargetID: defender.PlayerID(),
+			PlayerID: activeID,
+			TargetID: defenderID,
 		})
 	}
 
-	// Form attacking bands if the player has scripted them.
-	if bf, ok := active.(BandFormer); ok {
+	if bf, ok := activePlayer.(BandFormer); ok {
 		for _, band := range bf.GetBandFormations(g.turns.Turn(), g) {
 			if g.isValidBand(band) {
 				g.combat.AddBand(band)
@@ -2979,22 +2966,21 @@ func (g *Game) doDeclareAttackers() {
 		}
 	}
 
-	// CR 506.5 — snapshot "attacks alone" once all attackers have been
-	// declared this step.
 	g.combat.SnapshotAttackedAlone()
-
-	// CR 506.4 / 603.6e: once-per-combat "whenever one or more creatures
-	// attack" trigger. Fired only if at least one creature was declared as
-	// an attacker. evt.Amount carries the attacker count.
 	if len(g.combat.Groups) > 0 {
 		g.FireEvent(GameEvent{
 			Type:     EvtAttackersDeclared,
-			PlayerID: active.PlayerID(),
+			PlayerID: activeID,
 			Amount:   len(g.combat.Groups),
 		})
 	}
+}
 
-	g.ResolveStack()
+func (g *Game) resolveCombatDamageStep(isFirstStrike bool) {
+	g.damage.SetResolvingCombatDamage(true)
+	g.combat.ResolveDamage(g, isFirstStrike)
+	g.damage.SetResolvingCombatDamage(false)
+	g.flushCombatDamageAggregator()
 }
 
 // AttackedDuringLastTurn reports whether the given creature attacked during playerID's most recent turn.
@@ -3381,17 +3367,8 @@ func (g *Game) AddAdditionalLandPlay(playerID uuid.UUID, n int) {
 // stack. Callers are responsible for draining the stack (via ResolveStack
 // or RunPriorityRound).
 func (g *Game) playLandCore(playerID, cardID uuid.UUID) error {
-	if g.effects.Rules.CantPlayLands() {
-		return fmt.Errorf("players can't play lands")
-	}
-	if !g.turns.Step().IsMainPhase() {
-		return fmt.Errorf("can only play lands during a main phase")
-	}
-	if g.ActivePlayerObj().PlayerID() != playerID {
-		return fmt.Errorf("only the active player can play a land")
-	}
-	if g.trackers.Turn.LandsPlayed() >= g.MaxLandPlays() {
-		return fmt.Errorf("already played a land this turn")
+	if err := g.canPlayLandNow(playerID); err != nil {
+		return err
 	}
 
 	p := g.GetPlayer(playerID)
@@ -3579,25 +3556,18 @@ func (g *Game) GetCastableSpells(playerID uuid.UUID) []*Card {
 	if p == nil || g.effects.Rules.PlayerCantCastSpells(playerID) {
 		return nil
 	}
-	isMainPhase := g.turns.Step().IsMainPhase()
-	isActive := g.ActivePlayerObj().PlayerID() == playerID
 
 	var castable []*Card
 	for _, card := range p.Hand() {
 		if card.HasType(TypeLand) || g.effects.Rules.IsCardExpansionBlocked(card.Name()) {
 			continue
 		}
-		// CR 702.8 — Flash lets a spell be cast any time you could cast an instant.
-		hasFlash := cardHasKeyword(card, Flash) || g.effects.Rules.HasFlashGrant(g, p.PlayerID(), card)
-		if !card.HasType(TypeInstant) && !hasFlash {
-			if !isMainPhase || !isActive || !g.stack.IsEmpty() {
-				continue
-			}
+		if allowed, _ := g.canCastSpellTiming(playerID, card); !allowed {
+			continue
 		}
 		if len(g.SpellTargetOptions(playerID, card, 0)) == 0 {
 			continue
 		}
-
 		castable = append(castable, card)
 	}
 	return castable
@@ -3607,16 +3577,7 @@ func (g *Game) GetCastableSpells(playerID uuid.UUID) []*Card {
 // Checks: main phase, active player, land-play limit (respects Fastbond etc.),
 // expansion blocks, CantPlayLands, and top-of-library land permissions.
 func (g *Game) GetPlayableLands(playerID uuid.UUID) []*Card {
-	if !g.turns.Step().IsMainPhase() {
-		return nil
-	}
-	if g.ActivePlayerObj().PlayerID() != playerID {
-		return nil
-	}
-	if g.effects.Rules.CantPlayLands() {
-		return nil
-	}
-	if g.trackers.Turn.LandsPlayed() >= g.MaxLandPlays() {
+	if err := g.canPlayLandNow(playerID); err != nil {
 		return nil
 	}
 	p := g.GetPlayer(playerID)
@@ -3728,11 +3689,6 @@ func (g *Game) CastSpellByID(playerID, cardID uuid.UUID, targets []uuid.UUID, xV
 		return ErrCardNotInHand
 	}
 
-	// Check expansion block (City in a Bottle)
-	if g.effects.Rules.IsCardExpansionBlocked(card.Name()) {
-		return fmt.Errorf("can't cast %s: card is from a blocked expansion", card.Name())
-	}
-
 	return g.castSpellCard(playerID, card, targets, nil, nil, xValue)
 }
 
@@ -3753,33 +3709,8 @@ func (g *Game) activateAbilityByIndex(playerID, permanentID uuid.UUID, abilityIn
 	inner := UnwrapAbility(perm.RuntimeAbilities[abilityIndex])
 
 	// Handle mana abilities (don't use the stack)
-	if ma, ok := inner.(*ManaAbility); ok {
-		if perm.ControllerID() != playerID {
-			return fmt.Errorf("only the controller may activate mana abilities")
-		}
-		if perm.HasAttr(AttrCantActivate) {
-			return fmt.Errorf("cannot activate mana ability of %s", perm.Name())
-		}
-		if perm.Tapped || !perm.CanTapForEffect(g) {
-			return fmt.Errorf("cannot tap %s for mana", perm.Name())
-		}
-		g.TapPermanent(perm)
-		p := g.GetPlayer(playerID)
-		produced := 0
-		if p != nil {
-			var err error
-			produced, err = g.mana.AddManaFromAbility(g, ma, p, perm)
-			if err != nil {
-				return err
-			}
-		}
-		g.FireEvent(GameEvent{
-			Type:     EvtAbilityActivated,
-			SourceID: perm.ID(),
-			PlayerID: playerID,
-		})
-		g.mana.FireTappedForMana(g, perm.ID(), playerID, produced)
-		return nil
+	if _, ok := inner.(*ManaAbility); ok {
+		return g.mana.activateManaAbility(g, playerID, perm, abilityIndex, Colorless, true)
 	}
 
 	aa, ok := inner.(ActivatedAbility)
@@ -3801,7 +3732,24 @@ func (g *Game) activateAbilityByIndex(playerID, permanentID uuid.UUID, abilityIn
 	if inner.Type() != AbilityMana && perm.HasAttr(AttrCantActivateNonManaAbilities) {
 		return fmt.Errorf("non-mana activated abilities of %s are prevented", perm.Name())
 	}
-	if !aa.CanActivate(AbilityContext{SourceID: perm.ID(), Controller: playerID, AbilityIndex: abilityIndex}, g) {
+	return g.activateAction(playerID, perm.ID(), perm.Card, perm.incarnationID, abilityIndex, aa, targets, suppliedGroups)
+}
+
+func (g *Game) activateAction(
+	playerID, sourceID uuid.UUID,
+	sourceCard *Card,
+	sourceIncarnation uuid.UUID,
+	abilityIndex int,
+	aa ActivatedAbility,
+	targets []uuid.UUID,
+	suppliedGroups [][]uuid.UUID,
+) error {
+	if !aa.CanActivate(AbilityContext{SourceID: sourceID, Controller: playerID, AbilityIndex: abilityIndex}, g) {
+		if aa.SorcerySpeed() {
+			if !g.turns.Step().IsMainPhase() || g.ActivePlayerObj().PlayerID() != playerID || !g.stack.IsEmpty() {
+				return ErrSorcerySpeed
+			}
+		}
 		return fmt.Errorf("cannot activate ability")
 	}
 
@@ -3814,13 +3762,13 @@ func (g *Game) activateAbilityByIndex(playerID, permanentID uuid.UUID, abilityIn
 		modes := modal.Modes()
 		chooser := g.GetPlayer(playerID)
 		if effectChooser, ok := chooser.(EffectModeChooser); ok {
-			modeChoice = effectChooser.ChooseModeWithEffects(modes, perm.Card.Name(), g)
+			modeChoice = effectChooser.ChooseModeWithEffects(modes, sourceCard.Name(), g)
 		} else if chooser != nil {
 			labels := make([]string, len(modes))
 			for i, mode := range modes {
 				labels[i] = mode.Label
 			}
-			modeChoice = chooser.ChooseMode(labels, perm.Card.Name())
+			modeChoice = chooser.ChooseMode(labels, sourceCard.Name())
 		}
 		if modeChoice < 0 || modeChoice >= len(modes) {
 			modeChoice = 0
@@ -3832,41 +3780,35 @@ func (g *Game) activateAbilityByIndex(playerID, permanentID uuid.UUID, abilityIn
 			if definition, ok := aa.(*ActionDefinition); ok && definition.legacyModes && len(targets) > 0 {
 				actionGroups = groupTargets(actionTargets, targets, g.resolution.X())
 			} else {
-				actionGroups = g.promptTargetGroups(playerID, perm.Card, actionTargets, g.resolution.X())
+				actionGroups = g.promptTargetGroups(playerID, sourceCard, actionTargets, g.resolution.X())
 			}
 		}
 		targets = flattenTargetGroups(actionGroups)
 		modalTargets = make([][]uuid.UUID, len(modes))
-		modalTargets[modeChoice] = append([]uuid.UUID(nil), targets...)
+		modalTargets[modeChoice] = slices.Clone(targets)
 	}
 
-	// When the caller supplied no targets but the ability's targeting is
-	// forced (e.g. "you", or a single legal target), fill them in here so the
-	// ability doesn't fizzle. The interactive layer relies on this to skip
-	// prompting for targets that offer no real choice.
 	if len(targets) == 0 {
-		if forced := ForcedActivationTargets(playerID, perm.Card, actionTargets, g); forced != nil {
+		if forced := ForcedActivationTargets(playerID, sourceCard, actionTargets, g); forced != nil {
 			targets = forced
 		}
 	}
 	if actionGroups == nil {
-		targets = g.acquireRandomTargets(playerID, perm.Card, actionTargets, targets, g.resolution.X())
-		targets = g.acquireOpponentChosenTargets(playerID, perm.Card, actionTargets, targets, g.resolution.X())
+		targets = g.acquireRandomTargets(playerID, sourceCard, actionTargets, targets, g.resolution.X())
+		targets = g.acquireOpponentChosenTargets(playerID, sourceCard, actionTargets, targets, g.resolution.X())
 		actionGroups = groupTargets(actionTargets, targets, g.resolution.X())
 	} else if suppliedGroups != nil {
-		actionGroups = g.acquireTargetGroups(playerID, perm.Card, actionTargets, actionGroups, g.resolution.X())
+		actionGroups = g.acquireTargetGroups(playerID, sourceCard, actionTargets, actionGroups, g.resolution.X())
 		targets = flattenTargetGroups(actionGroups)
 	}
-	if err := g.validateTargetGroups(playerID, perm.Card, actionTargets, actionGroups, g.resolution.X()); err != nil {
+	if err := g.validateTargetGroups(playerID, sourceCard, actionTargets, actionGroups, g.resolution.X()); err != nil {
 		return err
 	}
-	damageDistribution, damageTotal, err := g.announceDividedDamage(actionEffects, perm.Card, playerID, targets, g.resolution.X())
+	damageDistribution, damageTotal, err := g.announceDividedDamage(actionEffects, sourceCard, playerID, targets, g.resolution.X())
 	if err != nil {
 		return err
 	}
 
-	// Lock and validate the total activation cost before changing live state.
-	// If the ability includes {T}, reserve its source from mana planning.
 	hasTapCost := false
 	for _, c := range aa.Costs() {
 		if _, ok := c.(*tap); ok {
@@ -3874,11 +3816,11 @@ func (g *Game) activateAbilityByIndex(playerID, permanentID uuid.UUID, abilityIn
 			break
 		}
 	}
-	hint := AutoTapHint{ActivationSource: perm.ID(), ActivationTapsSource: hasTapCost}
+	hint := AutoTapHint{ActivationSource: sourceID, ActivationTapsSource: hasTapCost}
 	preparedCosts := g.prepareActionCosts(aa.Costs(), targets, g.resolution.X())
 	payment, err := g.prepareActionPaymentTransaction(actionPaymentSpec{
 		Controller:               playerID,
-		SourceID:                 perm.ID(),
+		SourceID:                 sourceID,
 		Costs:                    preparedCosts,
 		Targets:                  targets,
 		XValue:                   g.resolution.X(),
@@ -3892,35 +3834,34 @@ func (g *Game) activateAbilityByIndex(playerID, permanentID uuid.UUID, abilityIn
 		return err
 	}
 
-	// Mark once-per-turn abilities as used
 	if saa, ok := aa.(*SimpleActivatedAbility); ok {
-		g.markAbilityActivated(perm.ID(), saa.AbilityID(), abilityIndex)
+		g.markAbilityActivated(sourceID, saa.AbilityID(), abilityIndex)
 	}
 
-	obj := newStackObject(playerID, perm.ID(), nil, actionEffects, targets, g.resolution.X(), true)
+	obj := newStackObject(playerID, sourceID, nil, actionEffects, targets, g.resolution.X(), true)
 	if actionGroups == nil {
 		actionGroups = groupTargets(actionTargets, targets, obj.XValue)
 	}
 	obj.TargetGroups = actionGroups
 	obj.TargetSpecs = expandedTargetGroups(actionTargets, actionGroups)
 	obj.declaredTargets = len(actionTargets) > 0
-	obj.SourceIncarnation = perm.incarnationID
-	obj.TargetSource = perm.Card
+	obj.SourceIncarnation = sourceIncarnation
+	obj.TargetSource = sourceCard
 	obj.ModeChoice = modeChoice
 	obj.ModalTargets = modalTargets
 	obj.DamageDistribution = damageDistribution
 	obj.damageTotal = damageTotal
 
-	if inner.Type() == AbilityMana {
+	if aa.Type() == AbilityMana {
 		produced := tappedForManaAmount(aa, actionEffects, actionTargets)
 		g.FireEvent(GameEvent{
 			Type:     EvtAbilityActivated,
-			SourceID: perm.ID(),
+			SourceID: sourceID,
 			PlayerID: playerID,
 			Flag:     hasTapCost,
 		})
 		g.ResolveStackObject(obj)
-		g.mana.FireTappedForMana(g, perm.ID(), playerID, produced)
+		g.mana.FireTappedForMana(g, sourceID, playerID, produced)
 		return nil
 	}
 
@@ -3928,7 +3869,7 @@ func (g *Game) activateAbilityByIndex(playerID, permanentID uuid.UUID, abilityIn
 
 	g.FireEvent(GameEvent{
 		Type:     EvtAbilityActivated,
-		SourceID: perm.ID(),
+		SourceID: sourceID,
 		PlayerID: playerID,
 		Flag:     hasTapCost,
 	})

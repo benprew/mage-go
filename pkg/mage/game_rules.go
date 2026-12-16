@@ -75,10 +75,10 @@ func NewGameRules() *GameRules {
 // Clone copies rule state for a simulation. Both games can use the same filters.
 func (r *GameRules) Clone() *GameRules {
 	clone := &GameRules{
-		ManaConversion:           cloneWritableRuleMap(r.ManaConversion),
-		SpellCostIncreases:       cloneWritableRuleMap(r.SpellCostIncreases),
-		SpellCostReductions:      cloneWritableRuleMap(r.SpellCostReductions),
-		SpellTypeCostReductions:  cloneWritableRuleMap(r.SpellTypeCostReductions),
+		ManaConversion:           cloneNonNilMap(r.ManaConversion),
+		SpellCostIncreases:       cloneNonNilMap(r.SpellCostIncreases),
+		SpellCostReductions:      cloneNonNilMap(r.SpellCostReductions),
+		SpellTypeCostReductions:  cloneNonNilMap(r.SpellTypeCostReductions),
 		LandUntapMax:             r.LandUntapMax,
 		ArtifactUntapMax:         r.ArtifactUntapMax,
 		CreatureUntapMax:         r.CreatureUntapMax,
@@ -87,8 +87,8 @@ func (r *GameRules) Clone() *GameRules {
 		lichActive:               clonePopulatedRuleMap(r.lichActive),
 		channelActive:            clonePopulatedRuleMap(r.channelActive),
 		maxHandSize:              clonePopulatedRuleMap(r.maxHandSize),
-		NullifiedLandwalks:       cloneWritableRuleMap(r.NullifiedLandwalks),
-		ActivationCostReductions: cloneWritableRuleMap(r.ActivationCostReductions),
+		NullifiedLandwalks:       cloneNonNilMap(r.NullifiedLandwalks),
+		ActivationCostReductions: cloneNonNilMap(r.ActivationCostReductions),
 		entersTappedRules:        slices.Clone(r.entersTappedRules),
 		untapRestrictions:        slices.Clone(r.untapRestrictions),
 		SpellCostReducers:        slices.Clone(r.SpellCostReducers),
@@ -114,17 +114,11 @@ func (r *GameRules) Clone() *GameRules {
 	return clone
 }
 
-func cloneWritableRuleMap[K comparable, V any](src map[K]V) map[K]V {
-	clone := make(map[K]V, len(src))
-	maps.Copy(clone, src)
-	return clone
-}
-
 func clonePopulatedRuleMap[K comparable, V any](src map[K]V) map[K]V {
 	if len(src) == 0 {
 		return nil
 	}
-	return cloneWritableRuleMap(src)
+	return maps.Clone(src)
 }
 
 // ResetPerCycle resets all state that is recomputed each Apply() cycle.

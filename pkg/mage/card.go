@@ -428,7 +428,7 @@ func NewToken(name string, power, toughness int, types []CardType, subTypes []st
 			subTypes:      slices.Clone(subTypes),
 			power:         power,
 			toughness:     toughness,
-			colorOverride: append([]Color(nil), colors...)},
+			colorOverride: slices.Clone(colors)},
 	}
 	for _, kw := range keywords {
 		WithKeyword(kw)(c)

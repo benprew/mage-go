@@ -2132,11 +2132,9 @@ func BecomesColor(targetID uuid.UUID, color Color, duration Duration) Continuous
 
 // BecomesColors is the multi-color variant of BecomesColor.
 func BecomesColors(targetID uuid.UUID, colors []Color, duration Duration) ContinuousEffect {
-	cs := make([]Color, len(colors))
-	copy(cs, colors)
+	cs := slices.Clone(colors)
 	return TargetEffect(LayerColor, duration, targetID, func(g *Game, target *Permanent) error {
-		out := make([]Color, len(cs))
-		copy(out, cs)
+		out := slices.Clone(cs)
 		target.ColorOverride = &out
 		return nil
 	})

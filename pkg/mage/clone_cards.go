@@ -82,7 +82,6 @@ func (ctx *gameCloneContext) abilityList(abilities []Ability) []Ability {
 	}
 	return result
 }
-func (ctx *gameCloneContext) targetList(targets []Target) []Target { return slices.Clone(targets) }
 
 func (ctx *gameCloneContext) permanent(permanent *Permanent) *Permanent {
 	if permanent == nil {

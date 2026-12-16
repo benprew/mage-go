@@ -1,6 +1,7 @@
 package mage
 
 import (
+	"slices"
 	"uuid"
 )
 
@@ -71,10 +72,10 @@ func NewModalSpell(modes []Mode) *ActionDefinition {
 }
 
 func cloneModes(modes []Mode) []Mode {
-	result := append([]Mode(nil), modes...)
+	result := slices.Clone(modes)
 	for i := range result {
-		result[i].Targets = append([]Target(nil), result[i].Targets...)
-		result[i].Effects = append([]Effect(nil), result[i].Effects...)
+		result[i].Targets = slices.Clone(result[i].Targets)
+		result[i].Effects = slices.Clone(result[i].Effects)
 	}
 	return result
 }

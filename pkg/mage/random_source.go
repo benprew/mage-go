@@ -3,6 +3,7 @@ package mage
 import (
 	"math/rand"
 	randv2 "math/rand/v2"
+	"slices"
 	"uuid"
 )
 
@@ -33,13 +34,13 @@ func (r *RandomSource) SetSeed(seed uint64) {
 
 // SetCoinFlipResults sets deterministic coin flip results for testing.
 func (r *RandomSource) SetCoinFlipResults(results []bool) {
-	r.coinFlipResults = append([]bool(nil), results...)
+	r.coinFlipResults = slices.Clone(results)
 }
 
 // SetRandomResults sets raw deterministic RandIntn results for testing. Values
 // are consumed in order and normalized to each requested range.
 func (r *RandomSource) SetRandomResults(results []int) {
-	r.randomResults = append([]int(nil), results...)
+	r.randomResults = slices.Clone(results)
 }
 
 // RandIntn returns a random integer in [0, n). For n <= 0 it returns 0 and
@@ -94,14 +95,8 @@ func (r *RandomSource) FlipCoin(_ uuid.UUID) bool {
 
 // Clone creates an independent deep copy of RandomSource.
 func (r *RandomSource) Clone() RandomSource {
-	var coins []bool
-	if len(r.coinFlipResults) > 0 {
-		coins = append([]bool(nil), r.coinFlipResults...)
-	}
-	var randoms []int
-	if len(r.randomResults) > 0 {
-		randoms = append([]int(nil), r.randomResults...)
-	}
+	coins := slices.Clone(r.coinFlipResults)
+	randoms := slices.Clone(r.randomResults)
 	var pcg *randv2.PCG
 	var rng *randv2.Rand
 	if r.pcg != nil {

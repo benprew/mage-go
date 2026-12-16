@@ -1,6 +1,7 @@
 package search
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"uuid"
@@ -28,7 +29,7 @@ func (ap *attackingPlayer) GetBlockerOrder(g *mage.Game, attacker *mage.Permanen
 	if len(blockers) < 2 {
 		return nil
 	}
-	ordered := append([]*mage.Permanent(nil), blockers...)
+	ordered := slices.Clone(blockers)
 	sort.SliceStable(ordered, func(i, j int) bool {
 		return blockerDamageOrderLess(g, attacker, ordered[i], ordered[j])
 	})
@@ -240,8 +241,8 @@ func gangBlockSets(attackers, blockers []*mage.Permanent, defenderID uuid.UUID, 
 }
 
 func greedy1to1(attackers, blockers []*mage.Permanent, defenderID uuid.UUID, g *mage.Game) []mage.BlockAssignment {
-	atk := append([]*mage.Permanent(nil), attackers...)
-	blk := append([]*mage.Permanent(nil), blockers...)
+	atk := slices.Clone(attackers)
+	blk := slices.Clone(blockers)
 	sort.Slice(atk, func(i, j int) bool { return permValue(atk[i], g) > permValue(atk[j], g) })
 	sort.Slice(blk, func(i, j int) bool { return permValue(blk[i], g) > permValue(blk[j], g) })
 
@@ -535,7 +536,7 @@ func dedupeAttackPlans(plans [][]uuid.UUID) [][]uuid.UUID {
 	seen := make(map[string]bool, len(plans))
 	out := make([][]uuid.UUID, 0, len(plans))
 	for _, plan := range plans {
-		cp := append([]uuid.UUID(nil), plan...)
+		cp := slices.Clone(plan)
 		sort.Slice(cp, func(i, j int) bool { return cp[i].String() < cp[j].String() })
 		key := idsKey(cp)
 		if seen[key] {
@@ -595,7 +596,7 @@ func exhaustiveBlockPlans(g *mage.Game, attackers, blockers []*mage.Permanent) (
 	var rec func(int)
 	rec = func(i int) {
 		if i == len(blockers) {
-			out = append(out, append([]mage.BlockAssignment(nil), cur...))
+			out = append(out, slices.Clone(cur))
 			return
 		}
 		blocker := blockers[i]
@@ -645,7 +646,7 @@ func hasFirstStrikeDamage(blockers []*mage.Permanent) bool {
 }
 
 func estimatedDyingBlockerValue(g *mage.Game, atk *mage.Permanent, blockers []*mage.Permanent) int {
-	ordered := append([]*mage.Permanent(nil), blockers...)
+	ordered := slices.Clone(blockers)
 	sort.SliceStable(ordered, func(i, j int) bool {
 		return blockerDamageOrderLess(g, atk, ordered[i], ordered[j])
 	})
@@ -762,7 +763,7 @@ func dedupeBlockPlans(plans [][]mage.BlockAssignment) [][]mage.BlockAssignment {
 	seen := make(map[string]bool, len(plans))
 	out := make([][]mage.BlockAssignment, 0, len(plans))
 	for _, plan := range plans {
-		cp := append([]mage.BlockAssignment(nil), plan...)
+		cp := slices.Clone(plan)
 		sort.Slice(cp, func(i, j int) bool {
 			if cp[i].AttackerID.String() != cp[j].AttackerID.String() {
 				return cp[i].AttackerID.String() < cp[j].AttackerID.String()
@@ -801,7 +802,7 @@ func repairBlockPlans(g *mage.Game, plans [][]mage.BlockAssignment) [][]mage.Blo
 			}
 			repaired = append(repaired, block)
 		}
-		out = append(out, append([]mage.BlockAssignment(nil), repaired...))
+		out = append(out, slices.Clone(repaired))
 	}
 	return out
 }

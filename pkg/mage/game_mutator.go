@@ -193,8 +193,7 @@ func (g *Game) snapshotCastContext(playerID uuid.UUID) *CastContext {
 	}
 	if pl := g.GetPlayer(playerID); pl != nil {
 		if drained := pl.ManaPool().LastDrainedColors; len(drained) > 0 {
-			ctx.ColorsSpent = make(map[Color]int, len(drained))
-			maps.Copy(ctx.ColorsSpent, drained)
+			ctx.ColorsSpent = maps.Clone(drained)
 		}
 	}
 	return ctx
@@ -368,9 +367,11 @@ func (g *Game) PreventCombatDamageBy(creatureID uuid.UUID) {
 
 // PreventDamageToPlayerByCreaturesWithFlying adds a replacement effect preventing all damage dealt to playerID by creatures with flying this turn.
 func (g *Game) PreventDamageToPlayerByCreaturesWithFlying(playerID uuid.UUID) {
-	g.effects.AddReplacement(&playerDamageFromFlyingCreaturesPreventionReplacement{
-		sourceID: uuid.Nil(), duration: EndOfTurn,
-		playerID: playerID,
+	g.effects.AddReplacement(&damagePreventionRuleReplacement{
+		duration:   EndOfTurn,
+		from:       And(IsCreature, HasKeywordFilter(Flying)),
+		toPlayerID: playerID,
+		playerOnly: true,
 	})
 }
 
@@ -592,7 +593,13 @@ func (g *Game) AddHalfDamageFromSourcePreventionShield(playerID, sourceID uuid.U
 
 // AddTypePrevention adds a card-type damage prevention rule for the player.
 func (g *Game) AddTypePrevention(playerID uuid.UUID, ct CardType) {
-	g.effects.AddReplacement(&typePreventionReplacement{duration: EndOfTurn, playerID: playerID, cardType: ct})
+	g.effects.AddReplacement(&damagePreventionRuleReplacement{
+		duration:   EndOfTurn,
+		from:       ObjectHasType(ct),
+		toPlayerID: playerID,
+		playerOnly: true,
+		oneShot:    true,
+	})
 }
 
 // PreventAllDamageFrom prevents all damage from the specified source until end of turn.
@@ -962,54 +969,14 @@ func (g *Game) TruncateBattlefield(n int) {
 func (g *Game) SetPlayerAt(idx int, p Player) { g.players[idx] = p }
 
 // ExecuteAttackers declares the given creatures as attackers for AI search clones.
-// It mirrors doDeclareAttackers but accepts explicit attacker IDs instead of
-// querying the player.
+// It delegates to declareAttackers so search clones enforce the same rules as live combat.
 func (g *Game) ExecuteAttackers(playerID uuid.UUID, attackerIDs []uuid.UUID) {
-	var defender Player
-	for _, p := range g.players {
-		if p.PlayerID() != playerID {
-			defender = p
-			break
-		}
-	}
+	defender := g.GetOpponent(playerID)
 	if defender == nil {
 		return
 	}
-	// Fresh search clones haven't run an Apply() cycle yet, so the per-cycle
-	// attack-cost registry may be empty; rebuild it before consulting it.
 	g.effects.Apply(g)
-	for _, id := range attackerIDs {
-		atk := g.FindPermanent(id)
-		if atk == nil || !atk.CanDeclareAsAttacker(g) {
-			continue
-		}
-		if g.effects.Rules.IsSanctuaryActive(defender.PlayerID()) {
-			if !atk.HasKeyword(Flying) && !atk.HasKeyword(Islandwalk) {
-				continue
-			}
-		}
-		if !g.PayAttackCosts(atk, playerID, false) {
-			continue
-		}
-		if !atk.HasKeyword(Vigilance) {
-			g.TapPermanent(atk)
-		}
-		g.combat.AddAttacker(id, defender.PlayerID())
-		g.trackers.Turn.RecordAttacked(id)
-		g.FireEvent(GameEvent{
-			Type:     EvtDeclaredAttacker,
-			SourceID: id,
-			PlayerID: playerID,
-		})
-	}
-	g.combat.SnapshotAttackedAlone()
-	if len(g.combat.Groups) > 0 {
-		g.FireEvent(GameEvent{
-			Type:     EvtAttackersDeclared,
-			PlayerID: playerID,
-			Amount:   len(g.combat.Groups),
-		})
-	}
+	g.declareAttackers(playerID, defender.PlayerID(), attackerIDs, false, nil)
 }
 
 // ExecuteBlockers declares blockers from explicit assignments for AI search clones.
@@ -1028,15 +995,9 @@ func (g *Game) ExecuteBlockers(assignments []BlockAssignment) {
 // ExecuteCombatDamage resolves first-strike and normal combat damage for AI search clones.
 func (g *Game) ExecuteCombatDamage() {
 	if g.combat.HasFirstStrikers(g) {
-		g.damage.SetResolvingCombatDamage(true)
-		g.combat.ResolveDamage(g, true)
-		g.damage.SetResolvingCombatDamage(false)
-		g.flushCombatDamageAggregator()
+		g.resolveCombatDamageStep(true)
 	}
-	g.damage.SetResolvingCombatDamage(true)
-	g.combat.ResolveDamage(g, false)
-	g.damage.SetResolvingCombatDamage(false)
-	g.flushCombatDamageAggregator()
+	g.resolveCombatDamageStep(false)
 }
 
 // PutOnBattlefieldForSetup adds a starting permanent without state-trigger checks.

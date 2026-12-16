@@ -1,6 +1,7 @@
 package mage
 
 import (
+	"slices"
 	"uuid"
 
 	. "github.com/benprew/mage-go/pkg/mage/core"
@@ -42,6 +43,14 @@ func (g *Game) pushCastSpellObject(opts castStackObjectOptions) (*StackObject, e
 		sourceID = card.ID()
 	}
 
+	specs := card.CastTargets()
+	if action, ok := getModalSpellAbility(card); ok {
+		specs = action.modes[modeChoice].Targets
+	}
+	targetGroups := cloneTargetGroups(opts.TargetGroups)
+	if targetGroups == nil {
+		targetGroups = groupTargets(specs, targets, opts.XValue)
+	}
 	obj := &StackObject{
 		ID:                 uuid.New(),
 		Card:               card,
@@ -49,7 +58,9 @@ func (g *Game) pushCastSpellObject(opts castStackObjectOptions) (*StackObject, e
 		SourceID:           sourceID,
 		Effects:            effects,
 		Targets:            targets,
-		TargetSpecs:        expandTargetSpecs(card.CastTargets(), targets, opts.XValue),
+		TargetGroups:       targetGroups,
+		TargetSpecs:        expandedTargetGroups(specs, targetGroups),
+		declaredTargets:    len(specs) > 0,
 		TargetSource:       card,
 		XValue:             opts.XValue,
 		ModeChoice:         modeChoice,
@@ -62,17 +73,6 @@ func (g *Game) pushCastSpellObject(opts castStackObjectOptions) (*StackObject, e
 		DamageDistribution: opts.damageDistribution,
 		damageTotal:        opts.damageTotal,
 	}
-	specs := card.CastTargets()
-	if action, ok := getModalSpellAbility(card); ok {
-		specs = action.modes[modeChoice].Targets
-		obj.TargetSpecs = expandTargetSpecs(specs, targets, opts.XValue)
-	}
-	obj.TargetGroups = groupTargets(specs, targets, opts.XValue)
-	if opts.TargetGroups != nil {
-		obj.TargetGroups = cloneTargetGroups(opts.TargetGroups)
-	}
-	obj.TargetSpecs = expandedTargetGroups(specs, obj.TargetGroups)
-	obj.declaredTargets = len(specs) > 0
 	if opts.SnapshotCast {
 		obj.CastContext = g.snapshotCastContext(opts.Controller)
 	}
@@ -150,7 +150,7 @@ func (g *Game) prepareSpellStackPayload(caster Player, card *Card, targets []uui
 		return effects, targets, modalTargets, modeChoice
 	}
 
-	targets = append([]uuid.UUID(nil), targets...)
+	targets = slices.Clone(targets)
 	for _, a := range card.abilities {
 		sa, ok := a.(*SpellAbility)
 		if !ok {

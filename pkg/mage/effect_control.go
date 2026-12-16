@@ -2,6 +2,7 @@ package mage
 
 import (
 	"fmt"
+	"slices"
 	"uuid"
 
 	. "github.com/benprew/mage-go/pkg/mage/core"
@@ -158,7 +159,7 @@ func newControlContinuousEffect(spec ControlEffectSpec) *controlContinuousEffect
 		targetID:      spec.TargetID,
 		controllerID:  spec.ControllerID,
 		duration:      spec.Duration,
-		conditions:    append([]ControlConditionData(nil), spec.Conditions...),
+		conditions:    slices.Clone(spec.Conditions),
 		tapMaintained: spec.TapMaintained,
 	}
 	return e

@@ -45,59 +45,29 @@ func (g *Game) CopyStackObjectDirect(obj *StackObject, controller uuid.UUID, may
 }
 
 func (g *Game) copyStackObject(original *StackObject, controller uuid.UUID, mayChooseNewTargets bool) *StackObject {
+	cp := cloneStackObjectBase(original)
+	cp.ID = uuid.New()
+	cp.Controller = controller
+	cp.IsCopy = true
+	cp.stateKey = stateTriggerKey{}
+	cp.ExileOnLeaveStack = false
+	cp.BuybackPaid = false
+	cp.FlashSacrifice = false
+	cp.ColorOverride = nil
+	cp.CastContext = cloneCastContext(original.CastContext)
+	cp.TriggerEvent = newGameCloneContext().event(original.TriggerEvent)
+
 	var copiedCard *Card
 	if original.Card != nil {
 		copiedCard = original.Card.NewCopy()
 		copiedCard.SetOwner(controller)
-	}
-
-	cp := &StackObject{
-		ID:                uuid.New(),
-		Card:              copiedCard,
-		Controller:        controller,
-		IsAbility:         original.IsAbility,
-		XValue:            original.XValue,
-		ModeChoice:        original.ModeChoice,
-		EventAmount:       original.EventAmount,
-		EventSourceID:     original.EventSourceID,
-		SourceIncarnation: original.SourceIncarnation,
-		IsCopy:            true,
-		CastZone:          original.CastZone,
-		CastContext:       cloneCastContext(original.CastContext),
-		TargetSource:      copiedCard,
-		declaredTargets:   original.declaredTargets,
-		damageTotal:       original.damageTotal,
-		counterTotal:      original.counterTotal,
-	}
-	if copiedCard != nil {
+		cp.Card = copiedCard
 		cp.SourceID = copiedCard.ID()
+		cp.TargetSource = copiedCard
 	} else {
+		cp.Card = nil
 		cp.SourceID = original.SourceID
 		cp.TargetSource = original.TargetSource
-	}
-
-	if len(original.Effects) > 0 {
-		cp.Effects = make([]Effect, len(original.Effects))
-		copy(cp.Effects, original.Effects)
-	}
-
-	cp.Targets = append([]uuid.UUID(nil), original.Targets...)
-	cp.TargetGroups = cloneTargetGroups(original.TargetGroups)
-	cp.TriggerEvent = newGameCloneContext().event(original.TriggerEvent)
-	cp.interveningSourceFilter = original.interveningSourceFilter
-	cp.interveningCondition = original.interveningCondition
-	cp.RememberedObjects = slices.Clone(original.RememberedObjects)
-	cp.rememberedZones = maps.Clone(original.rememberedZones)
-	cp.rememberedIncarnations = maps.Clone(original.rememberedIncarnations)
-	cp.TargetSpecs = slices.Clone(original.TargetSpecs)
-	cp.TargetZones = maps.Clone(original.TargetZones)
-	cp.TargetIncarnations = maps.Clone(original.TargetIncarnations)
-
-	if len(original.ModalTargets) > 0 {
-		cp.ModalTargets = make([][]uuid.UUID, len(original.ModalTargets))
-		for i, t := range original.ModalTargets {
-			cp.ModalTargets[i] = append([]uuid.UUID(nil), t...)
-		}
 	}
 
 	if mayChooseNewTargets && copiedCard != nil {
@@ -213,14 +183,22 @@ func remapTargetShares(shares map[uuid.UUID]int, previous, next []uuid.UUID) map
 // controller for choices. Used by spell-copy reprompts and by the modal
 // cast-target gather.
 func (g *Game) promptTargetsForList(controller uuid.UUID, sourceCard *Card, targets []Target, x int) []uuid.UUID {
+	return g.promptTargetsWithContext(controller, sourceCard, targets, TargetingContext{X: x, XSpecified: true})
+}
+
+func (g *Game) promptTargetsWithContext(controller uuid.UUID, sourceCard *Card, targets []Target, ctx TargetingContext) []uuid.UUID {
 	if g.GetPlayer(controller) == nil {
 		return nil
 	}
 	var out []uuid.UUID
 	for _, t := range targets {
-		minimum, maximum := TargetBounds(t, x)
+		if pair, ok := t.(*randomActivePlayerExchangePairTarget); ok {
+			out = append(out, pair.chooseForTrigger(controller, sourceCard, g)...)
+			continue
+		}
+		minimum, maximum := TargetBounds(t, ctx.X)
 		if random, ok := t.(*randomTarget); ok {
-			chosen := g.chooseRandomTargets(controller, sourceCard, random, x)
+			chosen := g.chooseRandomTargets(controller, sourceCard, random, ctx.X)
 			if len(chosen) == 0 && minimum > 0 {
 				out = append(out, uuid.Nil())
 			} else {
@@ -229,7 +207,7 @@ func (g *Game) promptTargetsForList(controller uuid.UUID, sourceCard *Card, targ
 			continue
 		}
 
-		possible := PossibleTargets(t, controller, sourceCard, g, TargetingContext{X: x, XSpecified: true})
+		possible := PossibleTargets(t, controller, sourceCard, g, ctx)
 		if len(possible) == 0 {
 			if minimum > 0 {
 				out = append(out, uuid.Nil())
@@ -238,7 +216,9 @@ func (g *Game) promptTargetsForList(controller uuid.UUID, sourceCard *Card, targ
 		}
 		chooser := g.GetPlayer(controller)
 		if isOpponentChosenTarget(t) {
-			chooser = g.GetOpponent(controller)
+			if opp := g.GetOpponent(controller); opp != nil {
+				chooser = opp
+			}
 		}
 		var chosen []uuid.UUID
 		if chooser != nil {

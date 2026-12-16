@@ -3,6 +3,7 @@ package mage
 import (
 	"container/heap"
 	"fmt"
+	"slices"
 	"strings"
 	"uuid"
 
@@ -341,11 +342,9 @@ func productionRestrictionUsable(restriction ManaRestriction, spellCtx *SpellPay
 }
 
 func relaxedManaAvailableForColor(available [AnyColor + 1]int, required Color, conversions map[Color]Color) int {
-	total := available[required]
-	for _, from := range manaPoolColors {
-		if to, ok := conversions[from]; from != required && ok && to == required {
-			total += available[from]
-		}
+	total := 0
+	for _, color := range manaConversionCandidates(required, conversions) {
+		total += available[color]
 	}
 	return total
 }
@@ -447,7 +446,7 @@ func manaSourceSetWith(used string, sourceIndex int) string {
 
 func cloneManaPoolForSearch(pool *ManaPool, conversions map[Color]Color) *ManaPool {
 	return &ManaPool{
-		pool:            append([]Mana(nil), pool.pool...),
+		pool:            slices.Clone(pool.pool),
 		ManaConversions: conversions,
 	}
 }
@@ -601,11 +600,8 @@ func addManaRequirementCaps(caps *manaChoiceCaps, required Color, count int, con
 }
 
 func markManaRequirementCandidates(candidates *[AnyColor + 1]bool, required Color, conversions map[Color]Color) {
-	candidates[required] = true
-	for _, from := range manaPoolColors {
-		if to, ok := conversions[from]; ok && to == required {
-			candidates[from] = true
-		}
+	for _, color := range manaConversionCandidates(required, conversions) {
+		candidates[color] = true
 	}
 }
 
@@ -692,7 +688,7 @@ func concreteManaProductionsForDemand(productions []ManaProduction, caps manaCho
 }
 
 func cloneConcreteManaProductionState(state concreteManaProductionState) concreteManaProductionState {
-	state.productions = append([]ManaProduction(nil), state.productions...)
+	state.productions = slices.Clone(state.productions)
 	return state
 }
 
@@ -816,7 +812,7 @@ func concreteBonusChoicesForDemand(bonuses []ManaBonusColor, producedColors []Co
 	allocations := boundedManaAllocations(matchCount, producedColors, caps)
 	choices := make([][]Color, 0, len(allocations))
 	for _, allocation := range allocations {
-		choice := append([]Color(nil), fixed...)
+		choice := slices.Clone(fixed)
 		for _, color := range producedColors {
 			for range allocation[color] {
 				choice = append(choice, color)

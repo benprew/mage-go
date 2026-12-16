@@ -2,6 +2,7 @@ package mage
 
 import (
 	"fmt"
+	"slices"
 	"uuid"
 
 	. "github.com/benprew/mage-go/pkg/mage/core"
@@ -52,7 +53,7 @@ func (g *Game) spellGenericCostAdjustment(controller uuid.UUID, card *Card, targ
 }
 
 func (g *Game) spellAdditionalCosts(spec spellPaymentSpec) []Cost {
-	costs := append([]Cost(nil), spec.Costs...)
+	costs := slices.Clone(spec.Costs)
 	costs = append(costs, spec.Card.AdditionalCosts()...)
 	for _, ability := range spec.Card.abilities {
 		if spell, ok := ability.(*SpellAbility); ok && spell.Kind() == ActionSpell {
@@ -169,12 +170,20 @@ func (g *Game) prepareSpellPaymentTransaction(spec spellPaymentSpec) (*spellPaym
 }
 
 func splitSpellManaCosts(costs []Cost, xValue int) (ManaCost, []Cost) {
+	return splitAndResolveManaCosts(costs, xValue, uuid.Nil(), nil, false)
+}
+
+func splitAndResolveManaCosts(costs []Cost, xValue int, sourceID uuid.UUID, g *Game, applyActivationReduction bool) (ManaCost, []Cost) {
 	var total ManaCost
 	var nonMana []Cost
 	for _, cost := range costs {
 		switch payment := cost.(type) {
 		case *ManaCostPayment:
-			addActionManaCost(&total, resolvedSpellManaCost(payment.MC, xValue))
+			component := payment.MC
+			if applyActivationReduction && g != nil {
+				component = payment.reducedCost(sourceID, g)
+			}
+			addActionManaCost(&total, resolvedSpellManaCost(component, xValue))
 		case *xManaCost:
 			total.Generic += xValue
 		default:
@@ -194,7 +203,7 @@ func spellLifeCosts(costs []Cost) int {
 
 func resolvedSpellManaCost(cost ManaCost, xValue int) ManaCost {
 	if cost.HasX {
-		cost.Generic += xValue * cost.XCount
+		cost.Generic += xValue * max(1, cost.XCount)
 		cost.HasX = false
 		cost.XCount = 0
 	}

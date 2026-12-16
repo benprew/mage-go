@@ -33,9 +33,7 @@ func NewManaPool() *ManaPool {
 
 // SnapshotPool returns a copy of the internal mana pool for undo support.
 func (mp *ManaPool) SnapshotPool() []Mana {
-	s := make([]Mana, len(mp.pool))
-	copy(s, mp.pool)
-	return s
+	return slices.Clone(mp.pool)
 }
 
 // RestorePool replaces the internal mana pool from a snapshot.
@@ -209,7 +207,7 @@ func (mp *ManaPool) paymentPlan(mc ManaCost, spellCtx *SpellPaymentContext) ([An
 	appendRequirements(Red, mc.Red)
 	appendRequirements(Green, mc.Green)
 	for _, hybrid := range mc.Hybrid {
-		candidates := append([]Color(nil), mp.paymentCandidates(hybrid.A)...)
+		candidates := slices.Clone(mp.paymentCandidates(hybrid.A))
 		for _, candidate := range mp.paymentCandidates(hybrid.B) {
 			if !containsPaymentColor(candidates, candidate) {
 				candidates = append(candidates, candidate)
@@ -296,14 +294,18 @@ func directManaPaymentPlan(available [AnyColor + 1]int, mc ManaCost) ([AnyColor 
 	return used, generic == 0
 }
 
-func (mp *ManaPool) paymentCandidates(required Color) []Color {
+func manaConversionCandidates(required Color, conversions map[Color]Color) []Color {
 	candidates := []Color{required}
 	for _, from := range manaPoolColors {
-		if to, ok := mp.ManaConversions[from]; from != required && ok && to == required {
+		if to, ok := conversions[from]; from != required && ok && to == required {
 			candidates = append(candidates, from)
 		}
 	}
 	return candidates
+}
+
+func (mp *ManaPool) paymentCandidates(required Color) []Color {
+	return manaConversionCandidates(required, mp.ManaConversions)
 }
 
 func containsPaymentColor(colors []Color, color Color) bool {

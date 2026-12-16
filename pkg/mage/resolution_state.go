@@ -2,6 +2,7 @@ package mage
 
 import (
 	"maps"
+	"slices"
 	"uuid"
 
 	. "github.com/benprew/mage-go/pkg/mage/core"
@@ -204,19 +205,17 @@ func (s *ResolutionState) clone(ctx *gameCloneContext) ResolutionState {
 		c.resolvingSpell = ctx.stackObject(s.resolvingSpell)
 	}
 	if s.resolvingColorOverride != nil {
-		colors := append([]Color(nil), (*s.resolvingColorOverride)...)
+		colors := slices.Clone(*s.resolvingColorOverride)
 		c.resolvingColorOverride = &colors
 	}
 	if len(s.resolvingTargets) > 0 {
-		c.resolvingTargets = append([]uuid.UUID(nil), s.resolvingTargets...)
+		c.resolvingTargets = slices.Clone(s.resolvingTargets)
 	}
 	if len(s.resolvingDamageDistribution) > 0 {
-		c.resolvingDamageDistribution = make(map[uuid.UUID]int, len(s.resolvingDamageDistribution))
-		maps.Copy(c.resolvingDamageDistribution, s.resolvingDamageDistribution)
+		c.resolvingDamageDistribution = maps.Clone(s.resolvingDamageDistribution)
 	}
 	if len(s.resolvingCounterDistribution) > 0 {
-		c.resolvingCounterDistribution = make(map[uuid.UUID]int, len(s.resolvingCounterDistribution))
-		maps.Copy(c.resolvingCounterDistribution, s.resolvingCounterDistribution)
+		c.resolvingCounterDistribution = maps.Clone(s.resolvingCounterDistribution)
 	}
 	return c
 }

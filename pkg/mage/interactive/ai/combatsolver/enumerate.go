@@ -1,6 +1,7 @@
 package combatsolver
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"uuid"
@@ -61,8 +62,7 @@ func enumerateAttackerSets(g *mage.Game, playerID uuid.UUID) [][]uuid.UUID {
 	}
 
 	if len(eligible) > 3 {
-		sorted := make([]*mage.Permanent, len(eligible))
-		copy(sorted, eligible)
+		sorted := slices.Clone(eligible)
 		sort.Slice(sorted, func(i, j int) bool {
 			return eval.EvalCreatureInGame(sorted[i], g) > eval.EvalCreatureInGame(sorted[j], g)
 		})
@@ -347,8 +347,7 @@ func dedupeIDSets(sets [][]uuid.UUID) [][]uuid.UUID {
 	seen := make(map[string]bool, len(sets))
 	out := make([][]uuid.UUID, 0, len(sets))
 	for _, s := range sets {
-		sorted := make([]uuid.UUID, len(s))
-		copy(sorted, s)
+		sorted := slices.Clone(s)
 		sort.Slice(sorted, func(i, j int) bool { return sorted[i].String() < sorted[j].String() })
 		var key strings.Builder
 		for _, id := range sorted {

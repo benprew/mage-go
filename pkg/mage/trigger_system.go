@@ -2,6 +2,7 @@ package mage
 
 import (
 	"maps"
+	"slices"
 	"uuid"
 
 	. "github.com/benprew/mage-go/pkg/mage/core"
@@ -81,7 +82,7 @@ type createDelayedTriggerEffect struct {
 func CreateDelayedTrigger(eventType EventType, effects []Effect, matchController bool) Effect {
 	return &createDelayedTriggerEffect{
 		eventType:       eventType,
-		effects:         append([]Effect(nil), effects...),
+		effects:         slices.Clone(effects),
 		matchController: matchController,
 	}
 }
@@ -90,7 +91,7 @@ func CreateDelayedTrigger(eventType EventType, effects []Effect, matchController
 func CreateDelayedTriggerForObject(eventType EventType, effects []Effect, matchController bool, remember ObjectSelector) Effect {
 	return &createDelayedTriggerEffect{
 		eventType:       eventType,
-		effects:         append([]Effect(nil), effects...),
+		effects:         slices.Clone(effects),
 		matchController: matchController,
 		remember:        remember,
 	}
@@ -216,7 +217,7 @@ func (ts *TriggerSystem) clone(ctx *gameCloneContext) TriggerSystem {
 		for i, dt := range ts.delayed {
 			clone := *dt
 			if len(dt.Effects) > 0 {
-				clone.Effects = append([]Effect(nil), dt.Effects...)
+				clone.Effects = slices.Clone(dt.Effects)
 			}
 			clonedDelayed[i] = &clone
 		}
@@ -224,13 +225,12 @@ func (ts *TriggerSystem) clone(ctx *gameCloneContext) TriggerSystem {
 
 	var clonedArmed map[stateTriggerKey]bool
 	if len(ts.armedState) > 0 {
-		clonedArmed = make(map[stateTriggerKey]bool, len(ts.armedState))
-		maps.Copy(clonedArmed, ts.armedState)
+		clonedArmed = maps.Clone(ts.armedState)
 	}
 
 	var batch *zoneChangeBatch
 	if ts.zoneBatch != nil {
-		batch = &zoneChangeBatch{before: ctx.game(ts.zoneBatch.before), events: append([]GameEvent(nil), ts.zoneBatch.events...)}
+		batch = &zoneChangeBatch{before: ctx.game(ts.zoneBatch.before), events: slices.Clone(ts.zoneBatch.events)}
 	}
 	return TriggerSystem{
 		stateChecksPaused: ts.stateChecksPaused,

@@ -352,9 +352,7 @@ func (tp *TestPlayer) ChooseCardsFromHand(amount int, reason string, g mage.Game
 		}
 		return result[:min(len(result), amount)]
 	}
-	result := make([]*mage.Card, amount)
-	copy(result, hand[:amount])
-	return result
+	return slices.Clone(hand[:amount])
 }
 
 // ChooseCardFromHand picks one card from a pre-filtered candidate list.
@@ -451,8 +449,8 @@ func (tp *TestPlayer) ChooseCardsFromLibrary(candidates []*mage.Card, maximum in
 // listed must be drawn from the top N revealed by the scry.
 func (tp *TestPlayer) AddScryDecision(bottom, topOrder []string) {
 	tp.chooseScryDecisions = append(tp.chooseScryDecisions, scryDecision{
-		bottom:   append([]string(nil), bottom...),
-		topOrder: append([]string(nil), topOrder...),
+		bottom:   slices.Clone(bottom),
+		topOrder: slices.Clone(topOrder),
 	})
 }
 
@@ -502,8 +500,8 @@ func (tp *TestPlayer) ChooseScryPlacement(top []*mage.Card, reason string, g mag
 // given order. Names listed must be drawn from the top N revealed by surveil.
 func (tp *TestPlayer) AddSurveilDecision(graveyard, topOrder []string) {
 	tp.chooseSurveilDecisions = append(tp.chooseSurveilDecisions, surveilDecision{
-		graveyard: append([]string(nil), graveyard...),
-		topOrder:  append([]string(nil), topOrder...),
+		graveyard: slices.Clone(graveyard),
+		topOrder:  slices.Clone(topOrder),
 	})
 }
 

@@ -121,7 +121,7 @@ type addManaChoiceEffect struct {
 func AddManaChoice(options ...[]ManaProduction) Effect {
 	cloned := make([][]ManaProduction, len(options))
 	for i, option := range options {
-		cloned[i] = append([]ManaProduction(nil), option...)
+		cloned[i] = slices.Clone(option)
 	}
 	return &addManaChoiceEffect{options: cloned}
 }
@@ -222,8 +222,7 @@ func TokenWithAbilities(base Effect, abilities ...Ability) Effect {
 		return base
 	}
 	clone := *t
-	clone.abilities = append([]Ability(nil), t.abilities...)
-	clone.abilities = append(clone.abilities, abilities...)
+	clone.abilities = append(slices.Clone(t.abilities), abilities...)
 	return &clone
 }
 
@@ -359,7 +358,7 @@ type copySpellAndMayChooseNewTargetsEffect struct {
 // CopySpellAndMayChooseNewTargetsWithEffects copies the target spell and lets
 // its controller choose new targets. The supplied effects then target the copy.
 func CopySpellAndMayChooseNewTargetsWithEffects(effects ...Effect) Effect {
-	return &copySpellAndMayChooseNewTargetsEffect{effects: append([]Effect(nil), effects...)}
+	return &copySpellAndMayChooseNewTargetsEffect{effects: slices.Clone(effects)}
 }
 
 func (e *copySpellAndMayChooseNewTargetsEffect) Text() string {

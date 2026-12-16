@@ -538,8 +538,8 @@ func snapshotCharacteristics(g *Game) map[uuid.UUID]permanentCharacteristics {
 			controller: perm.ControllerID(),
 			power:      perm.CurrentPower(g),
 			toughness:  perm.CurrentToughness(g),
-			subtypes:   append([]string(nil), perm.SubTypes()...),
-			colors:     append([]Color(nil), perm.Colors()...),
+			subtypes:   slices.Clone(perm.SubTypes()),
+			colors:     slices.Clone(perm.Colors()),
 			counters:   perm.Counters,
 
 			untapRestricted: g.HasUntapStepRestriction(perm),

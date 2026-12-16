@@ -108,19 +108,13 @@ func (g *Game) RunStepWithPriority(step PhaseStep) {
 
 	case FirstStrikeDamage:
 		if g.combat.HasFirstStrikers(g) {
-			g.damage.SetResolvingCombatDamage(true)
-			g.combat.ResolveDamage(g, true)
-			g.damage.SetResolvingCombatDamage(false)
-			g.flushCombatDamageAggregator()
+			g.resolveCombatDamageStep(true)
 			g.runPriorityRound(false)
 		}
 
 	case CombatDamage:
 		if len(g.combat.Groups) > 0 {
-			g.damage.SetResolvingCombatDamage(true)
-			g.combat.ResolveDamage(g, false)
-			g.damage.SetResolvingCombatDamage(false)
-			g.flushCombatDamageAggregator()
+			g.resolveCombatDamageStep(false)
 			g.runPriorityRound(false)
 		}
 

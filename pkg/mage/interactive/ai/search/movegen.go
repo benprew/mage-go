@@ -1,6 +1,7 @@
 package search
 
 import (
+	"slices"
 	"sort"
 	"uuid"
 
@@ -147,8 +148,7 @@ func GenerateAttackerSets(g *mage.Game, playerID uuid.UUID) [][]uuid.UUID {
 	// Value-sorted top-N subsets: attack with the N most valuable creatures.
 	// Useful when we want to hold back cheap creatures.
 	if len(eligible) > 3 {
-		sorted := make([]*mage.Permanent, len(eligible))
-		copy(sorted, eligible)
+		sorted := slices.Clone(eligible)
 		sort.Slice(sorted, func(i, j int) bool {
 			return eval.EvalCreatureInGame(sorted[i], g) > eval.EvalCreatureInGame(sorted[j], g)
 		})

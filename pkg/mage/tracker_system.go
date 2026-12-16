@@ -51,7 +51,6 @@ func NewTurnTrackers() TurnTrackers {
 		blocked:             make(map[uuid.UUID][]uuid.UUID),
 		instantsCast:        make(map[uuid.UUID]int),
 		sorceriesCast:       make(map[uuid.UUID]int),
-		timesTargeted:       make(map[uuid.UUID]int),
 	}
 }
 
@@ -270,9 +269,7 @@ func (t *TurnTrackers) ResetForNewTurn(activePlayerID uuid.UUID) {
 	if t.attackedLastTurn == nil {
 		t.attackedLastTurn = make(map[uuid.UUID]map[uuid.UUID]bool)
 	}
-	lastMap := make(map[uuid.UUID]bool, len(t.attacked))
-	maps.Copy(lastMap, t.attacked)
-	t.attackedLastTurn[activePlayerID] = lastMap
+	t.attackedLastTurn[activePlayerID] = cloneNonNilMap(t.attacked)
 
 	t.discardCount = nil
 	t.lifeGained = nil
@@ -296,7 +293,7 @@ func (t *TurnTrackers) ResetForNewTurn(activePlayerID uuid.UUID) {
 	t.blocked = make(map[uuid.UUID][]uuid.UUID)
 	t.instantsCast = make(map[uuid.UUID]int)
 	t.sorceriesCast = make(map[uuid.UUID]int)
-	t.timesTargeted = make(map[uuid.UUID]int)
+	t.timesTargeted = nil
 	t.creatureDeaths = 0
 }
 
@@ -413,28 +410,26 @@ func (t *TurnTrackers) Clone() TurnTrackers {
 		landsPlayed:              t.landsPlayed,
 		creatureDeaths:           t.creatureDeaths,
 		cleanupPriorityRounds:    t.cleanupPriorityRounds,
-		discardCount:             cloneUUIDMap(t.discardCount),
-		lifeGained:               cloneUUIDMap(t.lifeGained),
-		permDamageReceived:       cloneUUIDMap(t.permDamageReceived),
-		attackedOrBlocked:        cloneUUIDMap(t.attackedOrBlocked),
-		playerCastSpell:          cloneUUIDMap(t.playerCastSpell),
-		playerAttacked:           cloneUUIDMap(t.playerAttacked),
-		cardsDrawn:               cloneUUIDMap(t.cardsDrawn),
-		cardsLeftGraveyard:       cloneUUIDMap(t.cardsLeftGraveyard),
-		exileZoneChangesPending:  cloneUUIDMap(t.exileZoneChangesPending),
-		extraLandPlays:           cloneUUIDMap(t.extraLandPlays),
-		optionalCostPaid:         cloneUUIDMap(t.optionalCostPaid),
-		damageTaken:              cloneUUIDIntMap(t.damageTaken),
-		artifactDamageTaken:      cloneUUIDIntMap(t.artifactDamageTaken),
-		attacked:                 cloneUUIDBoolMap(t.attacked),
-		blocked:                  cloneBlockedThisTurn(t.blocked),
-		instantsCast:             cloneUUIDIntMap(t.instantsCast),
-		sorceriesCast:            cloneUUIDIntMap(t.sorceriesCast),
-		untappedLandsAtTurnStart: cloneUUIDMap(t.untappedLandsAtTurnStart),
-		timesTargeted:            cloneUUIDMap(t.timesTargeted),
-	}
-	if len(t.attackedLastTurn) > 0 {
-		c.attackedLastTurn = cloneNestedUUIDMap(t.attackedLastTurn)
+		discardCount:             maps.Clone(t.discardCount),
+		lifeGained:               maps.Clone(t.lifeGained),
+		permDamageReceived:       maps.Clone(t.permDamageReceived),
+		attackedOrBlocked:        maps.Clone(t.attackedOrBlocked),
+		playerCastSpell:          maps.Clone(t.playerCastSpell),
+		playerAttacked:           maps.Clone(t.playerAttacked),
+		cardsDrawn:               maps.Clone(t.cardsDrawn),
+		cardsLeftGraveyard:       maps.Clone(t.cardsLeftGraveyard),
+		exileZoneChangesPending:  maps.Clone(t.exileZoneChangesPending),
+		extraLandPlays:           maps.Clone(t.extraLandPlays),
+		optionalCostPaid:         maps.Clone(t.optionalCostPaid),
+		damageTaken:              cloneNonNilMap(t.damageTaken),
+		artifactDamageTaken:      cloneNonNilMap(t.artifactDamageTaken),
+		attacked:                 cloneNonNilMap(t.attacked),
+		blocked:                  cloneSliceMap(t.blocked),
+		instantsCast:             cloneNonNilMap(t.instantsCast),
+		sorceriesCast:            cloneNonNilMap(t.sorceriesCast),
+		untappedLandsAtTurnStart: maps.Clone(t.untappedLandsAtTurnStart),
+		timesTargeted:            maps.Clone(t.timesTargeted),
+		attackedLastTurn:         cloneNestedMapOrNil(t.attackedLastTurn),
 	}
 	return c
 }
@@ -523,17 +518,11 @@ func (d *DuelTrackers) RecordCreatureDeath(controllerID uuid.UUID) {
 // ObjectivesFor returns the DuelObjectives snapshot for the player.
 func (d *DuelTrackers) ObjectivesFor(playerID, opponentID uuid.UUID) DuelObjectives {
 	obj := DuelObjectives{
-		SpellsByColor:        make(map[Color]int),
-		SpellsByType:         make(map[CardType]int),
+		SpellsByColor:        cloneNonNilMap(d.spellsCastByColor[playerID]),
+		SpellsByType:         cloneNonNilMap(d.spellsCastByType[playerID]),
 		LandsPlayed:          d.landsPlayed[playerID],
 		AttackersDeclared:    d.attackersDeclared[playerID],
 		NonCombatDamageDealt: d.nonCombatDamage[playerID],
-	}
-	if d.spellsCastByColor != nil {
-		maps.Copy(obj.SpellsByColor, d.spellsCastByColor[playerID])
-	}
-	if d.spellsCastByType != nil {
-		maps.Copy(obj.SpellsByType, d.spellsCastByType[playerID])
 	}
 	if opponentID != uuid.Nil() && d.creatureDeaths != nil {
 		obj.OpponentCreaturesDestroyed = d.creatureDeaths[opponentID]
@@ -544,12 +533,12 @@ func (d *DuelTrackers) ObjectivesFor(playerID, opponentID uuid.UUID) DuelObjecti
 // Clone creates an independent deep copy of DuelTrackers.
 func (d *DuelTrackers) Clone() DuelTrackers {
 	return DuelTrackers{
-		landsPlayed:       cloneUUIDMap(d.landsPlayed),
-		attackersDeclared: cloneUUIDMap(d.attackersDeclared),
-		creatureDeaths:    cloneUUIDMap(d.creatureDeaths),
-		nonCombatDamage:   cloneUUIDMap(d.nonCombatDamage),
-		spellsCastByColor: cloneUUIDColorMap(d.spellsCastByColor),
-		spellsCastByType:  cloneUUIDCardTypeMap(d.spellsCastByType),
+		landsPlayed:       maps.Clone(d.landsPlayed),
+		attackersDeclared: maps.Clone(d.attackersDeclared),
+		creatureDeaths:    maps.Clone(d.creatureDeaths),
+		nonCombatDamage:   maps.Clone(d.nonCombatDamage),
+		spellsCastByColor: cloneNestedMapOrNil(d.spellsCastByColor),
+		spellsCastByType:  cloneNestedMapOrNil(d.spellsCastByType),
 	}
 }
 

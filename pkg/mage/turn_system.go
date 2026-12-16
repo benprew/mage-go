@@ -1,6 +1,8 @@
 package mage
 
 import (
+	"maps"
+	"slices"
 	"uuid"
 
 	. "github.com/benprew/mage-go/pkg/mage/core"
@@ -21,9 +23,8 @@ type TurnSystem struct {
 // NewTurnSystem creates an initialized TurnSystem starting at turn 1.
 func NewTurnSystem() TurnSystem {
 	return TurnSystem{
-		turn:          1,
-		schedule:      newTurnSchedule(),
-		skipNextUntap: make(map[uuid.UUID]int),
+		turn:     1,
+		schedule: newTurnSchedule(),
 	}
 }
 
@@ -33,11 +34,8 @@ func (ts TurnSystem) Clone() TurnSystem {
 		turn:          ts.turn,
 		step:          ts.step,
 		activePlayer:  ts.activePlayer,
-		skipNextUntap: cloneUUIDMap(ts.skipNextUntap),
-	}
-	if len(ts.extraTurns) > 0 {
-		clone.extraTurns = make([]uuid.UUID, len(ts.extraTurns))
-		copy(clone.extraTurns, ts.extraTurns)
+		extraTurns:    slices.Clone(ts.extraTurns),
+		skipNextUntap: maps.Clone(ts.skipNextUntap),
 	}
 	if ts.schedule != nil {
 		clone.schedule = ts.schedule.Clone()

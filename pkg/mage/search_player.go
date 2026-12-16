@@ -130,11 +130,10 @@ func (sp *SearchPlayer) ChoosePermanent(candidates []*Permanent, reason string, 
 	}
 	lower := strings.ToLower(reason)
 	if strings.Contains(lower, "sacrifice") {
-		// Pick lowest-value permanent.
 		best := candidates[0]
-		bestVal := permValueForChoice(best, g)
+		bestVal := permanentValue(best, g)
 		for _, c := range candidates[1:] {
-			val := permValueForChoice(c, g)
+			val := permanentValue(c, g)
 			if val < bestVal {
 				best = c
 				bestVal = val
@@ -143,11 +142,10 @@ func (sp *SearchPlayer) ChoosePermanent(candidates []*Permanent, reason string, 
 		return best
 	}
 	if strings.Contains(lower, "destroy") {
-		// Pick highest-value permanent.
 		best := candidates[0]
-		bestVal := permValueForChoice(best, g)
+		bestVal := permanentValue(best, g)
 		for _, c := range candidates[1:] {
-			val := permValueForChoice(c, g)
+			val := permanentValue(c, g)
 			if val > bestVal {
 				best = c
 				bestVal = val
@@ -156,15 +154,6 @@ func (sp *SearchPlayer) ChoosePermanent(candidates []*Permanent, reason string, 
 		return best
 	}
 	return candidates[0]
-}
-
-// permValueForChoice scores a permanent for sacrifice/destroy choices.
-// Uses current P/T for creatures (via *Game), CMC for non-creatures.
-func permValueForChoice(p *Permanent, g GameReader) int {
-	if p.HasType(TypeCreature) {
-		return p.CurrentPower(g) + p.CurrentToughness(g)
-	}
-	return p.Card.ManaCost().CMC()
 }
 
 // ChooseCardsFromHand returns the cheapest cards (lowest CMC first).

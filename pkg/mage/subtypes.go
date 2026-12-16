@@ -121,7 +121,7 @@ func (p *Permanent) computedSubtypes() []string {
 	if len(p.SubTypeOverride) > 0 {
 		base = p.SubTypeOverride
 	}
-	base = append(append([]string(nil), base...), p.SubTypeAdditions...)
+	base = append(slices.Clone(base), p.SubTypeAdditions...)
 
 	var families [subtypeFamilyCount][]string
 	var unclassified []string
@@ -136,14 +136,14 @@ func (p *Permanent) computedSubtypes() []string {
 
 	for family := range subtypeFamilyCount {
 		if p.subtypeFamilyOverrideSet[family] {
-			families[family] = append([]string(nil), p.subtypeFamilyOverrides[family]...)
+			families[family] = slices.Clone(p.subtypeFamilyOverrides[family])
 		}
 		for _, subtype := range p.subtypeFamilyAdditions[family] {
 			families[family] = appendUniqueSubtype(families[family], subtype)
 		}
 	}
 
-	result := append([]string(nil), unclassified...)
+	result := slices.Clone(unclassified)
 	for family := range subtypeFamilyCount {
 		if !p.supportsSubtypeFamily(family) {
 			continue
@@ -167,7 +167,7 @@ func (p *Permanent) setSubtypeFamily(family SubtypeFamily, subtypes []string) {
 		return
 	}
 	p.subtypeFamilyOverrideSet[family] = true
-	p.subtypeFamilyOverrides[family] = append([]string(nil), subtypes...)
+	p.subtypeFamilyOverrides[family] = slices.Clone(subtypes)
 	p.subtypeFamilyAdditions[family] = nil
 }
 

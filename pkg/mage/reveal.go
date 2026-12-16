@@ -1,6 +1,7 @@
 package mage
 
 import (
+	"slices"
 	"uuid"
 )
 
@@ -32,9 +33,7 @@ func (g *Game) RevealTopN(p Player, n int) []*Card {
 		return nil
 	}
 	count := min(n, len(lib))
-	out := make([]*Card, count)
-	copy(out, lib[:count])
-	return out
+	return slices.Clone(lib[:count])
 }
 
 // RemoveTopN removes and returns the top n cards of the player's library.
@@ -49,11 +48,8 @@ func (g *Game) RemoveTopN(p Player, n int) []*Card {
 		return nil
 	}
 	count := min(n, len(lib))
-	taken := make([]*Card, count)
-	copy(taken, lib[:count])
-	rest := make([]*Card, len(lib)-count)
-	copy(rest, lib[count:])
-	p.SetLibrary(rest)
+	taken := slices.Clone(lib[:count])
+	p.SetLibrary(slices.Clone(lib[count:]))
 	return taken
 }
 
@@ -103,8 +99,7 @@ func (g *Game) PutOnBottomInRandomOrder(p Player, cards []*Card) {
 	if p == nil || len(cards) == 0 {
 		return
 	}
-	shuffled := make([]*Card, len(cards))
-	copy(shuffled, cards)
+	shuffled := slices.Clone(cards)
 	g.Shuffle(len(shuffled), func(i, j int) {
 		shuffled[i], shuffled[j] = shuffled[j], shuffled[i]
 	})
@@ -133,8 +128,7 @@ func (g *Game) PutOnBottomInChosenOrder(p Player, cards []*Card) {
 	if p == nil || len(cards) == 0 {
 		return
 	}
-	snapshot := make([]*Card, len(cards))
-	copy(snapshot, cards)
+	snapshot := slices.Clone(cards)
 	bottom, topOrder := p.ChooseScryPlacement(snapshot, "put on bottom in any order", g)
 	bottom, topOrder = validateScryPlacement(snapshot, bottom, topOrder)
 
@@ -183,10 +177,7 @@ func (g *Game) RevealHand(viewer, owner Player) []*Card {
 	if owner == nil {
 		return nil
 	}
-	hand := owner.Hand()
-	out := make([]*Card, len(hand))
-	copy(out, hand)
-	return out
+	return slices.Clone(owner.Hand())
 }
 
 // PickFromHand asks `chooser` to select one card from `owner`'s hand that
