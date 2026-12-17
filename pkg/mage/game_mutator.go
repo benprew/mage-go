@@ -862,6 +862,14 @@ func (g *Game) SetAfterPriorityAction(f func(*Game, int, PriorityAction)) {
 // SetOnPriorityActionError stops the game and reports a rejected action to the handler.
 func (g *Game) SetOnPriorityActionError(f func(error)) { g.onPriorityActionError = f }
 
+// SetOnPriorityActionRejected reports a rejected priority action. When f
+// returns true the player retains priority and is asked again (CR 732.2);
+// otherwise the rejected action counts as a pass. The behavior is opt-in
+// because a handler that repeats a rejected action would never pass.
+func (g *Game) SetOnPriorityActionRejected(f func(g *Game, playerIdx int, action PriorityAction, err error) bool) {
+	g.onPriorityActionRejected = f
+}
+
 // SetManaPaymentPlanner selects mana abilities for live payments.
 // The game checks and applies the selected activations through the normal payment path.
 func (g *Game) SetManaPaymentPlanner(plan func(uuid.UUID, ManaCost) ([]ManaTap, error)) {

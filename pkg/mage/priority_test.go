@@ -50,6 +50,50 @@ func TestRunPriorityRound_ActingPlayerRetainsPriority(t *testing.T) {
 	}
 }
 
+func TestRunPriorityRound_RejectedActionRetainsPriority(t *testing.T) {
+	g, _, _ := invariantTestGame()
+	var order []int
+	g.SetOnPriority(func(_ *Game, playerIdx int, _ bool) PriorityAction {
+		order = append(order, playerIdx)
+		if len(order) == 2 {
+			return PriorityAction{Type: PriorityCastSpell, CardID: uuid.New()}
+		}
+		return PriorityAction{Type: PriorityPass}
+	})
+	var rejected []error
+	g.SetOnPriorityActionRejected(func(_ *Game, playerIdx int, _ PriorityAction, err error) bool {
+		if playerIdx != 1 {
+			t.Errorf("rejected player = %d, want 1", playerIdx)
+		}
+		rejected = append(rejected, err)
+		return true
+	})
+	g.RunStepWithPriority(Upkeep)
+	if want := []int{0, 1, 1, 0}; !slices.Equal(order, want) {
+		t.Errorf("priority order = %v, want %v", order, want)
+	}
+	if len(rejected) != 1 || rejected[0] == nil {
+		t.Errorf("rejections = %v, want one error", rejected)
+	}
+}
+
+func TestRunPriorityRound_RejectedActionPassesWhenNotRetained(t *testing.T) {
+	g, _, _ := invariantTestGame()
+	var order []int
+	g.SetOnPriority(func(_ *Game, playerIdx int, _ bool) PriorityAction {
+		order = append(order, playerIdx)
+		if len(order) == 2 {
+			return PriorityAction{Type: PriorityCastSpell, CardID: uuid.New()}
+		}
+		return PriorityAction{Type: PriorityPass}
+	})
+	g.SetOnPriorityActionRejected(func(*Game, int, PriorityAction, error) bool { return false })
+	g.RunStepWithPriority(Upkeep)
+	if want := []int{0, 1}; !slices.Equal(order, want) {
+		t.Errorf("priority order = %v, want %v", order, want)
+	}
+}
+
 func TestRunPriorityRound_NoPriorityAfterLoss(t *testing.T) {
 	g, a, _ := invariantTestGame()
 	g.SetTurn(2)
