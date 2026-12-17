@@ -170,7 +170,7 @@ func snapshotPlayer(g *mage.Game, p mage.Player, viewerID uuid.UUID, showHand bo
 			Toughness:  perm.CurrentToughness(g),
 			Damage:     perm.Damage,
 			Tapped:     perm.Tapped,
-			SummonSick: perm.HasAttr(core.AttrSummonSick),
+			SummonSick: perm.HasSummoningSickness(),
 			FaceDown:   perm.FaceDown,
 			PhasedOut:  perm.PhasedOut,
 			IsCreature: perm.HasType(core.TypeCreature),

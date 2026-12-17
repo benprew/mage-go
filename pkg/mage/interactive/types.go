@@ -160,6 +160,7 @@ type PlayerState struct {
 }
 
 // PermanentState is a snapshot of a permanent.
+// SummonSick is true only if the restriction in CR 302.6 applies.
 type PermanentState struct {
 	ID          uuid.UUID
 	Name        string

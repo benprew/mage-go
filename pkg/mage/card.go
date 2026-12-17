@@ -650,10 +650,7 @@ func NewPermanent(card *Card, controller uuid.UUID) *Permanent {
 			p.baseAttrs[AttrIsEnchantment]++
 		}
 	}
-	// Summoning sickness applies to every permanent on ETB (CR 302.1) so a
-	// later type change (e.g. Jade Statue animating an artifact mid-turn,
-	// Living Lands turning Forests into creatures) honors the "continuously
-	// controlled since most recent turn began" check. Cleared at untap.
+	// Track control for all permanents because they can become creatures (CR 302.6).
 	p.baseAttrs[AttrSummonSick]++
 	for _, ability := range p.RuntimeAbilities {
 		if attr := AbilityAttribute(ability); attr != 0 {
@@ -680,11 +677,12 @@ func (p *Permanent) ControlledSinceTurnStart(g GameReader) bool {
 }
 
 // HasAttr returns true if this permanent currently has the given attribute.
-// Face-down permanents only expose basic creature attrs (they are 2/2 colorless creatures
-// with no other properties).
+// A face-down creature keeps its control history and can gain haste from effects.
 func (p *Permanent) HasAttr(a Attr) bool {
-	if p.FaceDown {
+	if p.FaceDown && a != AttrSummonSick {
 		switch a {
+		case Haste:
+			return p.grantedAttrs[Haste] > 0
 		case AttrIsCreature, AttrCanAttack, AttrCanBlock, AttrHasPowerToughness:
 			return true
 		default:
@@ -916,6 +914,11 @@ func (p *Permanent) IsAttached() bool {
 	return p.AttachedTo != uuid.Nil()
 }
 
+// HasSummoningSickness reports whether the restriction in CR 302.6 applies.
+func (p *Permanent) HasSummoningSickness() bool {
+	return p.HasAttr(AttrSummonSick) && p.HasType(TypeCreature) && !p.HasAttr(Haste)
+}
+
 // CanDeclareAsAttacker returns true if this permanent may be declared as an attacker.
 // Reads like the rulebook: must be a creature (AttrCanAttack), must be untapped,
 // must not be summoning sick (unless it has Haste), must not have Defender.
@@ -926,7 +929,7 @@ func (p *Permanent) IsAttached() bool {
 func (p *Permanent) CanDeclareAsAttacker(g *Game) bool {
 	return p.HasAttr(AttrCanAttack) &&
 		!p.Tapped &&
-		(!p.HasAttr(AttrSummonSick) || p.HasAttr(Haste)) &&
+		!p.HasSummoningSickness() &&
 		(!p.HasAttr(Defender) || p.grantedAttrs[AttrCanAttack] > 0)
 }
 
@@ -936,15 +939,10 @@ func (p *Permanent) CanDeclareAsBlocker(g *Game) bool {
 		!p.Tapped
 }
 
-// CanTapForEffect returns true if this permanent may tap to activate an ability
-// (mana ability, activated ability). For permanents with AttrHasPowerToughness
-// (creatures), summoning sickness applies unless they have Haste. For permanents
-// without AttrHasPowerToughness (lands, non-creature artifacts), they tap freely.
+// CanTapForEffect checks the timing restriction for a tap cost.
+// The caller must also check if the permanent is untapped.
 func (p *Permanent) CanTapForEffect(g *Game) bool {
-	if p.HasAttr(AttrHasPowerToughness) {
-		return !p.HasAttr(AttrSummonSick) || p.HasAttr(Haste)
-	}
-	return true // lands, non-creature artifacts tap freely
+	return !p.HasSummoningSickness()
 }
 
 // NewBoostAura creates an aura enchantment that gives the enchanted creature

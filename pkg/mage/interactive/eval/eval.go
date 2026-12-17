@@ -380,7 +380,7 @@ func EvalCreature(perm *mage.Permanent) int {
 	if perm.Tapped {
 		score = score * 2 / 3
 	}
-	if perm.HasAttr(core.AttrSummonSick) && !perm.HasAttr(core.Haste) {
+	if perm.HasSummoningSickness() {
 		score /= 2
 	}
 	score += keywordBonus(perm)
@@ -408,7 +408,7 @@ func evalCreatureInGame(perm *mage.Permanent, g *mage.Game, applyTapPenalty bool
 	if applyTapPenalty && perm.Tapped {
 		score = score * 2 / 3
 	}
-	if perm.HasAttr(core.AttrSummonSick) && !perm.HasAttr(core.Haste) {
+	if perm.HasSummoningSickness() {
 		score /= 2
 	}
 	score += keywordBonusInGame(perm, g)

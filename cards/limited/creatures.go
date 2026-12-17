@@ -326,7 +326,7 @@ func registerCreatures() {
 				return active != nil && p.ControllerID() == active.PlayerID() && p.ControlledSinceTurnStart(g)
 			}),
 			LivePermanentFilter("creature without summoning sickness", func(p *Permanent, _ GameReader) bool {
-				return !p.HasAttr(core.AttrSummonSick) || p.HasAttr(core.Haste)
+				return !p.HasSummoningSickness()
 			}),
 		)
 

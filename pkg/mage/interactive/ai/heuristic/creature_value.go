@@ -12,7 +12,7 @@ func creatureAbilityValue(g *mage.Game, p mage.Player, card *mage.Card) int {
 	}
 	perm := mage.NewPermanent(card, p.PlayerID())
 	stats := card.Power()*eval.PowerWeight + card.Toughness()*eval.ToughnessWeight
-	if perm.HasAttr(core.AttrSummonSick) && !perm.HasKeyword(core.Haste) {
+	if perm.HasSummoningSickness() {
 		stats /= 2
 	}
 	value := eval.EvalCreatureInGameNoTapPenalty(perm, g) - stats

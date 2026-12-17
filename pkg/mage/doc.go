@@ -157,6 +157,10 @@
 // controller recorded at trigger creation (CR 603.3a). Triggers that trigger
 // when a permanent leaves the battlefield use last-known information (CR 603.6c).
 //
+// Use [Permanent.HasSummoningSickness] to check the restriction in CR 302.6.
+// The engine tracks control of all permanents. The restriction applies only
+// to creatures without haste. Check it again after a type or ability change.
+//
 // Card code must read [Permanent.ControllerID]. Card code must not change
 // controller fields directly. Use [GainControl] to build resolving control
 // effects:

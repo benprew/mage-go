@@ -489,7 +489,12 @@ func (em *EffectManager) Apply(g *Game) {
 			p.computedController = p.baseController
 		}
 		if p.FaceDown {
-			// Face-down permanents keep their overrides and empty abilities
+			// Keep face-down characteristics when temporary effects expire.
+			if p.grantedAttrs != [NumAttrs]int8{} {
+				if mutable := g.MutablePermanent(p.ID()); mutable != nil {
+					mutable.grantedAttrs = [NumAttrs]int8{}
+				}
+			}
 			continue
 		}
 		needsReset := len(p.SubTypeOverride) > 0 ||

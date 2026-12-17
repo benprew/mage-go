@@ -172,7 +172,7 @@ func PermanentValueForTargeting(g *mage.Game, perm *mage.Permanent, purpose Targ
 		if perm.Tapped {
 			score -= 2
 		}
-		if purpose == TargetPump && perm.HasAttr(core.AttrSummonSick) && !perm.HasAttr(core.Haste) {
+		if purpose == TargetPump && perm.HasSummoningSickness() {
 			score -= 8
 		}
 		if perm.HasKeyword(core.Defender) || g.HasUntapStepRestriction(perm) {

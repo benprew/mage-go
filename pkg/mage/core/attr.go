@@ -11,7 +11,7 @@ const (
 	AttrCanAttack Attr = iota + 1
 	AttrCanBlock
 	AttrHasPowerToughness             // has P/T; takes combat damage; subject to SBAs
-	AttrSummonSick                    // set on ETB for creatures; cleared at untap; Haste bypasses check
+	AttrSummonSick                    // Tracks control until the controller's next untap step.
 	AttrDoesNotUntap                  // replaces DoesNotUntapKW
 	AttrEntersTapped                  // set on entry; cleared by PutOnBattlefield after tapping
 	AttrMustAttack                    // replaces MustAttack keyword

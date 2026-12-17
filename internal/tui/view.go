@@ -492,7 +492,7 @@ func buildPermCard(p interactive.PermanentState, eligible, selected bool) string
 		nameColor = colorWhite
 	case p.Tapped:
 		nameColor = colorTapped
-	case p.SummonSick && p.IsCreature:
+	case p.SummonSick:
 		nameColor = colorDim
 	default:
 		nameColor = colorWhite
@@ -510,7 +510,7 @@ func buildPermCard(p interactive.PermanentState, eligible, selected bool) string
 		badge = " ▶ATK"
 	case p.Tapped:
 		badge = " (T)"
-	case p.SummonSick && p.IsCreature:
+	case p.SummonSick:
 		badge = " ~"
 	}
 	line0 := nameStyle.Render(p.Name + badge)

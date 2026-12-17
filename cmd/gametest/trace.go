@@ -101,7 +101,7 @@ func printBoardState(out io.Writer, g *mage.Game) {
 					attrs = append(attrs, attr.String())
 				}
 			}
-			if perm.HasType(core.TypeCreature) && perm.HasAttr(core.AttrSummonSick) {
+			if perm.HasSummoningSickness() {
 				attrs = append(attrs, "summoning sick")
 			}
 			if perm.Damage > 0 {
