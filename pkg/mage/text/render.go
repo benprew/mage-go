@@ -42,6 +42,8 @@ func (screen) Render(m Message) string {
 			fmt.Fprintf(&b, "%s/%s", p.Power, p.Toughness)
 		case Counter:
 			b.WriteString(counter(p, p.Kind))
+		case Copies:
+			fmt.Fprintf(&b, " ×%d", int(p))
 		}
 	}
 	return b.String()
@@ -67,6 +69,8 @@ func (speech) Render(m Message) string {
 			fmt.Fprintf(&b, "power %s, toughness %s", spokenValue(p.Power), spokenValue(p.Toughness))
 		case Counter:
 			b.WriteString(counter(p, spokenStats(p.Kind)))
+		case Copies:
+			fmt.Fprintf(&b, ", %d of them", int(p))
 		}
 	}
 	return b.String()
@@ -175,6 +179,7 @@ var (
 	signed      = regexp.MustCompile(`([+-])(\d+|[XYZ*])/([+-])(\d+|[XYZ*])`)
 	unsigned    = regexp.MustCompile(`\b(\d+)/(\d+)\b`)
 	lineEndDash = regexp.MustCompile(` ?—[ \t]*(\n|$)`)
+	dashes      = strings.NewReplacer(" — ", ", ", "—", ", ")
 )
 
 // spokenRules reads Oracle text: runs of symbols become costs or tap words,
@@ -208,7 +213,7 @@ func spokenModes(s string) string {
 			lines[i] = fmt.Sprintf("Mode %d: %s", mode, rest)
 		}
 	}
-	return strings.ReplaceAll(strings.Join(lines, "\n"), "—", ", ")
+	return dashes.Replace(strings.Join(lines, "\n"))
 }
 
 func spokenSymbols(run string) string {
@@ -225,7 +230,7 @@ func spokenSymbols(run string) string {
 
 func atSentenceStart(before string) bool {
 	trimmed := strings.TrimRight(before, " ")
-	return trimmed == "" || strings.HasSuffix(trimmed, "\n") || strings.HasSuffix(trimmed, ".")
+	return trimmed == "" || strings.HasSuffix(trimmed, "\n") || strings.HasSuffix(trimmed, ".") || strings.HasSuffix(trimmed, "(")
 }
 
 func spokenStats(s string) string {

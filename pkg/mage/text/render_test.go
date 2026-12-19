@@ -29,6 +29,7 @@ func TestRenderParts(t *testing.T) {
 		{"one counter", text.Message{text.Counter{Kind: "+1/+1", N: 1}}, "a +1/+1 counter", "a plus 1 plus 1 counter"},
 		{"counters", text.Message{text.Counter{Kind: "-1/-1", N: 2}}, "2 -1/-1 counters", "2 minus 1 minus 1 counters"},
 		{"named counter", text.Message{text.Counter{Kind: "charge", N: 3}}, "3 charge counters", "3 charge counters"},
+		{"copies", text.Message{text.CardName("Forest"), text.Copies(2)}, "Forest ×2", "Forest, 2 of them"},
 		{"tap ability", text.Message{text.Rules("{T}: Add {G}.")}, "{T}: Add {G}.", "Tap: Add 1 green."},
 		{"activation cost", text.Message{text.Rules("{1}, {T}: Draw a card.")}, "{1}, {T}: Draw a card.", "1 generic, tap: Draw a card."},
 		{"untap symbol", text.Message{text.Rules("{Q}: Untap target land.")}, "{Q}: Untap target land.", "Untap symbol: Untap target land."},
@@ -37,6 +38,8 @@ func TestRenderParts(t *testing.T) {
 		{"token stats", text.Message{text.Rules("Create a 1/1 green Saproling creature token.")}, "Create a 1/1 green Saproling creature token.", "Create a 1 by 1 green Saproling creature token."},
 		{"mana in text", text.Message{text.Rules("Add {R}{R}{R}.")}, "Add {R}{R}{R}.", "Add 3 red."},
 		{"dash", text.Message{text.Rules("Cumulative upkeep {1}—Sacrifice it.")}, "Cumulative upkeep {1}—Sacrifice it.", "Cumulative upkeep 1 generic, Sacrifice it."},
+		{"type line", text.Message{text.Rules("Creature — Bear")}, "Creature — Bear", "Creature, Bear"},
+		{"reminder text", text.Message{text.Rules("({T}: Add {G}.)")}, "({T}: Add {G}.)", "(Tap: Add 1 green.)"},
 		{"letter stats", text.Message{text.Rules("Enchanted creature gets +X/+Y.")}, "Enchanted creature gets +X/+Y.", "Enchanted creature gets plus X plus Y."},
 		{
 			"modes",

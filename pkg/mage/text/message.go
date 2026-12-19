@@ -39,3 +39,8 @@ func (Cost) part()     {}
 func (Rules) part()    {}
 func (PT) part()       {}
 func (Counter) part()  {}
+
+// Copies follows a description shared by N identical objects.
+type Copies int
+
+func (Copies) part() {}
