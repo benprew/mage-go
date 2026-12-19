@@ -1,6 +1,8 @@
 package text_test
 
 import (
+	"math/rand/v2"
+	"strings"
 	"testing"
 
 	"github.com/benprew/mage-go/internal/tui"
@@ -36,6 +38,74 @@ func playAIGame(t *testing.T, seed uint64, deckA, deckB, turns int) *mage.Game {
 	decision.Attach(g, decision.AutoPriority)
 	g.Run(turns, core.Cleanup, turns)
 	return g
+}
+
+// babbler answers every question with a random line built from verbs,
+// card names in the game, numbers, and noise.
+type babbler struct {
+	rng   *rand.Rand
+	game  *mage.Game
+	lines int
+}
+
+var babble = []string{
+	"play", "cast", "tap", "activate", "sacrifice", "attack", "attack with", "pass", "read", "show hand",
+	"show their battlefield", "show graveyard", "options", "done", "cancel", "all", "yes", "no", "1", "2",
+	"three", "white", "top", "bottom", "none", "block", "target", "xyzzy", "",
+}
+
+func (b *babbler) Tell(...text.Message) {}
+
+func (b *babbler) Ask(text.Message) (string, bool) {
+	if b.lines == 0 {
+		return "", false
+	}
+	b.lines--
+	line := babble[b.rng.IntN(len(babble))]
+	if b.rng.IntN(2) == 0 {
+		var names []string
+		for _, perm := range b.game.AllBattlefield() {
+			names = append(names, perm.Name())
+		}
+		for _, p := range b.game.AllPlayers() {
+			for _, c := range p.Hand() {
+				names = append(names, c.Name())
+			}
+			names = append(names, p.Name())
+		}
+		if len(names) > 0 {
+			line = strings.TrimSpace(line + " " + strings.ToLower(names[b.rng.IntN(len(names))]))
+		}
+	}
+	return line, true
+}
+
+func TestInterpreterSurvivesBabble(t *testing.T) {
+	for seed := uint64(1); seed <= 10; seed++ {
+		b := &babbler{rng: rand.New(rand.NewPCG(seed, seed)), lines: 600}
+		you := decision.NewSeat("You", text.NewInterpreter(b))
+		entries := tui.Archetypes[int(seed)%len(tui.Archetypes)].Entries
+		for _, c := range tui.BuildDeckUnshuffled(entries, you.PlayerID()) {
+			you.AddToLibrary(c)
+		}
+		opp := ai.NewAIPlayer("Bob", heuristic.New(ai.MidrangeWeighted))
+		for _, c := range tui.BuildDeckUnshuffled(tui.Archetypes[int(seed+1)%len(tui.Archetypes)].Entries, opp.PlayerID()) {
+			opp.AddToLibrary(c)
+		}
+		g := mage.NewGame(you, opp)
+		b.game = g
+		g.SetSeed(seed)
+		you.ShuffleLibrary()
+		opp.ShuffleLibrary()
+		tui.DrawOpeningHand(you)
+		tui.DrawOpeningHand(opp)
+		decision.Attach(g, decision.AutoPriority)
+		g.Run(15, core.Cleanup, 15)
+		if err := you.Err(); err != nil {
+			t.Errorf("seed %d: seat gave up: %v", seed, err)
+		}
+		t.Logf("seed %d: stopped on turn %d with %d lines unused, life %d/%d", seed, g.CurrentTurn(), b.lines, you.Life(), opp.Life())
+	}
 }
 
 func TestDescribeRealGames(t *testing.T) {

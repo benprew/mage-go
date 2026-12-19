@@ -11,5 +11,15 @@ finished strings. A [Renderer] turns them into text for one medium:
 [Speech] spells out symbols so that text-to-speech can read them: "{T}: Add
 {G}." becomes "Tap: Add 1 green.", "+1/+1" becomes "plus 1 plus 1", and modal
 bullets become "Mode 1:", "Mode 2:".
+
+[For] returns a [View] of a game from one player's seat: a summary, each
+zone, and full card text, without revealing hidden information.
+
+An [Interpreter] plays a [decision.Seat] by talking with a person through a
+[Conversation]. It asks short questions and accepts plain card names
+("cast bolt"), numbers from a list, and a few verbs. When a name fits several
+objects that differ, it lists them by number and asks which one; identical
+objects need no question. Attacks and blocks are guided one creature at a
+time until the player says done or cancel.
 */
 package text
