@@ -81,7 +81,7 @@ func (it *Interpreter) Decide(r decision.Request) decision.Answer {
 	case decision.ChooseTargets:
 		a.IDs, o = it.chooseTargets("", d.Possible, d.Min, d.Max)
 	case decision.ChooseMode:
-		a.Index, o = it.chooseFromList(d.Reason+" Choose a mode.", d.Modes)
+		a.Index, o = it.chooseFromList(sentence(d.Reason)+"Choose a mode.", d.Modes)
 	case decision.ChoosePermanent:
 		a, o = it.choosePermanent(d)
 	case decision.ChooseCards:
@@ -89,10 +89,10 @@ func (it *Interpreter) Decide(r decision.Request) decision.Answer {
 	case decision.ChooseColor:
 		a.Color, o = it.chooseColor(d.Reason)
 	case decision.ChooseNumber:
-		a.Number, o = it.askNumber(Message{Text(fmt.Sprintf("%s Choose a number from %d to %d.", d.Reason, d.Min, d.Max))}, d.Min, d.Max)
+		a.Number, o = it.askNumber(Message{Text(fmt.Sprintf("%sChoose a number from %d to %d.", sentence(d.Reason), d.Min, d.Max))}, d.Min, d.Max)
 	case decision.ChooseString:
 		var i int
-		i, o = it.chooseFromList(d.Reason, d.Options)
+		i, o = it.chooseFromList(sentence(d.Reason)+"Choose one.", d.Options)
 		if o == answered {
 			a.Text = d.Options[i]
 		}
@@ -552,7 +552,7 @@ func (it *Interpreter) chooseTargets(source string, candidates []uuid.UUID, lo, 
 	default:
 		prompt = fmt.Sprintf("%schoose %d to %d targets.", prefix, lo, hi)
 	}
-	picked, o := it.chooseSeveral(Message{Text(prompt)}, choices, lo, hi, "target")
+	picked, o := it.chooseSeveral(Message{Text(prompt)}, choices, lo, hi, "target", false)
 	ids := make([]uuid.UUID, len(picked))
 	for i, c := range picked {
 		ids[i] = candidates[c]
@@ -568,12 +568,18 @@ func joinLines(choices []choice, idx []int) Message {
 	return joinNames(names)
 }
 
-// chooseSeveral asks for between lo and hi distinct choices, one at a time.
-func (it *Interpreter) chooseSeveral(prompt Message, choices []choice, lo, hi int, noun string) ([]int, outcome) {
+// chooseSeveral asks for between lo and hi distinct choices, one at a time,
+// by name or by their number in the list. When listed is set, the list is
+// shown with the first question; otherwise "options" shows it.
+func (it *Interpreter) chooseSeveral(prompt Message, choices []choice, lo, hi int, noun string, listed bool) ([]int, outcome) {
 	var picked []int
 	remaining := all(choices)
+	options := func() []Message { return numbered(choices, remaining) }
+	if listed {
+		it.conv.Tell(options()...)
+	}
 	for len(picked) < hi && len(remaining) > 0 {
-		line, ok := it.ask(prompt, func() []Message { return listChoices(pickFrom(choices, remaining)) })
+		line, ok := it.ask(prompt, options)
 		if !ok {
 			return nil, quit
 		}
@@ -587,7 +593,18 @@ func (it *Interpreter) chooseSeveral(prompt Message, choices []choice, lo, hi in
 			it.say("Choose at least %d.", lo)
 			continue
 		}
-		i, o := it.pick(line, choices, remaining)
+		var i int
+		var o outcome
+		if n, ok := parseNumber(line); ok && n >= 1 && n <= len(choices) {
+			if slices.Contains(remaining, n-1) {
+				i, o = n-1, answered
+			} else {
+				it.say("Number %d is already chosen.", n)
+				continue
+			}
+		} else {
+			i, o = it.pick(line, choices, remaining)
+		}
 		switch o {
 		case unmatched:
 			it.say("%q isn't a %s you can choose.", line, noun)
@@ -603,6 +620,29 @@ func (it *Interpreter) chooseSeveral(prompt Message, choices []choice, lo, hi in
 		prompt = Message{Text("Okay. What else?")}
 	}
 	return picked, answered
+}
+
+// numbered lists the choices in idx, each with its number among all choices.
+func numbered(choices []choice, idx []int) []Message {
+	lines := make([]Message, 0, len(idx))
+	for _, i := range idx {
+		lines = append(lines, slices.Concat(Message{indent, Text(fmt.Sprintf("%d. ", i+1))}, choices[i].line))
+	}
+	return lines
+}
+
+// sentence turns an engine reason such as "discard to hand size" into a
+// sentence followed by a space, or "" when there is no reason.
+func sentence(reason string) string {
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return ""
+	}
+	reason = strings.ToUpper(reason[:1]) + reason[1:]
+	if !strings.ContainsAny(reason[len(reason)-1:], ".?!") {
+		reason += "."
+	}
+	return reason + " "
 }
 
 func pickFrom(choices []choice, idx []int) []choice {
@@ -839,7 +879,7 @@ func (it *Interpreter) assignCombatDamage(d decision.AssignCombatDamage) (decisi
 // divide asks how much of total each object gets; the last gets the rest.
 func (it *Interpreter) divide(reason string, ids []uuid.UUID, total int) (map[uuid.UUID]int, outcome) {
 	if reason != "" {
-		it.say("%s", reason)
+		it.say("%s", strings.TrimSpace(sentence(reason)))
 	}
 	damage := map[uuid.UUID]int{}
 	left := total
@@ -865,7 +905,7 @@ func (it *Interpreter) choosePermanent(d decision.ChoosePermanent) (decision.Ans
 	for i, perm := range d.Candidates {
 		choices[i] = choice{names: []string{it.view.permanentName(perm)}, line: it.view.permanentLine(perm), owner: perm.ControllerID()}
 	}
-	picked, o := it.chooseSeveral(Message{Text(d.Reason + " Choose a permanent.")}, choices, 1, 1, "permanent")
+	picked, o := it.chooseSeveral(Message{Text(sentence(d.Reason) + "Choose a permanent.")}, choices, 1, 1, "permanent", true)
 	if o != answered || len(picked) == 0 {
 		return decision.Answer{}, o
 	}
@@ -886,7 +926,7 @@ func (it *Interpreter) chooseCards(d decision.ChooseCards) ([]uuid.UUID, outcome
 	default:
 		prompt = fmt.Sprintf("Choose up to %d cards, then say done.", d.Max)
 	}
-	picked, o := it.chooseSeveral(Message{Text(strings.TrimSpace(d.Reason + " " + prompt))}, choices, d.Min, d.Max, "card")
+	picked, o := it.chooseSeveral(Message{Text(sentence(d.Reason) + prompt)}, choices, d.Min, d.Max, "card", true)
 	ids := make([]uuid.UUID, len(picked))
 	for i, c := range picked {
 		ids[i] = d.Candidates[c].ID()
@@ -926,7 +966,7 @@ var colorWords = map[string]core.Color{
 
 func (it *Interpreter) chooseColor(reason string) (core.Color, outcome) {
 	for {
-		line, ok := it.ask(Message{Text(strings.TrimSpace(reason + " Choose a color: white, blue, black, red, or green."))}, nil)
+		line, ok := it.ask(Message{Text(sentence(reason) + "Choose a color: white, blue, black, red, or green.")}, nil)
 		if !ok {
 			return core.White, quit
 		}
