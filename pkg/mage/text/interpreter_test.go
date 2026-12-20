@@ -221,3 +221,50 @@ func TestReadShowAndUnknownCommands(t *testing.T) {
 		t.Error("the seat should quit when the script runs out")
 	}
 }
+
+func TestEndTurnPassesUntilTheNextTurn(t *testing.T) {
+	for _, command := range []string{"end turn", "end", "end my turn"} {
+		m := newMatch(t, []string{command}, passEverything, false)
+		m.permanent("Forest", m.you)
+		m.hand("Giant Growth", m.you)
+		m.permanent("Grizzly Bears", m.you).RevokeBaseAttr(core.AttrSummonSick)
+		m.game.SetTurn(1)
+		m.game.Run(2, core.Cleanup, 2)
+		transcript := m.script.transcript.String()
+		prompts := strings.Split(strings.TrimSpace(transcript), "\n> ")
+		if len(prompts) < 2 || !strings.HasPrefix(prompts[1], "Bob's upkeep.") {
+			t.Errorf("%q: next question wasn't on Bob's turn:\n%s", command, transcript)
+		}
+		if strings.Contains(transcript, "Attack with what?") {
+			t.Errorf("%q: asked about attacking after ending the turn:\n%s", command, transcript)
+		}
+		if got := m.bob.Life(); got != 20 {
+			t.Errorf("%q: Bob's life = %d, want 20", command, got)
+		}
+	}
+}
+
+func TestEndTurnStopsForOpponentsSpell(t *testing.T) {
+	var bolt *mage.Card
+	cast := false
+	bob := func(r decision.Request) decision.Answer {
+		if _, ok := r.Decision.(decision.Priority); ok && !cast && r.Game.GetStep() == core.EndStep {
+			cast = true
+			return decision.Answer{Action: mage.PriorityAction{
+				Type:    mage.PriorityCastSpell,
+				CardID:  bolt.ID(),
+				Targets: []uuid.UUID{r.Game.PlayerAt(0).PlayerID()},
+			}}
+		}
+		return decision.Answer{}
+	}
+	m := newMatch(t, []string{"end", "pass"}, bob, false)
+	m.permanent("Forest", m.you)
+	m.hand("Giant Growth", m.you)
+	m.permanent("Grizzly Bears", m.you)
+	m.permanent("Mountain", m.bob)
+	bolt = m.card("Lightning Bolt", m.bob)
+	m.bob.AddToHand(bolt)
+	transcript := m.play()
+	mustContain(t, transcript, "> Your end step. On the stack: Lightning Bolt, Bob's, targeting you. What do you do? pass")
+}

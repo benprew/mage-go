@@ -31,13 +31,14 @@ type Interpreter struct {
 	quitting bool
 
 	attackTurn  int
+	endTurn     int
 	attackNames []string
 	narrator    *Narrator
 }
 
 // NewInterpreter returns an Interpreter that talks through c.
 func NewInterpreter(c Conversation) *Interpreter {
-	return &Interpreter{conv: c, attackTurn: -1}
+	return &Interpreter{conv: c, attackTurn: -1, endTurn: -1}
 }
 
 // SetNarrator has the interpreter tell the player what n has held back
@@ -159,6 +160,7 @@ var help = []Message{
 	{Text("  sacrifice <permanent>: use an ability that sacrifices it")},
 	{Text("  attack: go to combat; you'll be asked what attacks")},
 	{Text("  pass: do nothing and move on")},
+	{Text("  end turn: pass until the next turn begins, unless your opponent casts something")},
 	{Text("  read <card>: what a card says and its current state")},
 	{Text("  show <hand, battlefield, graveyard, exile, stack>: add \"their\" for your opponent's")},
 	{Text("  options: what you can say now")},
@@ -260,6 +262,13 @@ func (it *Interpreter) priority(d decision.Priority, rejected bool) (decision.An
 		switch verb {
 		case "pass", "p", "done", "ok", "next", "go", "continue":
 			return pass, answered
+		case "end":
+			if isAny(rest, "", "turn", "my turn", "the turn") {
+				it.endTurn = it.game.CurrentTurn()
+				return pass, answered
+			}
+			it.say("I didn't understand %q. Say help for the commands.", line)
+			continue
 		case "attack":
 			if it.planAttack(d, rest) {
 				return pass, answered
@@ -290,12 +299,20 @@ func (it *Interpreter) priority(d decision.Priority, rejected bool) (decision.An
 }
 
 // autoPass passes priority without asking when passing is the only thing
-// to do, or while moving to an attack the player asked for.
+// to do, while moving to an attack the player asked for, or for the rest of
+// a turn the player ended. Ending the turn stops when an opponent puts
+// something on the stack, so the player can respond.
 func (it *Interpreter) autoPass(d decision.Priority) bool {
 	if len(d.Options) == 1 {
 		return true
 	}
 	g := it.game
+	if it.endTurn == g.CurrentTurn() {
+		if !slices.ContainsFunc(g.StackObjects(), func(obj *mage.StackObject) bool { return obj.Controller != it.me }) {
+			return true
+		}
+		it.endTurn = -1
+	}
 	return it.attackTurn == g.CurrentTurn() && g.ActivePlayerObj().PlayerID() == it.me &&
 		g.GetStep() < core.DeclareAttackers && len(g.StackObjects()) == 0
 }
@@ -328,6 +345,7 @@ func (it *Interpreter) priorityOptions(d decision.Priority) []Message {
 	if it.canPlanAttack() {
 		lines = append(lines, Message{indent, Text("attack")})
 	}
+	lines = append(lines, Message{indent, Text("end turn")})
 	return append(lines, Message{indent, Text("pass")})
 }
 
@@ -690,6 +708,9 @@ func (it *Interpreter) planAttack(_ decision.Priority, rest string) bool {
 }
 
 func (it *Interpreter) declareAttackers(d decision.DeclareAttackers) (decision.Answer, outcome) {
+	if it.endTurn == it.game.CurrentTurn() {
+		return decision.Answer{}, answered
+	}
 	named := it.attackNames
 	it.attackTurn, it.attackNames = -1, nil
 	choices := make([]choice, len(d.Eligible))
