@@ -21,5 +21,11 @@ An [Interpreter] plays a [decision.Seat] by talking with a person through a
 objects that differ, it lists them by number and asks which one; identical
 objects need no question. Attacks and blocks are guided one creature at a
 time until the player says done or cancel.
+
+A [Narrator] tells one player what happens as it happens ("Bob casts
+Lightning Bolt, targeting Grizzly Bears.", "Grizzly Bears dies."), hiding
+what that player can't see. [Listen] connects narrators to a game, and
+[Interpreter.SetNarrator] lets the interpreter release narration before each
+question.
 */
 package text

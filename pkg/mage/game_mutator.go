@@ -879,6 +879,12 @@ func (g *Game) SetManaPaymentPlanner(plan func(uuid.UUID, ManaCost) ([]ManaTap, 
 // SetAfterManaPayment calls f after the game activates mana abilities for a payment.
 func (g *Game) SetAfterManaPayment(f func(uuid.UUID, []ManaTap)) { g.afterManaPayment = f }
 
+// SetOnEvent calls f with each event the game fires, for observers such as
+// narrators. For simultaneous zone changes, before is the game as it was
+// before them, so objects that left the battlefield can still be found;
+// otherwise it is nil. Clones do not call f.
+func (g *Game) SetOnEvent(f func(g *Game, evt GameEvent, before *Game)) { g.onEvent = f }
+
 // SetOnRandom calls f before a random result that has more than one possible value.
 func (g *Game) SetOnRandom(f func()) { g.random.onRandom = f }
 

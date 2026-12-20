@@ -92,6 +92,7 @@ type Game struct {
 	afterPriorityAction      func(g *Game, playerIdx int, action PriorityAction)
 	onPriorityActionError    func(error)
 	onPriorityActionRejected func(g *Game, playerIdx int, action PriorityAction, err error) bool
+	onEvent                  func(g *Game, evt GameEvent, before *Game)
 	planManaPayment          func(uuid.UUID, ManaCost) ([]ManaTap, error)
 	afterManaPayment         func(uuid.UUID, []ManaTap)
 
@@ -1508,6 +1509,9 @@ func (g *Game) fireEvent(evt GameEvent, before *Game) {
 		g.abilityZoneIncarnations[evt.SourceID] = uuid.New()
 	}
 
+	if g.onEvent != nil {
+		g.onEvent(g, evt, before)
+	}
 	defer g.CheckStateTriggers()
 	g.recordPerTurnEvent(&evt)
 	g.recordPerDuelEvent(&evt)

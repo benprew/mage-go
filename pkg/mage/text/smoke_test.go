@@ -152,3 +152,53 @@ func TestDescribeRealGames(t *testing.T) {
 		}
 	}
 }
+
+func TestNarrateRealGames(t *testing.T) {
+	for seed := uint64(1); seed <= 6; seed++ {
+		newAI := func(name string, deck int) *ai.AIPlayer {
+			p := ai.NewAIPlayer(name, heuristic.New(ai.MidrangeWeighted))
+			for _, c := range tui.BuildDeckUnshuffled(tui.Archetypes[deck].Entries, p.PlayerID()) {
+				p.AddToLibrary(c)
+			}
+			return p
+		}
+		a := newAI("Alice", int(seed)%len(tui.Archetypes))
+		b := newAI("Bob", int(seed+1)%len(tui.Archetypes))
+		g := mage.NewGame(a, b)
+		g.SetSeed(seed)
+		a.ShuffleLibrary()
+		b.ShuffleLibrary()
+		tui.DrawOpeningHand(a)
+		tui.DrawOpeningHand(b)
+		decision.Attach(g, decision.AutoPriority)
+		var outA, outB strings.Builder
+		collect := func(out *strings.Builder) func(...text.Message) {
+			return func(ms ...text.Message) {
+				for _, m := range ms {
+					out.WriteString(text.Screen.Render(m) + "\n")
+				}
+			}
+		}
+		na := text.NewNarrator(a.PlayerID(), collect(&outA))
+		nb := text.NewNarrator(b.PlayerID(), collect(&outB))
+		text.Listen(g, na, nb)
+		g.Run(15, core.Cleanup, 15)
+		na.Flush()
+		nb.Flush()
+		for viewer, out := range map[string]string{"Alice": outA.String(), "Bob": outB.String()} {
+			if strings.Contains(out, "something") {
+				t.Errorf("seed %d, %s: narration couldn't name an object:\n%s", seed, viewer, out)
+			}
+			for line := range strings.SplitSeq(out, "\n") {
+				if strings.HasPrefix(line, "Alice draws ") || strings.HasPrefix(line, "Bob draws ") {
+					if line != "Alice draws a card." && line != "Bob draws a card." {
+						t.Errorf("seed %d, %s: revealed an opponent's draw: %q", seed, viewer, line)
+					}
+				}
+			}
+			if !strings.Contains(out, "Turn 2") {
+				t.Errorf("seed %d, %s: narration is missing turns:\n%s", seed, viewer, out)
+			}
+		}
+	}
+}

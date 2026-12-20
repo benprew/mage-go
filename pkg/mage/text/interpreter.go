@@ -32,12 +32,17 @@ type Interpreter struct {
 
 	attackTurn  int
 	attackNames []string
+	narrator    *Narrator
 }
 
 // NewInterpreter returns an Interpreter that talks through c.
 func NewInterpreter(c Conversation) *Interpreter {
 	return &Interpreter{conv: c, attackTurn: -1}
 }
+
+// SetNarrator has the interpreter tell the player what n has held back
+// before each question, and leave announcements n makes to n.
+func (it *Interpreter) SetNarrator(n *Narrator) { it.narrator = n }
 
 // outcome is how a question ended.
 type outcome int
@@ -53,6 +58,9 @@ const (
 func (it *Interpreter) Decide(r decision.Request) decision.Answer {
 	if it.quitting {
 		return decision.Answer{Quit: true}
+	}
+	if it.narrator != nil {
+		it.narrator.Flush()
 	}
 	it.game, it.me = r.Game, r.Seat.PlayerID()
 	it.view = For(r.Game, it.me)
@@ -739,7 +747,9 @@ func (it *Interpreter) declareBlockers(d decision.DeclareBlockers) (decision.Ans
 	for i, perm := range d.Eligible {
 		blockers[i] = choice{names: []string{it.view.permanentName(perm)}, line: it.view.permanentLine(perm)}
 	}
-	it.conv.Tell(slices.Concat(Message{Text(it.view.name(g.ActivePlayerObj().PlayerID()) + " attacks with ")}, joinNames(attackerNames), Message{Text(".")}))
+	if it.narrator == nil {
+		it.conv.Tell(slices.Concat(Message{Text(it.view.name(g.ActivePlayerObj().PlayerID()) + " attacks with ")}, joinNames(attackerNames), Message{Text(".")}))
+	}
 	var blocks []mage.BlockAssignment
 	free := all(blockers)
 	prompt := Message{Text("Which creature blocks?")}
