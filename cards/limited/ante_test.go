@@ -60,39 +60,76 @@ func TestContractFromBelow(t *testing.T) {
 	g.AssertGraveyardCount(gametest.PlayerA, "Hill Giant", 1)
 }
 
-func TestDarkpactTargetsOwnedCardInSharedAnteAndExchangesExactly(t *testing.T) {
-	g := gametest.NewTestGameWithAnte(t)
-	g.AddCard(core.ZoneHand, gametest.PlayerA, "Darkpact")
-	g.AddCard(core.ZoneAnte, gametest.PlayerB, "Grizzly Bears")
-	g.AddCard(core.ZoneAnte, gametest.PlayerB, "Hill Giant")
-	owned := g.GetPlayer(gametest.PlayerB).Ante()[0].ID()
-	opponentOwned := g.GetPlayer(gametest.PlayerB).Ante()[1].ID()
-	if err := g.ChangeOwner(owned, g.GetPlayer(gametest.PlayerA).PlayerID()); err != nil {
-		t.Fatal(err)
-	}
-	g.AddCard(core.ZoneLibrary, gametest.PlayerA, "Black Lotus")
-	top := g.GetPlayer(gametest.PlayerA).Library()[0].ID()
-	g.AddCard(core.ZoneLibrary, gametest.PlayerA, "Island")
+func TestDarkpactTargetsAnyAnteCardAndExchangesWithLibraryTop(t *testing.T) {
+	t.Run("own ante card", func(t *testing.T) {
+		g := gametest.NewTestGameWithAnte(t)
+		g.AddCard(core.ZoneHand, gametest.PlayerA, "Darkpact")
+		g.AddCard(core.ZoneAnte, gametest.PlayerA, "Grizzly Bears")
+		g.AddCard(core.ZoneAnte, gametest.PlayerB, "Hill Giant")
+		owned := g.GetPlayer(gametest.PlayerA).Ante()[0].ID()
+		opponentOwned := g.GetPlayer(gametest.PlayerB).Ante()[0].ID()
+		g.AddCard(core.ZoneLibrary, gametest.PlayerA, "Black Lotus")
+		top := g.GetPlayer(gametest.PlayerA).Library()[0].ID()
+		g.AddCard(core.ZoneLibrary, gametest.PlayerA, "Island")
 
-	card, err := mage.CreateCard("Darkpact")
-	if err != nil {
-		t.Fatal(err)
-	}
-	target := card.CastTargets()[0]
-	possible := target.Possible(g.GetPlayer(gametest.PlayerA).PlayerID(), card, g.Game)
-	if !slices.Contains(possible, owned) || slices.Contains(possible, opponentOwned) {
-		t.Fatalf("Darkpact targets = %v, want own ante card only", possible)
-	}
+		card, err := mage.CreateCard("Darkpact")
+		if err != nil {
+			t.Fatal(err)
+		}
+		target := card.CastTargets()[0]
+		possible := target.Possible(g.GetPlayer(gametest.PlayerA).PlayerID(), card, g.Game)
+		if !slices.Contains(possible, owned) || !slices.Contains(possible, opponentOwned) {
+			t.Fatalf("Darkpact targets = %v, want both ante cards", possible)
+		}
 
-	castAnteSpell(t, g, "Darkpact", g.FindCardAnywhere(owned))
+		castAnteSpell(t, g, "Darkpact", g.FindCardAnywhere(owned))
 
-	g.AssertLibraryTop(gametest.PlayerA, "Grizzly Bears", "Island")
-	g.AssertAnteCount(gametest.PlayerA, "Grizzly Bears", 0)
-	g.AssertAnteCount(gametest.PlayerB, "Grizzly Bears", 0)
-	g.AssertAnteCount(gametest.PlayerA, "Black Lotus", 1)
-	if g.CardZone(top) != core.ZoneAnte {
-		t.Fatalf("library top zone = %s, want Ante", g.CardZone(top))
-	}
+		g.AssertLibraryTop(gametest.PlayerA, "Grizzly Bears", "Island")
+		g.AssertAnteCount(gametest.PlayerA, "Grizzly Bears", 0)
+		g.AssertAnteCount(gametest.PlayerA, "Black Lotus", 1)
+		if g.CardZone(top) != core.ZoneAnte {
+			t.Fatalf("library top zone = %s, want Ante", g.CardZone(top))
+		}
+	})
+
+	t.Run("opponent ante card", func(t *testing.T) {
+		g := gametest.NewTestGameWithAnte(t)
+		g.AddCard(core.ZoneHand, gametest.PlayerA, "Darkpact")
+		g.AddCard(core.ZoneAnte, gametest.PlayerA, "Grizzly Bears")
+		g.AddCard(core.ZoneAnte, gametest.PlayerB, "Hill Giant")
+		opponentCard := g.GetPlayer(gametest.PlayerB).Ante()[0]
+		g.AddCard(core.ZoneLibrary, gametest.PlayerA, "Black Lotus")
+		top := g.GetPlayer(gametest.PlayerA).Library()[0].ID()
+		g.AddCard(core.ZoneLibrary, gametest.PlayerA, "Island")
+
+		castAnteSpell(t, g, "Darkpact", opponentCard)
+
+		if opponentCard.Owner() != g.GetPlayer(gametest.PlayerA).PlayerID() {
+			t.Fatalf("stolen ante card owner = %v, want PlayerA", opponentCard.Owner())
+		}
+		g.AssertLibraryTop(gametest.PlayerA, "Hill Giant", "Island")
+		g.AssertAnteCount(gametest.PlayerB, "Hill Giant", 0)
+		g.AssertAnteCount(gametest.PlayerA, "Black Lotus", 1)
+		if g.CardZone(top) != core.ZoneAnte {
+			t.Fatalf("library top zone = %s, want Ante", g.CardZone(top))
+		}
+	})
+
+	t.Run("empty library still takes ownership", func(t *testing.T) {
+		g := gametest.NewTestGameWithAnte(t)
+		g.AddCard(core.ZoneHand, gametest.PlayerA, "Darkpact")
+		g.AddCard(core.ZoneAnte, gametest.PlayerB, "Hill Giant")
+		opponentCard := g.GetPlayer(gametest.PlayerB).Ante()[0]
+
+		castAnteSpell(t, g, "Darkpact", opponentCard)
+
+		if opponentCard.Owner() != g.GetPlayer(gametest.PlayerA).PlayerID() {
+			t.Fatalf("ante card owner = %v, want PlayerA", opponentCard.Owner())
+		}
+		if g.CardZone(opponentCard.ID()) != core.ZoneAnte {
+			t.Fatalf("ante card zone = %s, want Ante", g.CardZone(opponentCard.ID()))
+		}
+	})
 }
 
 func TestDemonicAttorneyAntesEachPlayersLibraryTop(t *testing.T) {

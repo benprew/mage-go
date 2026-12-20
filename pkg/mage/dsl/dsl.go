@@ -664,7 +664,7 @@ var (
 	TargetCreatureBlockingOrBlockedBySource = mage.TargetCreatureBlockingOrBlockedBySource
 	TargetPermanentOpponentControls         = mage.TargetPermanentOpponentControls
 	TargetPermanentOpponentOwns             = mage.TargetPermanentOpponentOwns
-	TargetCardYouOwnInAnte                  = mage.TargetCardYouOwnInAnte
+	TargetCardInAnte                        = mage.TargetCardInAnte
 	TargetOpponent                          = mage.TargetOpponent
 	TargetOpponentChoice                    = mage.TargetOpponentChoice
 )

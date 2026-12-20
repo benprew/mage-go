@@ -67,13 +67,16 @@ func shouldAutoPassPriority(options []ActionOption) bool {
 	return len(options) == 1 && options[0].Type == ActionPass
 }
 
-// resolveTargetName returns a human-readable name for a target UUID (permanent or player).
+// resolveTargetName returns a readable name for a target UUID.
 func resolveTargetName(g *mage.Game, id uuid.UUID) string {
 	if perm := g.FindPermanent(id); perm != nil {
 		return perm.Name()
 	}
 	if player := g.GetPlayer(id); player != nil {
 		return player.Name()
+	}
+	if card := g.FindCardAnywhere(id); card != nil {
+		return card.Name()
 	}
 	return "unknown"
 }

@@ -157,6 +157,7 @@ type PlayerState struct {
 	ManaPool       ManaPoolState
 	LibraryCount   int
 	Exile          []CardState
+	Ante           []CardState
 }
 
 // PermanentState is a snapshot of a permanent.
@@ -185,7 +186,7 @@ type PermanentState struct {
 	AttachedTo  uuid.UUID
 }
 
-// CardState is a snapshot of a card in a zone (hand, graveyard, exile).
+// CardState is a snapshot of a card in a zone (hand, graveyard, exile, ante).
 //
 // FaceDown is set for a card in face-down exile (CR 707, 406.3).
 // Only ID and FaceDown have values if the viewer is outside the card's

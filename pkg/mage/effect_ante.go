@@ -1,24 +1,23 @@
 package mage
 
 import (
-	"slices"
 	"uuid"
 
 	"github.com/benprew/mage-go/pkg/mage/core"
 )
 
-type cardYouOwnInAnteTarget struct {
+// AnteCardTarget selects one card in the shared ante zone.
+type AnteCardTarget struct {
 	BaseTarget
 }
 
-// TargetCardYouOwnInAnte targets one card in the shared ante zone that the
-// ability controller currently owns.
-func TargetCardYouOwnInAnte() Target {
-	return &cardYouOwnInAnteTarget{min: 1, max: 1}
+// TargetCardInAnte selects one card in the shared ante zone.
+func TargetCardInAnte() Target {
+	return &AnteCardTarget{BaseTarget: BaseTarget{min: 1, max: 1}}
 }
 
-func (t *cardYouOwnInAnteTarget) Possible(controller uuid.UUID, _ *Card, g *Game) []uuid.UUID {
-	cards, err := g.AnteCardsOwnedBy(controller)
+func (t *AnteCardTarget) Possible(_ uuid.UUID, _ *Card, g *Game) []uuid.UUID {
+	cards, err := g.AnteCards()
 	if err != nil {
 		return nil
 	}
@@ -67,16 +66,16 @@ func (e *AnteLibraryTopEffect) Apply(ctx *EffectContext) error {
 
 type exchangeTargetAnteCardWithLibraryTopEffect struct{}
 
-// ExchangeTargetAnteCardWithLibraryTop exchanges the targeted card in the
-// shared ante zone with the top card of the effect controller's library. The
-// exchange does nothing unless the controller owns both cards and can ante
-// the library card.
+// ExchangeTargetAnteCardWithLibraryTop gives the controller ownership of the
+// targeted card in the shared ante zone and exchanges that card with the top
+// card of the controller's library. If the controller cannot ante the top card
+// of the library, ownership still changes without moving either card.
 func ExchangeTargetAnteCardWithLibraryTop() Effect {
 	return &exchangeTargetAnteCardWithLibraryTopEffect{}
 }
 
 func (*exchangeTargetAnteCardWithLibraryTopEffect) Text() string {
-	return "exchange that card with the top card of your library"
+	return "you own target card in the ante and exchange that card with the top card of your library"
 }
 func (*exchangeTargetAnteCardWithLibraryTopEffect) Properties() EffectProperties {
 	return EffectProperties{}
@@ -86,23 +85,26 @@ func (*exchangeTargetAnteCardWithLibraryTopEffect) Apply(ctx *EffectContext) err
 	if len(ctx.legacyTargets()) == 0 || ctx.legacyTargets()[0] == uuid.Nil() {
 		return nil
 	}
+	targetID := ctx.legacyTargets()[0]
+	anteCard := ctx.Game.FindCardAnywhere(targetID)
+	if anteCard == nil || ctx.Game.CardZone(targetID) != core.ZoneAnte {
+		return nil
+	}
+	if err := ctx.Game.ChangeOwner(targetID, ctx.Controller); err != nil {
+		return err
+	}
 	player := ctx.Game.GetPlayer(ctx.Controller)
 	if player == nil || len(player.Library()) == 0 {
 		return nil
 	}
-	anteCard := ctx.Game.FindCardAnywhere(ctx.legacyTargets()[0])
 	top := player.Library()[0]
-	ownedAnte, err := ctx.Game.AnteCardsOwnedBy(ctx.Controller)
-	if err != nil {
-		return err
-	}
-	if anteCard == nil || !slices.ContainsFunc(ownedAnte, func(card *Card) bool { return card.ID() == anteCard.ID() }) || top.Owner() != ctx.Controller {
+	if top.Owner() != ctx.Controller {
 		return nil
 	}
 	if err := ctx.Game.MoveToAnte(ctx.Controller, top.ID()); err != nil {
 		return err
 	}
-	anteCard, err = ctx.Game.RemoveFromAnte(anteCard.ID(), core.ZoneLibrary)
+	anteCard, err := ctx.Game.RemoveFromAnte(anteCard.ID(), core.ZoneLibrary)
 	if err != nil {
 		return err
 	}

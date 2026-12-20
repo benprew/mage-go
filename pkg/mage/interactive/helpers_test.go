@@ -127,6 +127,21 @@ func TestResolveTargetName_Unknown(t *testing.T) {
 	}
 }
 
+func TestResolveTargetName_AnteCard(t *testing.T) {
+	pa := mage.NewBasePlayer("Alice")
+	pb := mage.NewBasePlayer("Bob")
+	anteCard := mage.NewArtifact("Black Lotus", "{0}")
+	anteCard.SetOwner(pb.PlayerID())
+	pb.AddToLibrary(anteCard)
+	g, err := mage.NewGameWithAnte(pa, pb, nil, []*mage.Card{anteCard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resolveTargetName(g, anteCard.ID()); got != "Black Lotus" {
+		t.Errorf("resolveTargetName(ante card) = %q, want %q", got, "Black Lotus")
+	}
+}
+
 // ── targetSuffix ────────────────────────────────────────────────────────────
 
 func TestTargetSuffix_Empty(t *testing.T) {

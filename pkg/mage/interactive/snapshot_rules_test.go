@@ -94,3 +94,74 @@ func TestFaceDownCreatureWithTemporaryHaste(t *testing.T) {
 		t.Fatal("printed haste should stay hidden after granted haste expires")
 	}
 }
+
+func TestSnapshotIncludesAnteCardsByCurrentOwner(t *testing.T) {
+	human := NewHumanPlayer("You")
+	opp := mage.NewBasePlayer("Opponent")
+	yourCard := mage.NewCreature("Grizzly Bears", "{1}{G}", 2, 2)
+	yourCard.SetOwner(human.PlayerID())
+	oppCard := mage.NewArtifact("Black Lotus", "{0}")
+	oppCard.SetOwner(opp.PlayerID())
+	human.AddToLibrary(yourCard)
+	opp.AddToLibrary(oppCard)
+
+	g, err := mage.NewGameWithAnte(human, opp, []*mage.Card{yourCard}, []*mage.Card{oppCard})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	snap := SnapshotGameState(g, 0)
+	if len(snap.You.Ante) != 1 || snap.You.Ante[0].ID != yourCard.ID() || snap.You.Ante[0].Name != "Grizzly Bears" {
+		t.Fatalf("You.Ante = %+v, want Grizzly Bears", snap.You.Ante)
+	}
+	if len(snap.Opponent.Ante) != 1 || snap.Opponent.Ante[0].ID != oppCard.ID() || snap.Opponent.Ante[0].Name != "Black Lotus" {
+		t.Fatalf("Opponent.Ante = %+v, want Black Lotus", snap.Opponent.Ante)
+	}
+
+	if err := g.ChangeOwner(oppCard.ID(), human.PlayerID()); err != nil {
+		t.Fatal(err)
+	}
+	snap = SnapshotGameState(g, 0)
+	if len(snap.You.Ante) != 2 || len(snap.Opponent.Ante) != 0 {
+		t.Fatalf("after owner change: You.Ante=%d Opponent.Ante=%d, want 2 and 0", len(snap.You.Ante), len(snap.Opponent.Ante))
+	}
+}
+
+func TestGetAvailableActionsLabelsAnteTargets(t *testing.T) {
+	human := NewHumanPlayer("You")
+	opp := mage.NewBasePlayer("Opponent")
+	yourAnte := mage.NewCreature("Grizzly Bears", "{1}{G}", 2, 2)
+	yourAnte.SetOwner(human.PlayerID())
+	oppAnte := mage.NewArtifact("Black Lotus", "{0}")
+	oppAnte.SetOwner(opp.PlayerID())
+	human.AddToLibrary(yourAnte)
+	opp.AddToLibrary(oppAnte)
+
+	g, err := mage.NewGameWithAnte(human, opp, []*mage.Card{yourAnte}, []*mage.Card{oppAnte})
+	if err != nil {
+		t.Fatal(err)
+	}
+	spell := mage.NewSorcery("Ante Spell", "{B}", mage.NewTargetedSpell(mage.TargetCardInAnte(), mage.ExchangeTargetAnteCardWithLibraryTop()))
+	spell.SetOwner(human.PlayerID())
+	human.AddToHand(spell)
+	human.ManaPool().Add(core.Black, 1)
+	g.SetStep(core.PrecombatMain)
+
+	var found *ActionOption
+	for _, opt := range GetAvailableActions(g, human.PlayerID()) {
+		if opt.CardID == spell.ID() {
+			copyOpt := opt
+			found = &copyOpt
+			break
+		}
+	}
+	if found == nil {
+		t.Fatal("ante spell action not offered")
+	}
+	if len(found.ValidTargets) != 2 || len(found.ValidTargetLabels) != 2 {
+		t.Fatalf("targets = %v labels = %v, want 2 targets and 2 labels", found.ValidTargets, found.ValidTargetLabels)
+	}
+	if found.ValidTargetLabels[0] != "Grizzly Bears" || found.ValidTargetLabels[1] != "Black Lotus" {
+		t.Fatalf("ValidTargetLabels = %v, want [Grizzly Bears Black Lotus]", found.ValidTargetLabels)
+	}
+}
