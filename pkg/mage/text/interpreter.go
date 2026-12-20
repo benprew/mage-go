@@ -32,6 +32,7 @@ type Interpreter struct {
 
 	attackTurn  int
 	endTurn     int
+	endAll      bool
 	attackNames []string
 	narrator    *Narrator
 
@@ -185,6 +186,7 @@ var help = []Message{
 	{Text("  attack: go to combat; you'll be asked what attacks")},
 	{Text("  pass: do nothing and move on")},
 	{Text("  end turn: pass until the next turn begins, unless your opponent casts something")},
+	{Text("  end all: pass until the next turn begins, whatever your opponent does")},
 	{Text("  read <card>: what a card says and its current state")},
 	{Text("  show <hand, battlefield, graveyard, exile, stack>: add \"their\" for your opponent's")},
 	{Text("  options: what you can say now")},
@@ -204,8 +206,9 @@ func isCommand(line string) bool {
 	return slices.Contains([]string{"play", "cast", "tap", "activate", "use", "sacrifice", "target"}, verb)
 }
 
-// endTurnWords end the turn: pass until the next one begins.
-var endTurnWords = []string{"end", "end turn", "end my turn", "end the turn"}
+// endTurnWords end the turn: pass until the next one begins. "end all" also
+// passes when an opponent puts something on the stack.
+var endTurnWords = []string{"end", "end turn", "end my turn", "end the turn", "end all"}
 
 // cutWord reports whether line starts with the word w, and returns the rest.
 func cutWord(line, w string) (string, bool) {
@@ -309,7 +312,7 @@ func (it *Interpreter) priority(d decision.Priority, rejected bool) (decision.An
 				} else if keep {
 					continue
 				}
-				it.endTurn = it.game.CurrentTurn()
+				it.startEnding(line)
 				return pass, answered
 			}
 			it.say("I didn't understand %q. Say help for the commands.", line)
@@ -343,6 +346,13 @@ func (it *Interpreter) priority(d decision.Priority, rejected bool) (decision.An
 	}
 }
 
+// startEnding passes priority for the rest of the turn; after "end all" it
+// doesn't stop for an opponent's spell or ability.
+func (it *Interpreter) startEnding(line string) {
+	it.endTurn = it.game.CurrentTurn()
+	it.endAll = isAny(line, "end all")
+}
+
 // announceStep tells the player the current step before a question, unless
 // they already know it, so stopping after automatic passing sounds the same
 // as passing into the step yourself.
@@ -373,7 +383,7 @@ func (it *Interpreter) autoPass(d decision.Priority) bool {
 		return true
 	}
 	if it.endTurn == g.CurrentTurn() {
-		if !slices.ContainsFunc(g.StackObjects(), func(obj *mage.StackObject) bool { return obj.Controller != it.me }) {
+		if it.endAll || !slices.ContainsFunc(g.StackObjects(), func(obj *mage.StackObject) bool { return obj.Controller != it.me }) {
 			return true
 		}
 		it.endTurn = -1
@@ -410,7 +420,7 @@ func (it *Interpreter) priorityOptions(d decision.Priority) []Message {
 	if it.canPlanAttack() {
 		lines = append(lines, Message{indent, Text("attack")})
 	}
-	lines = append(lines, Message{indent, Text("end turn")})
+	lines = append(lines, Message{indent, Text("end turn")}, Message{indent, Text("end all")})
 	return append(lines, Message{indent, Text("pass")})
 }
 
@@ -847,7 +857,7 @@ loop:
 		case isAny(line, "done", "go", "pass", "that's all", "finish", "finished"):
 			break loop
 		case isAny(line, endTurnWords...):
-			it.endTurn = it.game.CurrentTurn()
+			it.startEnding(line)
 			it.say("Okay. No creatures are attacking.")
 			return decision.Answer{}, answered
 		case isAny(line, "cancel", "none", "no", "nothing", "never mind"):
@@ -912,7 +922,7 @@ func (it *Interpreter) declareBlockers(d decision.DeclareBlockers) (decision.Ans
 		case isAny(line, "done", "pass", "that's all", "finish", "finished"):
 			return decision.Answer{Blocks: blocks}, answered
 		case isAny(line, endTurnWords...):
-			it.endTurn = it.game.CurrentTurn()
+			it.startEnding(line)
 			return decision.Answer{Blocks: blocks}, answered
 		case isAny(line, "cancel", "none", "no", "no blocks", "nothing", "never mind"):
 			it.say("Okay. No blocks.")

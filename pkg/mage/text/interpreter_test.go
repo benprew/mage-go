@@ -327,3 +327,37 @@ func TestAnnouncedStepIsNotRepeated(t *testing.T) {
 	mustNotContain(t, transcript, "\nYour upkeep.\n")
 	mustContain(t, transcript, "> Lightning Bolt: choose a target. bob")
 }
+
+func TestEndAllPassesThroughOpponentsSpells(t *testing.T) {
+	var bolt *mage.Card
+	cast := false
+	bob := func(r decision.Request) decision.Answer {
+		if _, ok := r.Decision.(decision.Priority); ok && !cast && r.Game.GetStep() == core.EndStep {
+			cast = true
+			return decision.Answer{Action: mage.PriorityAction{
+				Type:    mage.PriorityCastSpell,
+				CardID:  bolt.ID(),
+				Targets: []uuid.UUID{r.Game.PlayerAt(0).PlayerID()},
+			}}
+		}
+		return decision.Answer{}
+	}
+	m := newMatch(t, []string{"end all"}, bob, false)
+	m.permanent("Forest", m.you)
+	m.hand("Giant Growth", m.you)
+	m.permanent("Grizzly Bears", m.you)
+	m.permanent("Mountain", m.bob)
+	bolt = m.card("Lightning Bolt", m.bob)
+	m.bob.AddToHand(bolt)
+	m.game.SetTurn(1)
+	m.game.Run(2, core.Cleanup, 2)
+	transcript := m.script.transcript.String()
+	if !cast {
+		t.Fatal("Bob never cast Lightning Bolt")
+	}
+	mustNotContain(t, transcript, "On the stack: Lightning Bolt")
+	prompts := strings.Split(strings.TrimSpace(transcript), "\n> ")
+	if len(prompts) < 2 || !strings.HasPrefix(prompts[1], "Bob's upkeep.") {
+		t.Errorf("next question wasn't on Bob's turn:\n%s", transcript)
+	}
+}
