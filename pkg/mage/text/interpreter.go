@@ -53,6 +53,9 @@ const (
 	cancelled
 	unmatched
 	quit
+	// handled means the request was carried out without answering the
+	// question, as when tapping a land for mana while holding priority.
+	handled
 )
 
 // Decide implements decision.Decider.
@@ -155,7 +158,7 @@ var help = []Message{
 	{Text("Commands:")},
 	{Text("  play <card>: play a land or cast a spell from your hand")},
 	{Text("  cast <spell>: cast a spell")},
-	{Text("  tap <permanent>: use an ability that taps it")},
+	{Text("  tap <permanent>: use an ability that taps it, or tap a land for mana (\"tap taiga for red\")")},
 	{Text("  activate <permanent>: use any of its abilities")},
 	{Text("  sacrifice <permanent>: use an ability that sacrifices it")},
 	{Text("  attack: go to combat; you'll be asked what attacks")},
@@ -271,9 +274,19 @@ func (it *Interpreter) priority(d decision.Priority, rejected bool) (decision.An
 		verb, rest := split(line)
 		switch verb {
 		case "pass", "p", "done", "ok", "next", "go", "continue":
+			if keep, o := it.keepFloatingMana(); o == quit {
+				return pass, quit
+			} else if keep {
+				continue
+			}
 			return pass, answered
 		case "end":
 			if isAny(line, endTurnWords...) {
+				if keep, o := it.keepFloatingMana(); o == quit {
+					return pass, quit
+				} else if keep {
+					continue
+				}
 				it.endTurn = it.game.CurrentTurn()
 				return pass, answered
 			}
@@ -303,7 +316,7 @@ func (it *Interpreter) priority(d decision.Priority, rejected bool) (decision.An
 			return pass, quit
 		case cancelled:
 			it.say("Okay.")
-		case unmatched:
+		case unmatched, handled:
 		}
 	}
 }
@@ -313,10 +326,13 @@ func (it *Interpreter) priority(d decision.Priority, rejected bool) (decision.An
 // a turn the player ended. Ending the turn stops when an opponent puts
 // something on the stack, so the player can respond.
 func (it *Interpreter) autoPass(d decision.Priority) bool {
+	g := it.game
+	if it.floating() != "" && it.endTurn != g.CurrentTurn() {
+		return false
+	}
 	if len(d.Options) == 1 {
 		return true
 	}
-	g := it.game
 	if it.endTurn == g.CurrentTurn() {
 		if !slices.ContainsFunc(g.StackObjects(), func(obj *mage.StackObject) bool { return obj.Controller != it.me }) {
 			return true
@@ -380,6 +396,19 @@ func (it *Interpreter) act(d decision.Priority, verb, named string) (mage.Priori
 			choices = append(choices, c)
 		}
 	}
+	var sources []*mage.Permanent
+	color := core.Colorless
+	if verb == "tap" {
+		if name, colorName, ok := strings.Cut(strings.ToLower(named), " for "); ok {
+			if c, known := colorWords[normalize(colorName)]; known {
+				named, color = name, c
+			}
+		}
+		for _, perm := range it.manaSources() {
+			sources = append(sources, perm)
+			choices = append(choices, it.manaChoice(perm))
+		}
+	}
 	if named == "" {
 		line, ok := it.ask(Message{Text(strings.ToUpper(verb[:1]) + verb[1:] + " what?")}, func() []Message { return listChoices(choices) })
 		if !ok {
@@ -395,6 +424,9 @@ func (it *Interpreter) act(d decision.Priority, verb, named string) (mage.Priori
 	case answered:
 	default:
 		return mage.PriorityAction{}, o
+	}
+	if i >= len(opts) {
+		return mage.PriorityAction{}, it.tapForMana(sources[i-len(opts)], color)
 	}
 	opt := opts[i]
 	switch opt.Type {
@@ -909,9 +941,6 @@ func (it *Interpreter) declareBlockers(d decision.DeclareBlockers) (decision.Ans
 
 // assignCombatDamage asks how much damage each blocker gets, in the order
 // listed; the last blocker gets what remains.
-//
-// XXX: the damage assignment order is the engine's blocker order; the
-// player can't reorder it.
 func (it *Interpreter) assignCombatDamage(d decision.AssignCombatDamage) (decision.Answer, outcome) {
 	ids := make([]uuid.UUID, len(d.Blockers))
 	for i, b := range d.Blockers {
@@ -1058,16 +1087,15 @@ func (it *Interpreter) askYesNo(question string) (bool, outcome) {
 	}
 }
 
-// arrangeTop asks, card by card, whether each stays on top. Kept cards stay
-// in their current order.
-//
-// XXX: the player can't reorder the cards kept on top.
+// arrangeTop asks, card by card, whether each stays on top, then the order
+// of the cards kept.
 func (it *Interpreter) arrangeTop(d decision.ArrangeTop) (decision.Answer, outcome) {
 	away := "the bottom"
 	if d.Surveil {
 		away = "your graveyard"
 	}
 	var a decision.Answer
+	var kept []*mage.Card
 	for _, card := range d.Cards {
 		for {
 			line, ok := it.ask(Message{CardName(card.Name()), Text(": keep it on top, or put it on " + away + "?")}, nil)
@@ -1076,7 +1104,7 @@ func (it *Interpreter) arrangeTop(d decision.ArrangeTop) (decision.Answer, outco
 			}
 			lower := normalize(line)
 			if strings.Contains(lower, "top") || lower == "keep" {
-				a.IDs = append(a.IDs, card.ID())
+				kept = append(kept, card)
 				break
 			}
 			if strings.Contains(lower, "bottom") || strings.Contains(lower, "graveyard") {
@@ -1086,7 +1114,143 @@ func (it *Interpreter) arrangeTop(d decision.ArrangeTop) (decision.Answer, outco
 			it.say("Say top or %s.", strings.TrimPrefix(away, "the "))
 		}
 	}
+	choices := make([]choice, len(kept))
+	for i, card := range kept {
+		choices[i] = choice{names: []string{card.Name()}, line: Message{CardName(card.Name())}}
+	}
+	remaining := all(choices)
+	prompt := Message{Text("Which card goes on top?")}
+	for len(remaining) > 1 {
+		line, ok := it.ask(prompt, func() []Message { return numbered(choices, remaining) })
+		if !ok {
+			return a, quit
+		}
+		var i int
+		var o outcome
+		if n, ok := parseNumber(line); ok && slices.Contains(remaining, n-1) {
+			i, o = n-1, answered
+		} else {
+			i, o = it.pick(line, choices, remaining)
+		}
+		if o == quit {
+			return a, quit
+		}
+		if o != answered {
+			it.say("Name one of the cards you're keeping on top.")
+			continue
+		}
+		a.IDs = append(a.IDs, kept[i].ID())
+		remaining = slices.DeleteFunc(remaining, func(r int) bool { return r == i })
+		prompt = Message{Text("Which card goes next?")}
+	}
+	for _, i := range remaining {
+		a.IDs = append(a.IDs, kept[i].ID())
+	}
 	return a, answered
+}
+
+// floating describes the mana in the player's pool, or "" if it's empty.
+func (it *Interpreter) floating() string {
+	return manaPool(it.game.GetPlayer(it.me).ManaPool())
+}
+
+// keepFloatingMana asks before passing priority with mana in the pool, which
+// would be lost when the step ends. It reports true to keep priority.
+func (it *Interpreter) keepFloatingMana() (bool, outcome) {
+	f := it.floating()
+	if f == "" {
+		return false, answered
+	}
+	for {
+		line, ok := it.ask(Message{Text(fmt.Sprintf("You have %s floating, and it empties when this step ends. Pass anyway? Yes or no.", f))}, nil)
+		if !ok {
+			return true, quit
+		}
+		switch {
+		case isAny(line, "yes", "y", "yeah", "sure", "ok", "okay", "pass"):
+			return false, answered
+		case isAny(line, "no", "n", "nope", "cancel", "never mind"):
+			return true, answered
+		}
+		it.say("Say yes or no.")
+	}
+}
+
+// manaSources lists the untapped permanents the player controls that have
+// mana abilities.
+func (it *Interpreter) manaSources() []*mage.Permanent {
+	var sources []*mage.Permanent
+	for _, perm := range it.game.AllBattlefield() {
+		if perm.ControllerID() == it.me && !perm.Tapped && len(it.productions(perm)) > 0 {
+			sources = append(sources, perm)
+		}
+	}
+	return sources
+}
+
+func (it *Interpreter) productions(perm *mage.Permanent) []mage.ManaProduction {
+	var out []mage.ManaProduction
+	for _, a := range perm.RuntimeAbilities {
+		if producer, ok := mage.UnwrapAbility(a).(mage.ManaProducer); ok {
+			out = append(out, producer.ManaProfile(it.game, perm.ID()).Productions...)
+		}
+	}
+	return out
+}
+
+func (it *Interpreter) manaChoice(perm *mage.Permanent) choice {
+	var adds []string
+	for _, p := range it.productions(perm) {
+		if p.Color == core.AnyColor {
+			adds = append(adds, fmt.Sprintf("%d mana of any color", p.Amount))
+		} else {
+			adds = append(adds, fmt.Sprintf("%d %s", p.Amount, strings.ToLower(p.Color.String())))
+		}
+	}
+	line := slices.Concat(it.view.permanentLine(perm), Message{Text(": add " + strings.Join(slices.Compact(adds), " or "))})
+	return choice{names: []string{it.view.permanentName(perm)}, line: line}
+}
+
+// tapForMana activates a permanent's mana ability, asking for a color when
+// it could make more than one. Mana abilities don't use the stack, so the
+// player keeps priority (CR 605.3a).
+func (it *Interpreter) tapForMana(perm *mage.Permanent, color core.Color) outcome {
+	if color == core.Colorless {
+		var colors []string
+		for _, p := range it.productions(perm) {
+			if p.Color == core.AnyColor {
+				colors = []string{"white", "blue", "black", "red", "green"}
+				break
+			}
+			if name := strings.ToLower(p.Color.String()); !slices.Contains(colors, name) {
+				colors = append(colors, name)
+			}
+		}
+		if len(colors) > 1 {
+			i, o := it.chooseFromList(perm.Name()+" can add "+strings.Join(colors, " or ")+".", colors)
+			if o != answered {
+				return o
+			}
+			color = colorWords[colors[i]]
+		}
+	}
+	pool := it.game.GetPlayer(it.me).ManaPool()
+	before := map[core.Color]int{}
+	for _, c := range manaColors {
+		before[c] = pool.Count(c)
+	}
+	if err := it.game.TapForManaWithColor(it.me, perm.ID(), color); err != nil {
+		it.say("You can't tap %s for mana: %v.", perm.Name(), err)
+		return handled
+	}
+	var added []string
+	for _, c := range manaColors {
+		if n := pool.Count(c) - before[c]; n > 0 {
+			added = append(added, fmt.Sprintf("%d %s", n, strings.ToLower(c.String())))
+		}
+	}
+	it.say("You add %s. Your mana pool: %s.", list(added), it.floating())
+	return handled
 }
 
 // read describes the card named, from anywhere the player can see.

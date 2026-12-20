@@ -34,6 +34,7 @@ Turn 4, Opponent's turn.
 Opponent draws a card.
 Opponent plays Mountain.
 Opponent casts Fireball with X equal to 1, targeting Llanowar Elves.
+Fireball resolves.
 Fireball deals 1 damage to Llanowar Elves.
 Llanowar Elves dies.
 Turn 5, your turn.
@@ -44,6 +45,8 @@ Opponent casts Lightning Bolt, targeting Grizzly Bears.
 Opponent's upkeep. On the stack: Lightning Bolt, Opponent's, targeting Grizzly Bears. What do you do? cast giant growth
 Giant Growth: choose a target. bears
 You cast Giant Growth, targeting Grizzly Bears.
+Giant Growth resolves.
+Lightning Bolt resolves.
 Lightning Bolt deals 3 damage to Grizzly Bears.
 Opponent draws a card.
 Opponent plays Mountain.
@@ -58,6 +61,7 @@ No creatures are attacking.
 Turn 8, Opponent's turn.
 Opponent draws a card.
 Opponent casts Lightning Bolt, targeting Grizzly Bears.
+Lightning Bolt resolves.
 Lightning Bolt deals 3 damage to Grizzly Bears.
 Grizzly Bears dies.
 Opponent plays Mountain.
@@ -109,6 +113,7 @@ Okay. No creatures are attacking.
 Turn 16, Opponent's turn.
 Opponent draws a card.
 Opponent casts Lightning Bolt, targeting War Mammoth.
+Lightning Bolt resolves.
 Lightning Bolt deals 3 damage to War Mammoth.
 War Mammoth dies.
 Opponent attacks with Mons's Goblin Raiders, Gray Ogre, and Hill Giant.

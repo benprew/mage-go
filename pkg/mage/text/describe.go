@@ -97,9 +97,11 @@ func (v View) playerTotals(p mage.Player) string {
 	return v.name(p.PlayerID()) + ": " + strings.Join(parts, ", ") + "."
 }
 
+var manaColors = []core.Color{core.White, core.Blue, core.Black, core.Red, core.Green, core.Colorless}
+
 func manaPool(pool *mage.ManaPool) string {
 	var items []string
-	for _, c := range []core.Color{core.White, core.Blue, core.Black, core.Red, core.Green, core.Colorless} {
+	for _, c := range manaColors {
 		if n := pool.Count(c); n > 0 {
 			items = append(items, fmt.Sprintf("%d %s", n, strings.ToLower(c.String())))
 		}
@@ -131,6 +133,11 @@ func (v View) stackItem(obj *mage.StackObject) Message {
 func (v View) sourceName(id uuid.UUID) string {
 	if perm := v.game.FindPermanent(id); perm != nil {
 		return v.permanentName(perm)
+	}
+	for _, obj := range v.game.StackObjects() {
+		if obj.Card != nil && (obj.Card.ID() == id || obj.ID == id) {
+			return obj.Card.Name()
+		}
 	}
 	if card, _, ok := v.visibleCard(id); ok {
 		return card.Name()

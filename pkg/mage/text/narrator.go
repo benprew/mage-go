@@ -3,6 +3,7 @@ package text
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"uuid"
 
 	"github.com/benprew/mage-go/pkg/mage"
@@ -33,6 +34,13 @@ type Narrator struct {
 	// The engine doesn't report where a permanent entered from, so the
 	// narrator remembers which cards were in a hand or on the stack.
 	inHand, onStack map[uuid.UUID]bool
+
+	// Nor does it report a spell being countered or counters being placed,
+	// so the narrator notices spells that leave the stack without resolving
+	// and compares each permanent's counters with what it saw before.
+	game     *mage.Game
+	resolved map[uuid.UUID]bool
+	counters map[uuid.UUID][core.NumCounters]uint8
 }
 
 // NewNarrator returns a Narrator for viewer that passes its sentences to tell.
@@ -45,11 +53,19 @@ func NewNarrator(viewer uuid.UUID, tell func(...Message)) *Narrator {
 		sacrificed: map[uuid.UUID]bool{},
 		inHand:     map[uuid.UUID]bool{},
 		onStack:    map[uuid.UUID]bool{},
+		resolved:   map[uuid.UUID]bool{},
+		counters:   map[uuid.UUID][core.NumCounters]uint8{},
 	}
 }
 
-// Listen sends every event of g to the narrators.
+// Listen sends every event of g to the narrators, and tells them when a
+// spell or ability is about to resolve.
 func Listen(g *mage.Game, narrators ...*Narrator) {
+	g.SetBeforeStackResolve(func(g *mage.Game) {
+		for _, n := range narrators {
+			n.resolving(g)
+		}
+	})
 	g.SetOnEvent(func(g *mage.Game, evt core.GameEvent, before *mage.Game) {
 		for _, n := range narrators {
 			n.Observe(g, evt, before)
@@ -57,9 +73,17 @@ func Listen(g *mage.Game, narrators ...*Narrator) {
 	})
 }
 
-// Flush tells anything the narrator is holding back. A loss of life is held
-// for one event so that it can be folded into the damage that caused it.
+// Flush tells anything the narrator is holding back: a loss of life, held
+// for one event so that it can be folded into the damage that caused it, and
+// changes that no event announced, such as counters placed.
 func (n *Narrator) Flush() {
+	n.release()
+	if n.game != nil {
+		n.settle(n.game)
+	}
+}
+
+func (n *Narrator) release() {
 	if n.held != nil {
 		held := *n.held
 		n.held = nil
@@ -68,15 +92,17 @@ func (n *Narrator) Flush() {
 }
 
 func (n *Narrator) say(parts ...Part) {
-	n.Flush()
+	n.release()
 	n.tell(Message(parts))
 }
 
 // Observe narrates one event; before is the game before simultaneous zone
 // changes, when there were any.
 func (n *Narrator) Observe(g *mage.Game, evt core.GameEvent, before *mage.Game) {
+	n.game = g
 	view := For(g, n.viewer)
 	n.remember(view, g)
+	n.settle(g)
 	defer n.locate(g)
 	if g.CurrentTurn() < 1 {
 		return
@@ -89,7 +115,7 @@ func (n *Narrator) Observe(g *mage.Game, evt core.GameEvent, before *mage.Game) 
 		if evt.Type == core.EvtDamageDealt && evt.TargetID == n.heldPlayer && evt.Amount == n.heldAmount {
 			n.held = nil
 		} else {
-			n.Flush()
+			n.release()
 		}
 	}
 	name := func(id uuid.UUID) Part { return CardName(n.name(view, g, before, id)) }
@@ -123,7 +149,7 @@ func (n *Narrator) Observe(g *mage.Game, evt core.GameEvent, before *mage.Game) 
 			n.say(m...)
 			return
 		}
-		n.Flush()
+		n.release()
 		n.held, n.heldPlayer, n.heldAmount = &m, evt.PlayerID, evt.Amount
 	case core.EvtCardDrawn:
 		if evt.PlayerID != n.viewer {
@@ -196,6 +222,11 @@ func (n *Narrator) locate(g *mage.Game) {
 			n.onStack[obj.Card.ID()] = true
 		}
 	}
+	for id := range n.resolved {
+		if !n.onStack[id] {
+			delete(n.resolved, id)
+		}
+	}
 }
 
 // entered announces a permanent entering the battlefield. A spell that
@@ -203,6 +234,8 @@ func (n *Narrator) locate(g *mage.Game) {
 func (n *Narrator) entered(view View, g *mage.Game, evt core.GameEvent, name Part) {
 	perm := g.FindPermanent(evt.SourceID)
 	switch {
+	case perm != nil && perm.IsToken:
+		n.say(Text(view.name(perm.ControllerID())+" "+verb(perm.ControllerID() == n.viewer, "create")+" "+article(Screen.Render(Message{name}))+" "), name, Text(" token."))
 	case n.onStack[evt.SourceID]:
 		n.say(name, Text(" enters the battlefield."))
 	case n.inHand[evt.SourceID] && perm != nil && perm.HasType(core.TypeLand):
@@ -375,4 +408,84 @@ func (n *Narrator) controller(view View, g *mage.Game, evt core.GameEvent) strin
 		return view.possessive(perm.ControllerID())
 	}
 	return view.possessive(evt.PlayerID)
+}
+
+// resolving is called just before the top of the stack resolves. A spell
+// that becomes a permanent is announced when it enters the battlefield.
+func (n *Narrator) resolving(g *mage.Game) {
+	n.game = g
+	n.settle(g)
+	stack := g.StackObjects()
+	if len(stack) == 0 || g.CurrentTurn() < 1 {
+		return
+	}
+	obj := stack[len(stack)-1]
+	if obj.IsAbility || obj.Card == nil {
+		return
+	}
+	n.resolved[obj.Card.ID()] = true
+	if !obj.Card.HasType(core.TypeInstant) && !obj.Card.HasType(core.TypeSorcery) {
+		return
+	}
+	n.say(CardName(obj.Card.Name()), Text(" resolves."))
+}
+
+// settle tells what happened without an event since the narrator last
+// looked: spells that left the stack without resolving, and counters placed
+// on or removed from permanents.
+func (n *Narrator) settle(g *mage.Game) {
+	quiet := g.CurrentTurn() < 1
+	onStack := map[uuid.UUID]bool{}
+	for _, obj := range g.StackObjects() {
+		if obj.Card != nil {
+			onStack[obj.Card.ID()] = true
+		}
+	}
+	for id := range n.onStack {
+		if onStack[id] || n.resolved[id] {
+			continue
+		}
+		n.resolved[id] = true
+		if !quiet {
+			n.say(CardName(n.names[id]), Text(" is countered."))
+		}
+	}
+	view := For(g, n.viewer)
+	seen := map[uuid.UUID]bool{}
+	for _, perm := range g.AllBattlefield() {
+		id := perm.ID()
+		seen[id] = true
+		before, known := n.counters[id]
+		n.counters[id] = perm.Counters
+		if !known || quiet {
+			continue
+		}
+		for ct := range core.NumCounters {
+			// The engine also uses charge counters to count activations
+			// each turn, so their changes aren't news.
+			if ct == core.Charge {
+				continue
+			}
+			kind := strings.ToLower(ct.String())
+			switch d := int(perm.Counters[ct]) - int(before[ct]); {
+			case d > 0:
+				n.say(CardName(view.permanentName(perm)), Text(" gets "), Counter{Kind: kind, N: d}, Text("."))
+			case d < 0:
+				n.say(CardName(view.permanentName(perm)), Text(" loses "), Counter{Kind: kind, N: -d}, Text("."))
+			}
+		}
+	}
+	for id := range n.counters {
+		if !seen[id] {
+			delete(n.counters, id)
+		}
+	}
+}
+
+// article is "a" or "an" for the word that follows.
+func article(word string) string {
+	if word != "" && strings.ContainsRune("AEIOUaeiou", rune(word[0])) {
+		return "an"
+	}
+	return "a"
 }
