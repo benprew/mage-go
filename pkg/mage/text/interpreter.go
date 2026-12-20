@@ -1352,7 +1352,7 @@ func (it *Interpreter) show(what string) {
 			it.conv.Tell(it.view.Summary()...)
 		}
 	default:
-		it.say("I can show your hand, battlefield, graveyard, exile, library, or the stack. Add \"their\" for your opponent's.")
+		it.say("I can show your hand, battlefield, graveyard, exile, library, or the stack. 'cards' or 'both' for cards in hand and on battlefield. Add \"their\" for your opponent's.")
 	}
 }
 
