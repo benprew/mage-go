@@ -1337,6 +1337,8 @@ func (it *Interpreter) show(what string) {
 		it.conv.Tell(it.view.Hand(player)...)
 	case "battlefield", "board", "permanents", "side":
 		it.conv.Tell(it.view.Battlefield(player)...)
+	case "both", "cards":
+		it.conv.Tell(slices.Concat(it.view.Battlefield(player), it.view.Hand(player))...)
 	case "graveyard", "yard":
 		it.conv.Tell(it.view.Graveyard(player)...)
 	case "exile":
