@@ -285,7 +285,7 @@ func (v View) permanentState(perm *mage.Permanent) []Message {
 		add(Text("phased out"))
 	}
 	if perm.HasType(core.TypeCreature) && perm.HasSummoningSickness() {
-		add(Text("summoning sick"))
+		add(Text("summoning sickness"))
 	}
 	if g.GetCombat().IsAttacking(perm.ID()) {
 		add(Text("attacking"))
