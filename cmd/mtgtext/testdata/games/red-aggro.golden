@@ -1,0 +1,68 @@
+Magic: The Gathering, seed 2. Say help for the commands.
+You play Red Burn against the computer's Green Stompy. You go first.
+Your opening hand:
+  Hill Giant, {3}{R}, creature, 3/3
+  Gray Ogre, {2}{R}, creature, 2/2
+  Lightning Bolt, {R}, instant
+  Mons's Goblin Raiders, {R}, creature, 1/1
+  Mountain, land
+  Mountain, land
+  Mountain, land
+Keep this hand? It has 7 cards. Say yes or no. yes
+Turn 1, your turn.
+Your precombat main phase. What do you do? play mountain
+You play Mountain.
+Your precombat main phase. What do you do? cast mons
+You cast Mons's Goblin Raiders.
+Mons's Goblin Raiders enters the battlefield.
+Turn 2, Opponent's turn.
+Opponent draws a card.
+Opponent plays Forest.
+Turn 3, your turn.
+Your upkeep. What do you do? pass
+You draw Mons's Goblin Raiders.
+Your draw step. What do you do? pass
+Your precombat main phase. What do you do? play mountain
+You play Mountain.
+Your precombat main phase. What do you do? cast mons
+You cast Mons's Goblin Raiders.
+Your precombat main phase. On the stack: Mons's Goblin Raiders, yours. What do you do? attack
+Mons's Goblin Raiders enters the battlefield.
+Attack with what? mons
+Okay. What else? done
+Mons's Goblin Raiders is attacking.
+Your declare attackers step. What do you do? pass
+Opponent doesn't block.
+Your declare blockers step. What do you do? pass
+Mons's Goblin Raiders deals 1 damage to Opponent. Opponent has 19 life.
+Your combat damage step. What do you do? end
+Turn 4, Opponent's turn.
+Opponent's upkeep. What do you do? end
+Opponent draws a card.
+Opponent plays Forest.
+Turn 5, your turn.
+Your upkeep. What do you do? pass
+You draw Mountain.
+Your draw step. What do you do? pass
+Your precombat main phase. What do you do? play mountain
+You play Mountain.
+Your precombat main phase. What do you do? cast gray ogre
+You cast Gray Ogre.
+Gray Ogre enters the battlefield.
+Attack with what? attack
+Attack with what? all
+Mons's Goblin Raiders ×2 are attacking.
+Opponent doesn't block.
+Mons's Goblin Raiders deals 1 damage to Opponent. Opponent has 18 life.
+Mons's Goblin Raiders deals 1 damage to Opponent. Opponent has 17 life.
+Turn 6, Opponent's turn.
+Opponent draws a card.
+Opponent plays Forest.
+Turn 7, your turn.
+Your upkeep. What do you do? done
+You draw Fireball.
+Your draw step. What do you do? end
+Turn 8, Opponent's turn.
+Opponent's upkeep. What do you do? 
+(end of input)
+You left the game.

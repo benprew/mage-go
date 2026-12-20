@@ -112,3 +112,26 @@ func TestEndOfInputLeavesTheGame(t *testing.T) {
 		t.Errorf("output doesn't note the end of input:\n%s", out)
 	}
 }
+
+func TestNothingIsNarratedAfterLeaving(t *testing.T) {
+	out := run(t, []string{"--seed", "1", "--deck", "testdata/decks/green.dck", "--opp-deck", "testdata/decks/red.dck"}, "yes\nend\nend\nquit\n")
+	_, after, ok := strings.Cut(out, " quit\n")
+	if !ok {
+		t.Fatalf("quit wasn't asked for:\n%s", out)
+	}
+	if after != "You left the game.\n" {
+		t.Errorf("printed after quitting:\n%s", after)
+	}
+}
+
+func TestUndoRepeatsNothingAlreadyTold(t *testing.T) {
+	out := run(t, []string{"--seed", "1", "--deck", "testdata/decks/green.dck", "--opp-deck", "testdata/decks/red.dck"},
+		"yes\nend\nend\nundo\nquit\n")
+	_, after, ok := strings.Cut(out, " undo\n")
+	if !ok {
+		t.Fatalf("undo wasn't asked for:\n%s", out)
+	}
+	if !strings.HasPrefix(after, "Undone.\n") {
+		t.Errorf("printed between undo and its acknowledgement:\n%s", after)
+	}
+}

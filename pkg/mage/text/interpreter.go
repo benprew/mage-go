@@ -173,6 +173,16 @@ func split(line string) (verb, rest string) {
 	return strings.ToLower(verb), strings.TrimSpace(rest)
 }
 
+// isCommand reports whether line starts with a priority command, which can't
+// be used while declaring attackers or blockers.
+func isCommand(line string) bool {
+	verb, _ := split(line)
+	return slices.Contains([]string{"play", "cast", "tap", "activate", "use", "sacrifice", "target"}, verb)
+}
+
+// endTurnWords end the turn: pass until the next one begins.
+var endTurnWords = []string{"end", "end turn", "end my turn", "end the turn"}
+
 // cutWord reports whether line starts with the word w, and returns the rest.
 func cutWord(line, w string) (string, bool) {
 	verb, rest := split(line)
@@ -263,7 +273,7 @@ func (it *Interpreter) priority(d decision.Priority, rejected bool) (decision.An
 		case "pass", "p", "done", "ok", "next", "go", "continue":
 			return pass, answered
 		case "end":
-			if isAny(rest, "", "turn", "my turn", "the turn") {
+			if isAny(line, endTurnWords...) {
 				it.endTurn = it.game.CurrentTurn()
 				return pass, answered
 			}
@@ -763,8 +773,12 @@ loop:
 			continue
 		}
 		switch {
-		case isAny(line, "done", "go", "that's all", "finish", "finished"):
+		case isAny(line, "done", "go", "pass", "that's all", "finish", "finished"):
 			break loop
+		case isAny(line, endTurnWords...):
+			it.endTurn = it.game.CurrentTurn()
+			it.say("Okay. No creatures are attacking.")
+			return decision.Answer{}, answered
 		case isAny(line, "cancel", "none", "no", "nothing", "never mind"):
 			it.say("Okay. No creatures are attacking.")
 			return decision.Answer{}, answered
@@ -772,6 +786,10 @@ loop:
 			picked = append(picked, remaining...)
 			remaining = nil
 			break loop
+		}
+		if isCommand(line) {
+			it.say("You're choosing attackers now. Name a creature, or say done.")
+			continue
 		}
 		if add(line) == quit {
 			return decision.Answer{}, quit
@@ -820,11 +838,18 @@ func (it *Interpreter) declareBlockers(d decision.DeclareBlockers) (decision.Ans
 			return decision.Answer{}, quit
 		}
 		switch {
-		case isAny(line, "done", "that's all", "finish", "finished"):
+		case isAny(line, "done", "pass", "that's all", "finish", "finished"):
+			return decision.Answer{Blocks: blocks}, answered
+		case isAny(line, endTurnWords...):
+			it.endTurn = it.game.CurrentTurn()
 			return decision.Answer{Blocks: blocks}, answered
 		case isAny(line, "cancel", "none", "no", "no blocks", "nothing", "never mind"):
 			it.say("Okay. No blocks.")
 			return decision.Answer{}, answered
+		}
+		if isCommand(line) {
+			it.say("You're choosing blockers now. Name a creature, or say done.")
+			continue
 		}
 		b, o := it.pick(line, blockers, free)
 		switch o {

@@ -23,7 +23,8 @@ import (
 //
 // Every line that answers something is kept. Undo plays the game again from
 // its seed with the kept lines, minus the last decision's, without printing
-// anything until it reaches the new present; saving writes the kept lines.
+// anything until it reaches the next question for the player; saving writes
+// the kept lines.
 type session struct {
 	opts   options
 	out    io.Writer
@@ -37,6 +38,8 @@ type session struct {
 	pos    int
 	replay int
 	undo   bool
+	left   bool
+	quiet  bool
 	notice string
 }
 
@@ -75,7 +78,7 @@ func (s *session) replaying() bool { return s.pos < s.replay }
 
 // Tell implements text.Conversation.
 func (s *session) Tell(lines ...text.Message) {
-	if s.replaying() || len(lines) == 0 {
+	if s.quiet || s.left || len(lines) == 0 {
 		return
 	}
 	fmt.Fprintln(s.out, s.render.Lines(lines))
@@ -88,6 +91,7 @@ func (s *session) Ask(prompt text.Message) (string, bool) {
 		s.pos++
 		return line, true
 	}
+	s.quiet = false
 	if s.notice != "" {
 		fmt.Fprintln(s.out, s.notice)
 		s.notice = ""
@@ -97,6 +101,7 @@ func (s *session) Ask(prompt text.Message) (string, bool) {
 		line, ok := s.next()
 		if !ok {
 			fmt.Fprintln(s.out, "\n(end of input)")
+			s.left = true
 			return "", false
 		}
 		verb, rest, _ := strings.Cut(strings.TrimSpace(line), " ")
@@ -104,6 +109,7 @@ func (s *session) Ask(prompt text.Message) (string, bool) {
 		case "undo":
 			if s.undoLast() {
 				s.undo = true
+				s.left = true
 				return "", false
 			}
 			fmt.Fprintln(s.out, "There's nothing to undo.")
@@ -115,6 +121,7 @@ func (s *session) Ask(prompt text.Message) (string, bool) {
 			fmt.Fprintf(s.out, "Seed %d. To play this game again from the start: mtgtext %s\n", s.opts.seed, s.opts.gameArgs())
 			continue
 		case "quit", "exit":
+			s.left = true
 			return line, true
 		case "help":
 			fmt.Fprintln(s.out, "Session commands: undo (back to your previous decision), save [file] (to replay with --script), seed.")
@@ -186,7 +193,8 @@ func (s *session) write(path string) error {
 // play builds the game from its seed and plays it, first replaying the
 // kept lines silently.
 func (s *session) play() {
-	s.pos, s.replay, s.marks = 0, len(s.lines), nil
+	s.pos, s.replay, s.marks, s.left = 0, len(s.lines), nil, false
+	s.quiet = s.replay > 0
 	defer func() {
 		if r := recover(); r != nil {
 			path := fmt.Sprintf("mtgtext-crash-seed%d-%s.txt", s.opts.seed, time.Now().Format("20060102-150405"))

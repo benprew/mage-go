@@ -268,3 +268,30 @@ func TestEndTurnStopsForOpponentsSpell(t *testing.T) {
 	transcript := m.play()
 	mustContain(t, transcript, "> Your end step. On the stack: Lightning Bolt, Bob's, targeting you. What do you do? pass")
 }
+
+func TestEndTurnDuringAttackDeclaration(t *testing.T) {
+	m := newMatch(t, []string{"end"}, passEverything, false)
+	m.permanent("Grizzly Bears", m.you).RevokeBaseAttr(core.AttrSummonSick)
+	m.game.SetTurn(1)
+	m.game.Run(2, core.Cleanup, 2)
+	transcript := m.script.transcript.String()
+	if n := strings.Count(transcript, "Attack with what?"); n != 1 {
+		t.Errorf("asked to attack %d times, want once:\n%s", n, transcript)
+	}
+	if m.you.Quitting() {
+		t.Errorf("the seat ran out of answers; \"end\" wasn't taken as ending the turn:\n%s", transcript)
+	}
+	if got := m.bob.Life(); got != 20 {
+		t.Errorf("Bob's life = %d, want 20", got)
+	}
+}
+
+func TestCommandsDuringAttackDeclaration(t *testing.T) {
+	m := newMatch(t, []string{"play forest", "pass"}, passEverything, false)
+	m.permanent("Grizzly Bears", m.you).RevokeBaseAttr(core.AttrSummonSick)
+	transcript := m.play()
+	mustContain(t, transcript, "You're choosing attackers now. Name a creature, or say done.\n")
+	if strings.Count(transcript, "Attack with what?") != 2 || m.you.Quitting() {
+		t.Errorf("\"pass\" should end the attack declaration:\n%s", transcript)
+	}
+}

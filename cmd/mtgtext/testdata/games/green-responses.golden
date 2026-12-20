@@ -1,0 +1,123 @@
+Magic: The Gathering, seed 1. Say help for the commands.
+You play Green Stompy against the computer's Red Burn. You go first.
+Your opening hand:
+  Wall of Wood, {G}, creature, 0/3
+  War Mammoth, {3}{G}, creature, 3/3
+  Forest, land
+  Grizzly Bears, {1}{G}, creature, 2/2
+  Forest, land
+  Forest, land
+  Llanowar Elves, {G}, creature, 1/1
+Keep this hand? It has 7 cards. Say yes or no. yes
+Turn 1, your turn.
+Your precombat main phase. What do you do? play forest
+You play Forest.
+Your precombat main phase. What do you do? cast elves
+You cast Llanowar Elves.
+Llanowar Elves enters the battlefield.
+Turn 2, Opponent's turn.
+Opponent draws a card.
+Opponent plays Mountain.
+Opponent casts Mons's Goblin Raiders.
+Mons's Goblin Raiders enters the battlefield.
+Turn 3, your turn.
+You draw Forest.
+Your precombat main phase. What do you do? play forest
+You play Forest.
+Your precombat main phase. What do you do? cast wall
+You cast Wall of Wood.
+Wall of Wood enters the battlefield.
+Your precombat main phase. What do you do? cast bears
+You cast Grizzly Bears.
+Grizzly Bears enters the battlefield.
+Turn 4, Opponent's turn.
+Opponent draws a card.
+Opponent plays Mountain.
+Opponent casts Fireball with X equal to 1, targeting Llanowar Elves.
+Fireball deals 1 damage to Llanowar Elves.
+Llanowar Elves dies.
+Turn 5, your turn.
+You draw Giant Growth.
+Your draw step. What do you do? end
+Turn 6, Opponent's turn.
+Opponent casts Lightning Bolt, targeting Grizzly Bears.
+Opponent's upkeep. On the stack: Lightning Bolt, Opponent's, targeting Grizzly Bears. What do you do? cast giant growth
+Giant Growth: choose a target. bears
+You cast Giant Growth, targeting Grizzly Bears.
+Lightning Bolt deals 3 damage to Grizzly Bears.
+Opponent draws a card.
+Opponent plays Mountain.
+Turn 7, your turn.
+You draw Forest.
+Your precombat main phase. What do you do? play forest
+You play Forest.
+Attack with what? cast mammoth
+You're choosing attackers now. Name a creature, or say done.
+Attack with what? pass
+No creatures are attacking.
+Turn 8, Opponent's turn.
+Opponent draws a card.
+Opponent casts Lightning Bolt, targeting Grizzly Bears.
+Lightning Bolt deals 3 damage to Grizzly Bears.
+Grizzly Bears dies.
+Opponent plays Mountain.
+Opponent casts Gray Ogre.
+Gray Ogre enters the battlefield.
+Turn 9, your turn.
+You draw Llanowar Elves.
+Your precombat main phase. What do you do? play forest
+You play Forest.
+Your precombat main phase. What do you do? cast mammoth
+You cast War Mammoth.
+War Mammoth enters the battlefield.
+Turn 10, Opponent's turn.
+Opponent draws a card.
+Opponent plays Mountain.
+Opponent casts Hill Giant.
+Hill Giant enters the battlefield.
+Turn 11, your turn.
+You draw Forest.
+Your precombat main phase. What do you do? show their battlefield
+Opponent's battlefield:
+Creatures:
+  Mons's Goblin Raiders, 1/1
+  Gray Ogre, 2/2
+  Hill Giant, 3/3, summoning sickness
+Lands:
+  Mountain ×4, tapped
+  Mountain
+Your precombat main phase. What do you do? end
+Turn 12, Opponent's turn.
+Opponent draws a card.
+Opponent plays Mountain.
+Turn 13, your turn.
+You draw Forest.
+Your precombat main phase. What do you do? end
+Turn 14, Opponent's turn.
+Opponent draws a card.
+Opponent plays Mountain.
+Turn 15, your turn.
+You draw Forest.
+Your precombat main phase. What do you do? attack
+Attack with what? read hill giant
+Hill Giant, {3}{R}
+Creature — Giant
+3/3
+On Opponent's battlefield: 3/3
+Attack with what? end
+Okay. No creatures are attacking.
+Turn 16, Opponent's turn.
+Opponent draws a card.
+Opponent casts Lightning Bolt, targeting War Mammoth.
+Lightning Bolt deals 3 damage to War Mammoth.
+War Mammoth dies.
+Opponent attacks with Mons's Goblin Raiders, Gray Ogre, and Hill Giant.
+Which creature blocks? end
+Mons's Goblin Raiders deals 1 damage to you. You have 19 life.
+Gray Ogre deals 2 damage to you. You have 17 life.
+Hill Giant deals 3 damage to you. You have 14 life.
+Turn 17, your turn.
+You draw Grizzly Bears.
+Your precombat main phase. What do you do? 
+(end of input)
+You left the game.

@@ -1,0 +1,23 @@
+#!mtgtext --seed 2 --as 1 --turns 30 --deck testdata/decks/red.dck --opp-deck testdata/decks/green.dck
+yes
+play mountain
+cast mons
+pass
+pass
+play mountain
+cast mons
+attack
+mons
+done
+pass
+pass
+end
+end
+pass
+pass
+play mountain
+cast gray ogre
+attack
+all
+done
+end

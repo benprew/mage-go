@@ -1,0 +1,11 @@
+#!mtgtext --seed 1 --as 1 --turns 30 --deck testdata/decks/green.dck --opp-deck testdata/decks/red.dck
+yes
+end
+end
+war mammoth
+undo
+show my hand
+end
+2
+show my graveyard
+end
