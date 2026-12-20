@@ -121,7 +121,7 @@ func TestBattlefield(t *testing.T) {
 	expect(t, text.Screen, tb.view.Battlefield(tb.you.PlayerID()), `Your battlefield:
 Creatures:
   Grizzly Bears, 3/3, tapped, attacking, a +1/+1 counter
-  Llanowar Elves, 1/1, summoning sick
+  Llanowar Elves, 1/1, summoning sickness
 Lands:
   Forest ×2
   Forest, enchanted by Wild Growth
