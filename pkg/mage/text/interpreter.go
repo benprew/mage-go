@@ -155,7 +155,7 @@ func (it *Interpreter) ask(prompt Message, options func() []Message) (string, bo
 		verb, rest := split(line)
 		switch {
 		case line == "":
-			it.tell(it.view.Summary()...)
+			return "pass", true
 		case verb == "help":
 			if it.hint != "" {
 				it.tell(Message{Text(it.hint)})
@@ -190,7 +190,8 @@ var help = []Message{
 	{Text("  activate <permanent>: use any of its abilities")},
 	{Text("  sacrifice <permanent>: use an ability that sacrifices it")},
 	{Text("  attack: go to combat; you'll be asked what attacks")},
-	{Text("  pass: do nothing and move on")},
+	{Text("  pass, or just press Enter: do nothing and move on")},
+	{Text("  state: the game summary")},
 	{Text("  end turn: pass until the next turn begins, unless your opponent casts something")},
 	{Text("  end all: pass until the next turn begins, whatever your opponent does")},
 	{Text("  read <card>: what a card says and its current state")},
@@ -711,7 +712,7 @@ func (it *Interpreter) chooseSeveral(prompt Message, choices []choice, lo, hi in
 		switch {
 		case isAny(line, "cancel", "never mind"):
 			return nil, cancelled
-		case isAny(line, "done", "none", "no more", "that's all", "nothing"):
+		case isAny(line, "done", "pass", "none", "no more", "that's all", "nothing"):
 			if len(picked) >= lo {
 				return picked, answered
 			}

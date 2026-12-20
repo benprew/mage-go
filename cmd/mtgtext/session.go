@@ -133,6 +133,9 @@ func (s *session) Ask(prompt text.Message) (string, bool) {
 		case "help":
 			fmt.Fprintln(s.out, "Session commands: undo (back to your previous decision), save [file] (to replay with --script), seed.")
 		}
+		if strings.TrimSpace(line) == "" {
+			line = "pass"
+		}
 		s.lines = append(s.lines, line)
 		s.pos = len(s.lines)
 		return line, true

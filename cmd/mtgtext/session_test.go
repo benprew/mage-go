@@ -138,3 +138,15 @@ func TestUndoRepeatsNothingAlreadyTold(t *testing.T) {
 		t.Errorf("undo didn't say where the game is now:\n%s", after)
 	}
 }
+
+func TestEmptyLineIsSavedAsPass(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "session.txt")
+	run(t, []string{"--seed", "3", "--turns", "6"}, "yes\n\nsave "+path+"\nquit\n")
+	saved, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := strings.Split(strings.TrimSpace(string(saved)), "\n"); len(lines) != 3 || lines[2] != "pass" {
+		t.Errorf("saved session = %q, want the header, yes, and pass", lines)
+	}
+}

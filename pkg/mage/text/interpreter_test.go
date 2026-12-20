@@ -385,3 +385,16 @@ func TestHelpDuringBlocks(t *testing.T) {
 	transcript := m.play()
 	mustContain(t, transcript, "> Which creature blocks? help\nYou're declaring blockers. Name a creature to block with it, or say done to finish")
 }
+
+func TestEmptyLinePasses(t *testing.T) {
+	m := newMatch(t, []string{""}, passEverything, false)
+	m.permanent("Forest", m.you)
+	m.hand("Giant Growth", m.you)
+	m.permanent("Grizzly Bears", m.you)
+	transcript := m.play()
+	prompts := strings.Split(strings.TrimSpace(transcript), "\n> ")
+	if len(prompts) < 2 || strings.HasPrefix(prompts[1], "Your upkeep.") {
+		t.Errorf("an empty line didn't pass priority:\n%s", transcript)
+	}
+	mustNotContain(t, transcript, "You: 20 life")
+}
