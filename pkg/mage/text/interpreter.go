@@ -40,6 +40,9 @@ type Interpreter struct {
 	announcedTurn int
 	announcedStep core.PhaseStep
 	pendingStep   bool
+
+	// hint explains the current question when the player asks for help.
+	hint string
 }
 
 // NewInterpreter returns an Interpreter that talks through c.
@@ -154,6 +157,9 @@ func (it *Interpreter) ask(prompt Message, options func() []Message) (string, bo
 		case line == "":
 			it.tell(it.view.Summary()...)
 		case verb == "help":
+			if it.hint != "" {
+				it.tell(Message{Text(it.hint)})
+			}
 			it.tell(help...)
 		case verb == "options" || line == "?":
 			if options == nil {
@@ -210,6 +216,14 @@ func isCommand(line string) bool {
 // passes when an opponent puts something on the stack.
 var endTurnWords = []string{"end", "end turn", "end my turn", "end the turn", "end all"}
 
+// withHint sets the help for the questions that follow and returns a function
+// that restores the previous help.
+func (it *Interpreter) withHint(hint string) func() {
+	previous := it.hint
+	it.hint = hint
+	return func() { it.hint = previous }
+}
+
 // cutWord reports whether line starts with the word w, and returns the rest.
 func cutWord(line, w string) (string, bool) {
 	verb, rest := split(line)
@@ -265,6 +279,7 @@ func (it *Interpreter) which(typed string, choices []choice, matches []int) (int
 	for g, line := range lines {
 		list = append(list, slices.Concat(Message{indent, Text(fmt.Sprintf("%d. ", g+1))}, withCopies(line, len(groups[g]))))
 	}
+	defer it.withHint("Say the number of the one you mean, or cancel.")()
 	it.tell(list...)
 	for {
 		line, ok := it.ask(Message{Text("Which one?")}, func() []Message { return list })
@@ -681,6 +696,7 @@ func joinLines(choices []choice, idx []int) Message {
 // by name or by their number in the list. When listed is set, the list is
 // shown with the first question; otherwise "options" shows it.
 func (it *Interpreter) chooseSeveral(prompt Message, choices []choice, lo, hi int, noun string, listed bool) ([]int, outcome) {
+	defer it.withHint(fmt.Sprintf("You're choosing %ss. Name one, or say its number from options. Say done when you have enough, or cancel to go back.", noun))()
 	var picked []int
 	remaining := all(choices)
 	options := func() []Message { return numbered(choices, remaining) }
@@ -799,6 +815,7 @@ func (it *Interpreter) planAttack(_ decision.Priority, rest string) bool {
 }
 
 func (it *Interpreter) declareAttackers(d decision.DeclareAttackers) (decision.Answer, outcome) {
+	defer it.withHint("You're declaring attackers. Name a creature to add it to the attack, or say done to finish, all to attack with everything, cancel for no attack, or end to skip combat and end your turn.")()
 	if it.endTurn == it.game.CurrentTurn() {
 		return decision.Answer{}, answered
 	}
@@ -896,6 +913,7 @@ loop:
 }
 
 func (it *Interpreter) declareBlockers(d decision.DeclareBlockers) (decision.Answer, outcome) {
+	defer it.withHint("You're declaring blockers. Name a creature to block with it, or say done to finish, cancel for no blocks, or end to finish and end the turn.")()
 	g := it.game
 	attackers := make([]choice, len(d.Attackers))
 	attackerNames := make([]string, len(d.Attackers))

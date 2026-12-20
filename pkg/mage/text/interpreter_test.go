@@ -361,3 +361,27 @@ func TestEndAllPassesThroughOpponentsSpells(t *testing.T) {
 		t.Errorf("next question wasn't on Bob's turn:\n%s", transcript)
 	}
 }
+
+func TestHelpExplainsHowToFinish(t *testing.T) {
+	m := newMatch(t, []string{"grizzly bears", "help", "done"}, passEverything, false)
+	m.permanent("Grizzly Bears", m.you).RevokeBaseAttr(core.AttrSummonSick)
+	m.permanent("Serra Angel", m.you).RevokeBaseAttr(core.AttrSummonSick)
+	transcript := m.play()
+	mustContain(t, transcript, "> Okay. What else? help\nYou're declaring attackers. Name a creature to add it to the attack, or say done to finish,")
+}
+
+func TestHelpDuringBlocks(t *testing.T) {
+	var giant *mage.Permanent
+	bob := func(r decision.Request) decision.Answer {
+		if _, ok := r.Decision.(decision.DeclareAttackers); ok {
+			return decision.Answer{IDs: []uuid.UUID{giant.ID()}}
+		}
+		return decision.Answer{}
+	}
+	m := newMatch(t, []string{"help", "done"}, bob, true)
+	giant = m.permanent("Hill Giant", m.bob)
+	giant.RevokeBaseAttr(core.AttrSummonSick)
+	m.permanent("Grizzly Bears", m.you)
+	transcript := m.play()
+	mustContain(t, transcript, "> Which creature blocks? help\nYou're declaring blockers. Name a creature to block with it, or say done to finish")
+}
