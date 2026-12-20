@@ -295,3 +295,35 @@ func TestCommandsDuringAttackDeclaration(t *testing.T) {
 		t.Errorf("\"pass\" should end the attack declaration:\n%s", transcript)
 	}
 }
+
+func TestStepIsAnnouncedWhenAutoPassingStops(t *testing.T) {
+	m := newMatch(t, []string{"grizzly bears", "done"}, passEverything, false)
+	m.permanent("Grizzly Bears", m.you).RevokeBaseAttr(core.AttrSummonSick)
+	transcript := m.play()
+	mustContain(t, transcript, "Your declare attackers step.\n> Attack with what? grizzly bears")
+}
+
+func TestStepIsAnnouncedBeforeBlocking(t *testing.T) {
+	var giant *mage.Permanent
+	bob := func(r decision.Request) decision.Answer {
+		if _, ok := r.Decision.(decision.DeclareAttackers); ok {
+			return decision.Answer{IDs: []uuid.UUID{giant.ID()}}
+		}
+		return decision.Answer{}
+	}
+	m := newMatch(t, []string{"done"}, bob, true)
+	giant = m.permanent("Hill Giant", m.bob)
+	giant.RevokeBaseAttr(core.AttrSummonSick)
+	m.permanent("Grizzly Bears", m.you)
+	transcript := m.play()
+	mustContain(t, transcript, "Bob's declare blockers step.\n")
+}
+
+func TestAnnouncedStepIsNotRepeated(t *testing.T) {
+	m := newMatch(t, []string{"cast bolt", "bob"}, passEverything, false)
+	m.permanent("Mountain", m.you)
+	m.hand("Lightning Bolt", m.you)
+	transcript := m.play()
+	mustNotContain(t, transcript, "\nYour upkeep.\n")
+	mustContain(t, transcript, "> Lightning Bolt: choose a target. bob")
+}

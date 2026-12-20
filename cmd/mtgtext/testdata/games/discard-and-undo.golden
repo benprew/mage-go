@@ -19,6 +19,7 @@ Mons's Goblin Raiders enters the battlefield.
 Turn 3, your turn.
 You draw Forest.
 Your precombat main phase. What do you do? end
+Your cleanup step.
   1. Wall of Wood, {G}, creature, 0/3
   2. War Mammoth, {3}{G}, creature, 3/3
   3. Forest, land
@@ -41,6 +42,7 @@ Turn 5, your turn.
 You draw Giant Growth.
 Your precombat main phase. What do you do? undo
 Undone.
+Turn 3, your turn, cleanup step.
 Discard to hand size. Choose a card. show my hand
 Your hand:
   Wall of Wood, {G}, creature, 0/3
@@ -69,6 +71,7 @@ Your precombat main phase. What do you do? show my graveyard
 Your graveyard, top first:
   War Mammoth
 Your precombat main phase. What do you do? end
+Your cleanup step.
   1. Wall of Wood, {G}, creature, 0/3
   2. Forest, land
   3. Grizzly Bears, {1}{G}, creature, 2/2

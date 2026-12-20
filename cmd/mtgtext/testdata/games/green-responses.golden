@@ -54,6 +54,7 @@ Turn 7, your turn.
 You draw Forest.
 Your precombat main phase. What do you do? play forest
 You play Forest.
+Your declare attackers step.
 Attack with what? cast mammoth
 You're choosing attackers now. Name a creature, or say done.
 Attack with what? pass
@@ -103,6 +104,7 @@ Opponent plays Mountain.
 Turn 15, your turn.
 You draw Forest.
 Your precombat main phase. What do you do? attack
+Your declare attackers step.
 Attack with what? read hill giant
 Hill Giant, {3}{R}
 Creature — Giant
@@ -117,6 +119,7 @@ Lightning Bolt resolves.
 Lightning Bolt deals 3 damage to War Mammoth.
 War Mammoth dies.
 Opponent attacks with Mons's Goblin Raiders, Gray Ogre, and Hill Giant.
+Opponent's declare blockers step.
 Which creature blocks? end
 Mons's Goblin Raiders deals 1 damage to you. You have 19 life.
 Gray Ogre deals 2 damage to you. You have 17 life.

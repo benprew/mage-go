@@ -134,4 +134,7 @@ func TestUndoRepeatsNothingAlreadyTold(t *testing.T) {
 	if !strings.HasPrefix(after, "Undone.\n") {
 		t.Errorf("printed between undo and its acknowledgement:\n%s", after)
 	}
+	if _, rest, _ := strings.Cut(after, "Undone.\n"); !strings.HasPrefix(rest, "Turn ") {
+		t.Errorf("undo didn't say where the game is now:\n%s", after)
+	}
 }

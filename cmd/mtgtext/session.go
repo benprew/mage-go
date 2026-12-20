@@ -41,6 +41,10 @@ type session struct {
 	left   bool
 	quiet  bool
 	notice string
+
+	// game and you are the game being played and your seat in it.
+	game *mage.Game
+	you  *decision.Seat
 }
 
 func newSession(opts options, in io.Reader, out io.Writer, interactive bool) *session {
@@ -95,6 +99,9 @@ func (s *session) Ask(prompt text.Message) (string, bool) {
 	if s.notice != "" {
 		fmt.Fprintln(s.out, s.notice)
 		s.notice = ""
+		if s.game != nil {
+			fmt.Fprintln(s.out, s.render.Render(text.For(s.game, s.you.PlayerID()).Summary()[0]))
+		}
 	}
 	for {
 		fmt.Fprint(s.out, s.render.Render(prompt)+" ")
@@ -239,6 +246,7 @@ func (s *session) play() {
 	} else {
 		g = mage.NewGame(opponent, you)
 	}
+	s.game, s.you = g, you
 	g.SetSeed(s.opts.seed)
 	you.ShuffleLibrary()
 	opponent.ShuffleLibrary()

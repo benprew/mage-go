@@ -34,6 +34,11 @@ type Interpreter struct {
 	endTurn     int
 	attackNames []string
 	narrator    *Narrator
+
+	// announced is the last turn and step the player was told about.
+	announcedTurn int
+	announcedStep core.PhaseStep
+	pendingStep   bool
 }
 
 // NewInterpreter returns an Interpreter that talks through c.
@@ -68,6 +73,8 @@ func (it *Interpreter) Decide(r decision.Request) decision.Answer {
 	}
 	it.game, it.me = r.Game, r.Seat.PlayerID()
 	it.view = For(r.Game, it.me)
+	_, isPriority := r.Decision.(decision.Priority)
+	it.pendingStep = !isPriority
 	if r.Problem != nil {
 		it.say("That didn't work: %v.", r.Problem)
 	}
@@ -114,12 +121,26 @@ func (it *Interpreter) Decide(r decision.Request) decision.Answer {
 }
 
 func (it *Interpreter) say(format string, args ...any) {
-	it.conv.Tell(Message{Text(fmt.Sprintf(format, args...))})
+	it.tell(Message{Text(fmt.Sprintf(format, args...))})
+}
+
+// tell shows lines to the player, after the step if it's still to be
+// announced.
+func (it *Interpreter) tell(lines ...Message) {
+	if it.pendingStep {
+		it.pendingStep = false
+		it.announceStep()
+	}
+	it.conv.Tell(lines...)
 }
 
 // ask shows prompt until the player says something other than a command
 // that works at any question: read, show, help, options, or quit.
 func (it *Interpreter) ask(prompt Message, options func() []Message) (string, bool) {
+	if it.pendingStep {
+		it.pendingStep = false
+		it.announceStep()
+	}
 	for {
 		line, ok := it.conv.Ask(prompt)
 		if !ok {
@@ -130,14 +151,14 @@ func (it *Interpreter) ask(prompt Message, options func() []Message) (string, bo
 		verb, rest := split(line)
 		switch {
 		case line == "":
-			it.conv.Tell(it.view.Summary()...)
+			it.tell(it.view.Summary()...)
 		case verb == "help":
-			it.conv.Tell(help...)
+			it.tell(help...)
 		case verb == "options" || line == "?":
 			if options == nil {
 				it.say("Answer the question, or say cancel.")
 			} else {
-				it.conv.Tell(options()...)
+				it.tell(options()...)
 			}
 		case verb == "quit" || verb == "exit":
 			it.quitting = true
@@ -147,7 +168,7 @@ func (it *Interpreter) ask(prompt Message, options func() []Message) (string, bo
 		case verb == "show" || verb == "look":
 			it.show(rest)
 		case verb == "state" || verb == "summary":
-			it.conv.Tell(it.view.Summary()...)
+			it.tell(it.view.Summary()...)
 		default:
 			return line, true
 		}
@@ -241,7 +262,7 @@ func (it *Interpreter) which(typed string, choices []choice, matches []int) (int
 	for g, line := range lines {
 		list = append(list, slices.Concat(Message{indent, Text(fmt.Sprintf("%d. ", g+1))}, withCopies(line, len(groups[g]))))
 	}
-	it.conv.Tell(list...)
+	it.tell(list...)
 	for {
 		line, ok := it.ask(Message{Text("Which one?")}, func() []Message { return list })
 		if !ok {
@@ -266,6 +287,7 @@ func (it *Interpreter) priority(d decision.Priority, rejected bool) (decision.An
 		return pass, answered
 	}
 	options := func() []Message { return it.priorityOptions(d) }
+	it.markAnnounced()
 	for {
 		line, ok := it.ask(it.priorityPrompt(), options)
 		if !ok {
@@ -319,6 +341,23 @@ func (it *Interpreter) priority(d decision.Priority, rejected bool) (decision.An
 		case unmatched, handled:
 		}
 	}
+}
+
+// announceStep tells the player the current step before a question, unless
+// they already know it, so stopping after automatic passing sounds the same
+// as passing into the step yourself.
+func (it *Interpreter) announceStep() {
+	g := it.game
+	if it.announcedTurn == g.CurrentTurn() && it.announcedStep == g.GetStep() {
+		return
+	}
+	it.markAnnounced()
+	it.conv.Tell(Message{Text(it.view.possessiveTitle(g.ActivePlayerObj().PlayerID()) + " " + stepNames[g.GetStep()] + ".")})
+}
+
+// markAnnounced records that the player has been told the current step.
+func (it *Interpreter) markAnnounced() {
+	it.announcedTurn, it.announcedStep = it.game.CurrentTurn(), it.game.GetStep()
 }
 
 // autoPass passes priority without asking when passing is the only thing
@@ -598,7 +637,7 @@ func (it *Interpreter) chooseTargets(source string, candidates []uuid.UUID, lo, 
 		prefix = source + ": "
 	}
 	if lo >= len(candidates) {
-		it.conv.Tell(slices.Concat(Message{Text(prefix + "targets ")}, joinLines(choices, all(choices)), Message{Text(".")}))
+		it.tell(slices.Concat(Message{Text(prefix + "targets ")}, joinLines(choices, all(choices)), Message{Text(".")}))
 		return candidates, answered
 	}
 	var prompt string
@@ -636,7 +675,7 @@ func (it *Interpreter) chooseSeveral(prompt Message, choices []choice, lo, hi in
 	remaining := all(choices)
 	options := func() []Message { return numbered(choices, remaining) }
 	if listed {
-		it.conv.Tell(options()...)
+		it.tell(options()...)
 	}
 	for len(picked) < hi && len(remaining) > 0 {
 		line, ok := it.ask(prompt, options)
@@ -841,7 +880,7 @@ loop:
 		if len(ids) > 1 {
 			verb = " are attacking."
 		}
-		it.conv.Tell(slices.Concat(joinLines(choices, picked), Message{Text(verb)}))
+		it.tell(slices.Concat(joinLines(choices, picked), Message{Text(verb)}))
 	}
 	return decision.Answer{IDs: ids}, answered
 }
@@ -859,7 +898,7 @@ func (it *Interpreter) declareBlockers(d decision.DeclareBlockers) (decision.Ans
 		blockers[i] = choice{names: []string{it.view.permanentName(perm)}, line: it.view.permanentLine(perm)}
 	}
 	if it.narrator == nil {
-		it.conv.Tell(slices.Concat(Message{Text(it.view.name(g.ActivePlayerObj().PlayerID()) + " attacks with ")}, joinNames(attackerNames), Message{Text(".")}))
+		it.tell(slices.Concat(Message{Text(it.view.name(g.ActivePlayerObj().PlayerID()) + " attacks with ")}, joinNames(attackerNames), Message{Text(".")}))
 	}
 	var blocks []mage.BlockAssignment
 	free := all(blockers)
@@ -934,7 +973,7 @@ func (it *Interpreter) declareBlockers(d decision.DeclareBlockers) (decision.Ans
 		}
 		blocks = append(blocks, mage.BlockAssignment{BlockerID: blocker.ID(), AttackerID: d.Attackers[a].ID()})
 		free = slices.DeleteFunc(free, func(r int) bool { return r == b })
-		it.conv.Tell(Message{CardName(blockers[b].names[0]), Text(" blocks "), CardName(attackers[a].names[0]), Text(".")})
+		it.tell(Message{CardName(blockers[b].names[0]), Text(" blocks "), CardName(attackers[a].names[0]), Text(".")})
 		prompt = Message{Text("Okay. What else blocks?")}
 	}
 }
@@ -946,7 +985,7 @@ func (it *Interpreter) assignCombatDamage(d decision.AssignCombatDamage) (decisi
 	for i, b := range d.Blockers {
 		ids[i] = b.ID()
 	}
-	it.conv.Tell(Message{CardName(d.Attacker.Name()), Text(fmt.Sprintf(" assigns %d combat damage.", d.Power))})
+	it.tell(Message{CardName(d.Attacker.Name()), Text(fmt.Sprintf(" assigns %d combat damage.", d.Power))})
 	damage, o := it.divide("", ids, d.Power)
 	return decision.Answer{IDs: ids, Damage: damage}, o
 }
@@ -1019,7 +1058,7 @@ func (it *Interpreter) chooseFromList(question string, options []string) (int, o
 		lines = append(lines, Message{indent, Text(fmt.Sprintf("%d. ", i+1)), Rules(option)})
 		choices[i] = choice{names: []string{option}, line: Message{Rules(option)}}
 	}
-	it.conv.Tell(lines...)
+	it.tell(lines...)
 	for {
 		line, ok := it.ask(Message{Text("Which one?")}, func() []Message { return lines })
 		if !ok {
@@ -1274,7 +1313,7 @@ func (it *Interpreter) read(named string) {
 		return
 	}
 	if lines, ok := it.view.Read(ids[i]); ok {
-		it.conv.Tell(lines...)
+		it.tell(lines...)
 	}
 }
 
@@ -1332,24 +1371,24 @@ func (it *Interpreter) show(what string) {
 	}
 	switch strings.Join(zone, " ") {
 	case "", "state", "game", "summary":
-		it.conv.Tell(it.view.Summary()...)
+		it.tell(it.view.Summary()...)
 	case "hand":
-		it.conv.Tell(it.view.Hand(player)...)
+		it.tell(it.view.Hand(player)...)
 	case "battlefield", "board", "permanents", "side":
-		it.conv.Tell(it.view.Battlefield(player)...)
+		it.tell(it.view.Battlefield(player)...)
 	case "both", "cards":
-		it.conv.Tell(slices.Concat(it.view.Battlefield(player), it.view.Hand(player))...)
+		it.tell(slices.Concat(it.view.Battlefield(player), it.view.Hand(player))...)
 	case "graveyard", "yard":
-		it.conv.Tell(it.view.Graveyard(player)...)
+		it.tell(it.view.Graveyard(player)...)
 	case "exile":
-		it.conv.Tell(it.view.Exile(player)...)
+		it.tell(it.view.Exile(player)...)
 	case "library", "deck":
 		it.say("%s library: %s.", it.view.possessiveTitle(player), count(len(it.game.GetPlayer(player).Library()), "card"))
 	case "stack":
 		if len(it.game.StackObjects()) == 0 {
 			it.say("The stack is empty.")
 		} else {
-			it.conv.Tell(it.view.Summary()...)
+			it.tell(it.view.Summary()...)
 		}
 	default:
 		it.say("I can show your hand, battlefield, graveyard, exile, library, or the stack. 'cards' or 'both' for cards in hand and on battlefield. Add \"their\" for your opponent's.")

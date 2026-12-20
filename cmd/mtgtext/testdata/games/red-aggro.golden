@@ -28,6 +28,7 @@ Your precombat main phase. What do you do? cast mons
 You cast Mons's Goblin Raiders.
 Your precombat main phase. On the stack: Mons's Goblin Raiders, yours. What do you do? attack
 Mons's Goblin Raiders enters the battlefield.
+Your declare attackers step.
 Attack with what? mons
 Okay. What else? done
 Mons's Goblin Raiders is attacking.
@@ -49,6 +50,7 @@ You play Mountain.
 Your precombat main phase. What do you do? cast gray ogre
 You cast Gray Ogre.
 Gray Ogre enters the battlefield.
+Your declare attackers step.
 Attack with what? attack
 Attack with what? all
 Mons's Goblin Raiders ×2 are attacking.
