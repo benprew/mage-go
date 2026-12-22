@@ -199,6 +199,13 @@ go build -o mtgtext ./cmd/mtgtext
 ./mtgtext --seed 42 --deck rogue_dck/aga_galneer.dck
 ```
 
+On Windows, build `mtgtext.exe` instead:
+
+```powershell
+go build -o mtgtext.exe ./cmd/mtgtext
+.\mtgtext.exe --seed 42 --deck rogue_dck\aga_galneer.dck
+```
+
 A game is reproducible from its seed and the lines typed. `save` writes them
 with a `#!mtgtext` header; `--script FILE` replays the file and then continues
 from the keyboard. `undo` replays the game without the last decision.
