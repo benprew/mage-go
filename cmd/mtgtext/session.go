@@ -52,6 +52,10 @@ func newSession(opts options, in io.Reader, out io.Writer, interactive bool) *se
 	if opts.speech {
 		s.render = text.Speech
 	}
+	if useColor(opts.color, interactive) {
+		s.render = text.Tagged(s.render)
+		s.out = colorWriter{out}
+	}
 	if opts.script != "" && opts.script != "-" {
 		data, err := os.ReadFile(opts.script)
 		if err != nil {
@@ -258,7 +262,7 @@ func (s *session) play() {
 	if s.replay == 0 {
 		s.Tell(text.Message{text.Text(fmt.Sprintf("You play %s against the computer's %s. You go %s.", yourName, theirName, map[int]string{1: "first", 2: "second"}[s.opts.as]))})
 	}
-	if !s.mulligan(g, you) {
+	if !s.mulligan(g, you, interp) {
 		return
 	}
 	ai.MulliganAI(opponent)
@@ -288,28 +292,15 @@ func (s *session) deck(path string, builtIn int, whose string) ([]tui.DeckEntry,
 }
 
 // mulligan offers to shuffle the opening hand away for one card fewer.
-func (s *session) mulligan(g *mage.Game, you *decision.Seat) bool {
-	view := text.For(g, you.PlayerID())
+func (s *session) mulligan(g *mage.Game, you *decision.Seat, interp *text.Interpreter) bool {
 	for len(you.Hand()) > 1 {
 		s.mark()
-		hand := view.Hand(you.PlayerID())
-		s.Tell(append([]text.Message{{text.Text("Your opening hand:")}}, hand[1:]...)...)
-		for {
-			line, ok := s.Ask(text.Message{text.Text(fmt.Sprintf("Keep this hand? It has %d cards. Say yes or no.", len(you.Hand())))})
-			if !ok {
-				return false
-			}
-			answer := strings.ToLower(strings.Trim(strings.TrimSpace(line), ".!"))
-			if answer == "quit" || answer == "exit" {
-				return false
-			}
-			if answer == "yes" || answer == "y" || answer == "keep" {
-				return true
-			}
-			if answer == "no" || answer == "n" || answer == "mulligan" {
-				break
-			}
-			s.Tell(text.Message{text.Text("Say yes to keep this hand, or no to shuffle it away and draw one card fewer.")})
+		keep, ok := interp.KeepHand(g, you.PlayerID())
+		if !ok {
+			return false
+		}
+		if keep {
+			return true
 		}
 		size := len(you.Hand())
 		for _, c := range you.Hand() {

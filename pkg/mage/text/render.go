@@ -11,6 +11,7 @@ import (
 type Renderer interface {
 	Render(m Message) string
 	Lines(ms []Message) string
+	renderPart(p Part) string
 }
 
 // Screen renders messages for reading, keeping Oracle symbols such as {R}.
@@ -20,63 +21,90 @@ var Screen Renderer = screen{}
 // "tap") and power/toughness is spelled out.
 var Speech Renderer = speech{}
 
+// Tagged wraps a renderer so that card names and turn headings are marked
+// for interfaces that style them: <card>Lightning Bolt</card> and
+// <turn>Turn 2, Bob's turn.</turn>. Screen and Speech never add tags.
+func Tagged(r Renderer) Renderer { return tagged{r} }
+
 type screen struct{}
 
-func (screen) Render(m Message) string {
-	var b strings.Builder
-	for _, p := range m {
-		switch p := p.(type) {
-		case Text:
-			b.WriteString(string(p))
-		case CardName:
-			b.WriteString(string(p))
-		case Cost:
-			if p == "" {
-				b.WriteString("no mana cost")
-			} else {
-				b.WriteString(string(p))
-			}
-		case Rules:
-			b.WriteString(string(p))
-		case PT:
-			fmt.Fprintf(&b, "%s/%s", p.Power, p.Toughness)
-		case Counter:
-			b.WriteString(counter(p, p.Kind))
-		case Copies:
-			fmt.Fprintf(&b, " ×%d", int(p))
-		}
-	}
-	return b.String()
-}
-
+func (s screen) Render(m Message) string   { return render(s, m) }
 func (s screen) Lines(ms []Message) string { return lines(s, ms) }
+
+func (screen) renderPart(p Part) string {
+	switch p := p.(type) {
+	case Text:
+		return string(p)
+	case CardName:
+		return string(p)
+	case Cost:
+		if p == "" {
+			return "no mana cost"
+		}
+		return string(p)
+	case Rules:
+		return string(p)
+	case PT:
+		return p.Power + "/" + p.Toughness
+	case Counter:
+		return counter(p, p.Kind)
+	case Copies:
+		return fmt.Sprintf(" ×%d", int(p))
+	case Turn:
+		return p.String()
+	}
+	return ""
+}
 
 type speech struct{}
 
-func (speech) Render(m Message) string {
+func (s speech) Render(m Message) string   { return render(s, m) }
+func (s speech) Lines(ms []Message) string { return lines(s, ms) }
+
+func (speech) renderPart(p Part) string {
+	switch p := p.(type) {
+	case Text:
+		return string(p)
+	case CardName:
+		return string(p)
+	case Cost:
+		return spokenCost(string(p))
+	case Rules:
+		return spokenRules(string(p))
+	case PT:
+		return fmt.Sprintf("power %s, toughness %s", spokenValue(p.Power), spokenValue(p.Toughness))
+	case Counter:
+		return counter(p, spokenStats(p.Kind))
+	case Copies:
+		return fmt.Sprintf(", %d of them", int(p))
+	case Turn:
+		return p.String()
+	}
+	return ""
+}
+
+type tagged struct{ inner Renderer }
+
+func (t tagged) Render(m Message) string   { return render(t, m) }
+func (t tagged) Lines(ms []Message) string { return lines(t, ms) }
+
+func (t tagged) renderPart(p Part) string {
+	switch p.(type) {
+	case CardName:
+		return "<card>" + t.inner.renderPart(p) + "</card>"
+	case Turn:
+		return "<turn>" + t.inner.renderPart(p) + "</turn>"
+	}
+	return t.inner.renderPart(p)
+}
+
+func render(r Renderer, m Message) string {
 	var b strings.Builder
 	for _, p := range m {
-		switch p := p.(type) {
-		case Text:
-			b.WriteString(string(p))
-		case CardName:
-			b.WriteString(string(p))
-		case Cost:
-			b.WriteString(spokenCost(string(p)))
-		case Rules:
-			b.WriteString(spokenRules(string(p)))
-		case PT:
-			fmt.Fprintf(&b, "power %s, toughness %s", spokenValue(p.Power), spokenValue(p.Toughness))
-		case Counter:
-			b.WriteString(counter(p, spokenStats(p.Kind)))
-		case Copies:
-			fmt.Fprintf(&b, ", %d of them", int(p))
-		}
+		b.WriteString(r.renderPart(p))
 	}
 	return b.String()
 }
-
-func (s speech) Lines(ms []Message) string { return lines(s, ms) }
 
 func lines(r Renderer, ms []Message) string {
 	out := make([]string, len(ms))

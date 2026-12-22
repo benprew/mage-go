@@ -191,7 +191,8 @@ work with `oracle-replay <recording>`.
 
 `mtgtext` plays a game against the computer through plain commands, typed or
 spoken ("cast bolt", "attack", "end turn"). `--speech` spells out symbols for
-text-to-speech. Type `help` in a game for the commands.
+text-to-speech. `--color auto|always|never` colors card names and turn
+headings; `auto` colors only an interactive terminal and honors `NO_COLOR`. Type `help` in a game for the commands.
 
 ```bash
 go build -o mtgtext ./cmd/mtgtext

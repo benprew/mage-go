@@ -577,7 +577,7 @@ func (it *Interpreter) announceSpell(opt interactive.ActionOption) (mage.Priorit
 	}
 	choices := mage.SpellChoices{}
 	if opt.NeedsX {
-		x, o := it.askNumber(Message{Text(fmt.Sprintf("%s: X is how much? 0 to %d.", card.Name(), opt.MaxXValue))}, 0, opt.MaxXValue)
+		x, o := it.askNumber(about(card.Name(), fmt.Sprintf("X is how much? 0 to %d.", opt.MaxXValue)), 0, opt.MaxXValue)
 		if o != answered {
 			return mage.PriorityAction{}, o
 		}
@@ -658,31 +658,36 @@ func (it *Interpreter) chooseTargets(source string, candidates []uuid.UUID, lo, 
 	for i, id := range candidates {
 		choices[i] = it.targetChoice(id)
 	}
-	prefix := ""
-	if source != "" {
-		prefix = source + ": "
-	}
 	if lo >= len(candidates) {
-		it.tell(slices.Concat(Message{Text(prefix + "targets ")}, joinLines(choices, all(choices)), Message{Text(".")}))
+		it.tell(slices.Concat(about(source, "targets "), joinLines(choices, all(choices)), Message{Text(".")}))
 		return candidates, answered
 	}
 	var prompt string
 	switch {
 	case lo == 1 && hi == 1:
-		prompt = prefix + "choose a target."
+		prompt = "choose a target."
 	case lo == 0 && hi == 1:
-		prompt = prefix + "choose a target, or say none."
+		prompt = "choose a target, or say none."
 	case lo == hi:
-		prompt = fmt.Sprintf("%schoose %d targets.", prefix, hi)
+		prompt = fmt.Sprintf("choose %d targets.", hi)
 	default:
-		prompt = fmt.Sprintf("%schoose %d to %d targets.", prefix, lo, hi)
+		prompt = fmt.Sprintf("choose %d to %d targets.", lo, hi)
 	}
-	picked, o := it.chooseSeveral(Message{Text(prompt)}, choices, lo, hi, "target", false)
+	picked, o := it.chooseSeveral(about(source, prompt), choices, lo, hi, "target", false)
 	ids := make([]uuid.UUID, len(picked))
 	for i, c := range picked {
 		ids[i] = candidates[c]
 	}
 	return ids, o
+}
+
+// about prefixes a question with the card it's about ("Lightning Bolt: choose a
+// target."), or capitalizes it when there is no card.
+func about(card, question string) Message {
+	if card == "" {
+		return Message{Text(strings.ToUpper(question[:1]) + question[1:])}
+	}
+	return Message{CardName(card), Text(": " + question)}
 }
 
 func joinLines(choices []choice, idx []int) Message {
@@ -974,7 +979,7 @@ func (it *Interpreter) declareBlockers(d decision.DeclareBlockers) (decision.Ans
 			}
 		}
 		if len(canBlock) == 0 {
-			it.say("%s can't block any of the attackers.", blocker.Name())
+			it.tell(Message{CardName(blocker.Name()), Text(" can't block any of the attackers.")})
 			continue
 		}
 		a := canBlock[0]
@@ -994,7 +999,7 @@ func (it *Interpreter) declareBlockers(d decision.DeclareBlockers) (decision.Ans
 				} else if o == quit {
 					return decision.Answer{}, quit
 				}
-				it.say("%s can't block %q.", blocker.Name(), target)
+				it.tell(Message{CardName(blocker.Name()), Text(fmt.Sprintf(" can't block %q.", target))})
 			}
 			if a < 0 {
 				continue
@@ -1308,7 +1313,7 @@ func (it *Interpreter) tapForMana(perm *mage.Permanent, color core.Color) outcom
 		before[c] = pool.Count(c)
 	}
 	if err := it.game.TapForManaWithColor(it.me, perm.ID(), color); err != nil {
-		it.say("You can't tap %s for mana: %v.", perm.Name(), err)
+		it.tell(Message{Text("You can't tap "), CardName(perm.Name()), Text(fmt.Sprintf(" for mana: %v.", err))})
 		return handled
 	}
 	var added []string
@@ -1431,4 +1436,29 @@ func (it *Interpreter) opponent() uuid.UUID {
 		}
 	}
 	return it.me
+}
+
+// KeepHand asks whether the player keeps their opening hand. The player can
+// read, show, and ask for help before answering. It reports false for ok when
+// the player leaves the game.
+func (it *Interpreter) KeepHand(g *mage.Game, me uuid.UUID) (keep, ok bool) {
+	it.game, it.me = g, me
+	it.view = For(g, me)
+	defer it.withHint("Say yes to keep this hand, or no to shuffle it away and draw one card fewer. You can read any card in it first.")()
+	hand := it.view.Hand(me)
+	it.tell(append([]Message{{Text("Your opening hand:")}}, hand[1:]...)...)
+	prompt := Message{Text(fmt.Sprintf("Keep this hand? It has %s. Say yes or no.", count(len(g.GetPlayer(me).Hand()), "card")))}
+	for {
+		line, ok := it.ask(prompt, func() []Message { return hand })
+		if !ok {
+			return false, false
+		}
+		switch {
+		case isAny(line, "yes", "y", "keep", "keep it"):
+			return true, true
+		case isAny(line, "no", "n", "mulligan"):
+			return false, true
+		}
+		it.say("Say yes to keep this hand, or no to shuffle it away and draw one card fewer.")
+	}
 }

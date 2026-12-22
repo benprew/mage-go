@@ -150,3 +150,29 @@ func TestEmptyLineIsSavedAsPass(t *testing.T) {
 		t.Errorf("saved session = %q, want the header, yes, and pass", lines)
 	}
 }
+
+func TestColorMarksCardsAndTurns(t *testing.T) {
+	args := []string{"--seed", "2", "--deck", "testdata/decks/red.dck", "--opp-deck", "testdata/decks/green.dck"}
+	colored := run(t, slices.Concat(args, []string{"--color", "always"}), "yes\nquit\n")
+	for _, want := range []string{cardColor + "Mountain" + resetColor, turnColor + "Turn 1, your turn." + resetColor} {
+		if !strings.Contains(colored, want) {
+			t.Errorf("colored output lacks %q:\n%s", want, colored)
+		}
+	}
+	for _, args := range [][]string{args, slices.Concat(args, []string{"--color", "never"})} {
+		if plain := run(t, args, "yes\nquit\n"); strings.Contains(plain, "\x1b[") || strings.Contains(plain, "<card>") {
+			t.Errorf("%v: output has color codes or tags:\n%s", args, plain)
+		}
+	}
+}
+
+func TestReadAndShowWhileDecidingToMulligan(t *testing.T) {
+	out := run(t, []string{"--seed", "2", "--deck", "testdata/decks/red.dck", "--opp-deck", "testdata/decks/green.dck"},
+		"read hill giant\nshow hand\nhelp\nyes\nquit\n")
+	opening, _, _ := strings.Cut(out, "Turn 1,")
+	for _, want := range []string{"Creature — Giant", "Your hand:\n  Hill Giant", "Say yes to keep this hand"} {
+		if !strings.Contains(opening, want) {
+			t.Errorf("before the game starts, output lacks %q:\n%s", want, opening)
+		}
+	}
+}

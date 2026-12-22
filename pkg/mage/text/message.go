@@ -1,5 +1,7 @@
 package text
 
+import "fmt"
+
 // Message is a line of text built from typed parts, so that each Renderer can
 // present symbols, numbers, and names in the way that suits its medium.
 type Message []Part
@@ -44,3 +46,13 @@ func (Counter) part()  {}
 type Copies int
 
 func (Copies) part() {}
+
+// Turn announces the start of a turn. Whose is "your" or a possessive name.
+type Turn struct {
+	Number int
+	Whose  string
+}
+
+func (Turn) part() {}
+
+func (t Turn) String() string { return fmt.Sprintf("Turn %d, %s turn.", t.Number, t.Whose) }

@@ -109,7 +109,7 @@ func (n *Narrator) Observe(g *mage.Game, evt core.GameEvent, before *mage.Game) 
 	}
 	if turn := g.CurrentTurn(); turn != n.turn {
 		n.turn = turn
-		n.say(Text(fmt.Sprintf("Turn %d, %s turn.", turn, view.possessive(g.ActivePlayerObj().PlayerID()))))
+		n.say(Turn{Number: turn, Whose: view.possessive(g.ActivePlayerObj().PlayerID())})
 	}
 	if n.held != nil {
 		if evt.Type == core.EvtDamageDealt && evt.TargetID == n.heldPlayer && evt.Amount == n.heldAmount {

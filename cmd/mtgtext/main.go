@@ -3,7 +3,7 @@
 // typed, which also makes it a way to test the rules engine.
 //
 //	mtgtext [--seed N] [--deck FILE.dck] [--opp-deck FILE.dck] [--as 1|2]
-//	        [--turns N] [--speech] [--script FILE]
+//	        [--turns N] [--speech] [--color auto|always|never] [--script FILE]
 //
 // A session saved with "save" starts with a "#!mtgtext <options>" line; run
 // it with --script to replay it, then keep playing.
@@ -33,6 +33,7 @@ type options struct {
 	as      int
 	turns   int
 	speech  bool
+	color   string
 	script  string
 }
 
@@ -72,12 +73,16 @@ func parseOptions(args []string) (options, error) {
 	fs.IntVar(&o.as, "as", 1, "play first (1) or second (2)")
 	fs.IntVar(&o.turns, "turns", 100, "end the game after this many turns")
 	fs.BoolVar(&o.speech, "speech", false, "write for text-to-speech: symbols become words")
+	fs.StringVar(&o.color, "color", "auto", "color card names and turns: auto, always, or never")
 	fs.StringVar(&o.script, "script", "", `read commands from a file first ("-" for standard input)`)
 	if err := fs.Parse(append(header, args...)); err != nil {
 		return options{}, err
 	}
 	if o.as != 1 && o.as != 2 {
 		return options{}, fmt.Errorf("--as must be 1 or 2")
+	}
+	if o.color != "auto" && o.color != "always" && o.color != "never" {
+		return options{}, fmt.Errorf("--color must be auto, always, or never")
 	}
 	if o.seed == 0 {
 		o.seed = rand.Uint64N(1_000_000) + 1

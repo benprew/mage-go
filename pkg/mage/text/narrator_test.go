@@ -120,3 +120,53 @@ func TestNarrateYourDraw(t *testing.T) {
 	transcript := m.playTurns(2)
 	mustContain(t, transcript, "Turn 2, your turn.\n", "You draw Island.\n")
 }
+
+func TestNarrationTagsTurnsAndCards(t *testing.T) {
+	m := narrated(t, []string{"cast bolt", "wall"}, passEverything, false)
+	m.permanent("Mountain", m.you)
+	m.hand("Lightning Bolt", m.you)
+	m.permanent("Wall of Wood", m.bob)
+	var tagged strings.Builder
+	narrator := text.NewNarrator(m.you.PlayerID(), func(ms ...text.Message) {
+		tagged.WriteString(text.Tagged(text.Screen).Lines(ms) + "\n")
+	})
+	text.Listen(m.game, narrator)
+	m.playTurns(2)
+	mustContain(t, tagged.String(),
+		"<turn>Turn 1, your turn.</turn>\n",
+		"You cast <card>Lightning Bolt</card>, targeting <card>Wall of Wood</card>.\n",
+		"<turn>Turn 2, Bob's turn.</turn>\n")
+}
+
+func TestPromptsTagCardNames(t *testing.T) {
+	s := &script{lines: []string{"cast bolt", "bob"}}
+	tagged := &taggedScript{script: s}
+	m := newMatch(t, nil, passEverything, false)
+	m.you = decision.NewSeat("You", text.NewInterpreter(tagged))
+	m.game = mage.NewGame(m.you, m.bob)
+	for range 10 {
+		m.you.AddToLibrary(m.card("Island", m.you))
+	}
+	m.game.SetTurn(0)
+	decision.Attach(m.game, nil)
+	m.permanent("Mountain", m.you)
+	m.hand("Lightning Bolt", m.you)
+	m.play()
+	mustContain(t, tagged.out.String(), "> <card>Lightning Bolt</card>: choose a target. bob")
+}
+
+// taggedScript is a script whose output is rendered with tags.
+type taggedScript struct {
+	script *script
+	out    strings.Builder
+}
+
+func (s *taggedScript) Tell(lines ...text.Message) {
+	s.out.WriteString(text.Tagged(text.Screen).Lines(lines) + "\n")
+}
+
+func (s *taggedScript) Ask(prompt text.Message) (string, bool) {
+	line, ok := s.script.Ask(prompt)
+	s.out.WriteString("> " + text.Tagged(text.Screen).Render(prompt) + " " + line + "\n")
+	return line, ok
+}

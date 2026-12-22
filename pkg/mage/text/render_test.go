@@ -69,3 +69,31 @@ func TestRenderLines(t *testing.T) {
 		t.Errorf("Lines = %q, want %q", got, want)
 	}
 }
+
+func TestTaggedRendering(t *testing.T) {
+	cast := text.Message{text.Text("You cast "), text.CardName("Lightning Bolt"), text.Text(", "), text.Cost("{R}"), text.Text(".")}
+	turn := text.Message{text.Turn{Number: 2, Whose: "Bob's"}}
+	tests := []struct {
+		name string
+		r    text.Renderer
+		msg  text.Message
+		want string
+	}{
+		{"plain card", text.Screen, cast, "You cast Lightning Bolt, {R}."},
+		{"tagged card", text.Tagged(text.Screen), cast, "You cast <card>Lightning Bolt</card>, {R}."},
+		{"tagged speech", text.Tagged(text.Speech), cast, "You cast <card>Lightning Bolt</card>, 1 red."},
+		{"plain turn", text.Screen, turn, "Turn 2, Bob's turn."},
+		{"tagged turn", text.Tagged(text.Screen), turn, "<turn>Turn 2, Bob's turn.</turn>"},
+		{"tagged lines", text.Tagged(text.Screen), text.Message{text.Text("plain")}, "plain"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.r.Render(tt.msg); got != tt.want {
+				t.Errorf("Render = %q, want %q", got, tt.want)
+			}
+		})
+	}
+	if got, want := text.Tagged(text.Screen).Lines([]text.Message{turn, cast}), "<turn>Turn 2, Bob's turn.</turn>\nYou cast <card>Lightning Bolt</card>, {R}."; got != want {
+		t.Errorf("Lines = %q, want %q", got, want)
+	}
+}

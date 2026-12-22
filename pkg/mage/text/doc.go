@@ -8,6 +8,10 @@ finished strings. A [Renderer] turns them into text for one medium:
 	text.Screen.Render(m) // "Llanowar Elves {G}, 1/1"
 	text.Speech.Render(m) // "Llanowar Elves 1 green, power 1, toughness 1"
 
+[Tagged] wraps either renderer to mark card names and turn headings
+(<card>Lightning Bolt</card>, <turn>Turn 2, Bob's turn.</turn>) for interfaces that
+style them; Screen and Speech never add tags.
+
 [Speech] spells out symbols so that text-to-speech can read them: "{T}: Add
 {G}." becomes "Tap: Add 1 green.", "+1/+1" becomes "plus 1 plus 1", and modal
 bullets become "Mode 1:", "Mode 2:".
