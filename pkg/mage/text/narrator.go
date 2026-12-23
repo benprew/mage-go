@@ -31,13 +31,18 @@ type Narrator struct {
 	blocks     map[uuid.UUID][]uuid.UUID
 	sacrificed map[uuid.UUID]bool
 
+	// TODO: add more clear reporting from the engine, as below, for
+	// this and any future users.
+
 	// The engine doesn't report where a permanent entered from, so the
 	// narrator remembers which cards were in a hand or on the stack.
+	// TODO: update the engine to provide this data?
 	inHand, onStack map[uuid.UUID]bool
 
 	// Nor does it report a spell being countered or counters being placed,
 	// so the narrator notices spells that leave the stack without resolving
 	// and compares each permanent's counters with what it saw before.
+	// TODO: add these items too?
 	game     *mage.Game
 	resolved map[uuid.UUID]bool
 	counters map[uuid.UUID][core.NumCounters]uint8
