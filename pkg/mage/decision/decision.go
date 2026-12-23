@@ -33,9 +33,11 @@ type DeclareBlockers struct {
 	Attackers []*mage.Permanent
 }
 
-// AssignCombatDamage asks the attacking player to order an attacker's
-// blockers and divide its combat damage among them (CR 510.1c). Answer with
-// Answer.IDs as the damage assignment order and Answer.Damage as the amounts.
+// AssignCombatDamage asks the attacking player to divide an attacker's combat
+// damage among its blockers as they choose (CR 510.1c). Answer with
+// Answer.Damage as the amounts. Answer.IDs must list each blocker once: the
+// engine's interface still takes a blocker order, though the rules no longer
+// use one.
 type AssignCombatDamage struct {
 	Attacker *mage.Permanent
 	Blockers []*mage.Permanent
