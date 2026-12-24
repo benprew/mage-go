@@ -4,6 +4,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/benprew/mage-go/pkg/mage"
 	"github.com/benprew/mage-go/pkg/mage/core"
 	"github.com/benprew/mage-go/pkg/mage/gametest"
 )
@@ -674,5 +675,57 @@ func TestMagicalHack(t *testing.T) {
 		// Bog Wraith should have forestwalk instead of swampwalk.
 		g.AssertHasAbility(gametest.PlayerA, "Bog Wraith", core.Forestwalk, true)
 		g.AssertHasAbility(gametest.PlayerA, "Bog Wraith", core.Swampwalk, false)
+	})
+}
+
+type failOnChooseCardsPlayer struct {
+	*mage.BasePlayer
+	t *testing.T
+}
+
+func (p *failOnChooseCardsPlayer) ChooseCardsFromHand(amount int, reason string, g mage.GameReader) []*mage.Card {
+	p.t.Errorf("ChooseCardsFromHand was called for random discard (amount=%d, reason=%q)", amount, reason)
+	return p.BasePlayer.ChooseCardsFromHand(amount, reason, g)
+}
+
+func TestMindTwist(t *testing.T) {
+	t.Run("discards_X_cards_at_random_without_player_choice", func(t *testing.T) {
+		pA := mage.NewBasePlayer("PlayerA")
+		pB := &failOnChooseCardsPlayer{BasePlayer: mage.NewBasePlayer("PlayerB"), t: t}
+		g := mage.NewGame(pA, pB)
+		g.SetSeed(42)
+		g.SetStep(core.PrecombatMain)
+		for range 4 {
+			swamp, err := mage.CreateCard("Swamp")
+			if err != nil {
+				t.Fatal(err)
+			}
+			swamp.SetOwner(pA.PlayerID())
+			g.PutOnBattlefield(swamp, pA.PlayerID())
+		}
+		twist, err := mage.CreateCard("Mind Twist")
+		if err != nil {
+			t.Fatal(err)
+		}
+		twist.SetOwner(pA.PlayerID())
+		pA.AddToHand(twist)
+		for _, name := range []string{"Grizzly Bears", "Hill Giant", "Lightning Bolt", "Giant Growth"} {
+			c, err := mage.CreateCard(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.SetOwner(pB.PlayerID())
+			pB.AddToHand(c)
+		}
+		if err := g.CastSpellByID(pA.PlayerID(), twist.ID(), []uuid.UUID{pB.PlayerID()}, 3); err != nil {
+			t.Fatalf("CastSpellByID: %v", err)
+		}
+		g.ResolveStack()
+		if len(pB.Hand()) != 1 {
+			t.Fatalf("expected 1 card remaining in hand after X=3 random discard, got %d", len(pB.Hand()))
+		}
+		if len(pB.Graveyard()) != 3 {
+			t.Fatalf("expected 3 cards in graveyard after X=3 random discard, got %d", len(pB.Graveyard()))
+		}
 	})
 }

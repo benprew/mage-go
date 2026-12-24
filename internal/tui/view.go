@@ -293,6 +293,11 @@ func (m Model) View() string {
 			b.WriteString(menuNormalStyle.Render(fmt.Sprintf("  Press enter to confirm (%d selected / %d required)", countSelected(m.choiceSelected), req.Amount)))
 			b.WriteString("\n")
 		}
+	} else if m.selectingX {
+		b.WriteString(labelStyle.Render(fmt.Sprintf("Choose X for %s (0-%d, up/down to change, enter to confirm, esc to cancel)", m.pendingAction.CardName, m.xMax)))
+		b.WriteString("\n")
+		b.WriteString(menuCursorStyle.Render(fmt.Sprintf("> X = %d", m.xValue)))
+		b.WriteString("\n")
 	} else if m.selectingTarget {
 		b.WriteString(labelStyle.Render("Choose Target (esc to cancel)"))
 		b.WriteString("\n")

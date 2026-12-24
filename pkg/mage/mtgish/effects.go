@@ -150,7 +150,7 @@ func compileEffect(node taggedNode, scope compileScope) (mage.Effect, error) {
 			return nil, err
 		}
 		return mage.ReturnFromGraveyardToHandTarget(), nil
-	case "DrawACard", "DrawNumberCards", "GainLife", "GainLifeForEach", "LoseLife", "DiscardACard", "DiscardACardAtRandom", "DiscardNumberCards", "MillNumberCards", "SacrificeAPermanent", "SacrificeNumberPermanents", "PutAPermanentIntoItsOwnersHand", "GainControlOfPermanent", "GainControlOfPermanentUntil", "TakeAnExtraTurn":
+	case "DrawACard", "DrawNumberCards", "GainLife", "GainLifeForEach", "LoseLife", "DiscardACard", "DiscardACardAtRandom", "DiscardNumberCards", "DiscardNumberCardsAtRandom", "MillNumberCards", "SacrificeAPermanent", "SacrificeNumberPermanents", "PutAPermanentIntoItsOwnersHand", "GainControlOfPermanent", "GainControlOfPermanentUntil", "TakeAnExtraTurn":
 		return compilePlayerEffect(node, mage.SelectController(), scope)
 	case "PlayerAction":
 		args, err := node.tuple(2)
@@ -314,6 +314,10 @@ func compilePlayerEffect(node taggedNode, player mage.PlayerSelector, scope comp
 	case "DiscardNumberCards":
 		return compilePlayerAmount(node, player, scope, func(player mage.PlayerSelector, amount mage.ValueSource) mage.Effect {
 			return mage.Discard(player, amount)
+		})
+	case "DiscardNumberCardsAtRandom":
+		return compilePlayerAmount(node, player, scope, func(player mage.PlayerSelector, amount mage.ValueSource) mage.Effect {
+			return mage.Discard(player, amount, mage.AtRandom())
 		})
 	case "SacrificeAPermanent":
 		filter, err := compileObjectFilter(node.Args, "_Permanents", node.argsPath(), scope)

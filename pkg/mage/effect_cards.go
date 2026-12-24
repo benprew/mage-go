@@ -79,6 +79,12 @@ func (e *discardCardsEffect) Targeting(sel PlayerSelector) *discardCardsEffect {
 	return e
 }
 
+// AtRandom configures the discard effect to select cards at random.
+func (e *discardCardsEffect) AtRandom() *discardCardsEffect {
+	e.random = true
+	return e
+}
+
 func (e *discardCardsEffect) Text() string {
 	if e.all {
 		return "discard your hand"

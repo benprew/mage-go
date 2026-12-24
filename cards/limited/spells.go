@@ -237,9 +237,12 @@ func registerSpells() {
 		)
 	})
 
+	// Mind Twist {X}{B}
+	// Sorcery
+	// Target player discards X cards at random.
 	Register("Mind Twist", func() *Card {
 		return NewSorcery("Mind Twist", "{X}{B}",
-			NewTargetedSpell(TargetPlayer(), DiscardCards(XValue())),
+			NewTargetedSpell(TargetPlayer(), DiscardCards(XValue()).AtRandom()),
 		)
 	})
 

@@ -44,7 +44,11 @@ type Model struct {
 	blockerAssignCursor int
 	blockerAssignments  []mage.BlockAssignment // accumulated blocker->attacker pairs
 
-	// For target selection
+	// For X-value and target selection
+	selectingX      bool
+	xValue          int
+	xMax            int
+	pendingOption   interactive.ActionOption
 	selectingTarget bool
 	pendingAction   interactive.PriorityAction
 	targetOptions   []uuid.UUID
@@ -149,6 +153,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.cursor = 0
 		m.selected = make(map[int]bool)
 		m.assigningBlocker = false
+		m.selectingX = false
 		m.selectingTarget = false
 		m.pendingChoice = nil
 		m.browsing = false
@@ -213,6 +218,11 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// Player choice (sacrifice, discard, mana color, tutor, may) — from game goroutine
 	if m.pendingChoice != nil {
 		return m.handleChoiceKey(msg)
+	}
+
+	// X-value selection mode
+	if m.selectingX {
+		return m.handleXKey(msg)
 	}
 
 	// Target selection mode
@@ -331,7 +341,14 @@ func (m Model) handleEnter() (tea.Model, tea.Cmd) {
 				CardID:   opt.CardID,
 				CardName: opt.CardName,
 			}
+			m.pendingOption = opt
 
+			if opt.NeedsX {
+				m.selectingX = true
+				m.xMax = opt.MaxXValue
+				m.xValue = opt.MaxXValue
+				return m, nil
+			}
 			if opt.NeedsTarget && len(opt.ValidTargets) > 0 {
 				m.selectingTarget = true
 				m.targetOptions, m.targetLabels = opt.ValidTargets, opt.ValidTargetLabels
@@ -430,6 +447,34 @@ func (m *Model) submitChoice(req *interactive.ChoiceRequest, singleIdx int, mult
 	m.pendingChoice = nil
 	m.choiceSelected = nil
 	m.toChoiceResps <- resp
+}
+
+func (m Model) handleXKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "up", "k", "right", "l", "+":
+		if m.xValue < m.xMax {
+			m.xValue++
+		}
+	case "down", "j", "left", "h", "-":
+		if m.xValue > 0 {
+			m.xValue--
+		}
+	case "esc":
+		m.selectingX = false
+	case "enter":
+		m.selectingX = false
+		m.pendingAction.XValue = m.xValue
+		opt := m.pendingOption
+		if opt.NeedsTarget && len(opt.ValidTargets) > 0 {
+			m.selectingTarget = true
+			m.targetOptions, m.targetLabels = opt.ValidTargets, opt.ValidTargetLabels
+			m.targetCursor = 0
+			return m, nil
+		}
+		m.toGame <- m.pendingAction
+		return m, waitForGameState(m.fromGame)
+	}
+	return m, nil
 }
 
 func (m Model) handleTargetKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
