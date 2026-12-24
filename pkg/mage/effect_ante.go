@@ -13,7 +13,7 @@ type AnteCardTarget struct {
 
 // TargetCardInAnte selects one card in the shared ante zone.
 func TargetCardInAnte() Target {
-	return &AnteCardTarget{BaseTarget: BaseTarget{min: 1, max: 1}}
+	return &AnteCardTarget{min: 1, max: 1}
 }
 
 func (t *AnteCardTarget) Possible(_ uuid.UUID, _ *Card, g *Game) []uuid.UUID {
