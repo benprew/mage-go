@@ -1,0 +1,34 @@
+package cards_test
+
+import (
+	"testing"
+
+	_ "github.com/benprew/mage-go/cards"
+	"github.com/benprew/mage-go/pkg/catalog"
+	"github.com/benprew/mage-go/pkg/mage"
+)
+
+// uncataloged lists custom cards, which have no printed set entry, and
+// cards missing from the embedded Scryfall printing metadata.
+//
+// XXX: Mathematics and Pia Nalaar, Consul of Revival need their sets' catalog
+// data refetched.
+var uncataloged = map[string]bool{
+	"Modal Test Artifact":           true,
+	"Wraithbloom Cultivator":        true,
+	"Mathematics":                   true,
+	"Pia Nalaar, Consul of Revival": true,
+}
+
+// TestRegisteredCardsHaveCatalogEntries verifies that every registered card
+// has printing metadata in the catalog.
+func TestRegisteredCardsHaveCatalogEntries(t *testing.T) {
+	for _, name := range mage.RegisteredCardNames() {
+		if uncataloged[name] {
+			continue
+		}
+		if len(catalog.Global().CardByName(name)) == 0 {
+			t.Errorf("%s has no catalog entry", name)
+		}
+	}
+}
