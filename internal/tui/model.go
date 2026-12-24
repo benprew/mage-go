@@ -41,6 +41,7 @@ type Model struct {
 	// For blocker assignment
 	assigningBlocker    bool
 	blockerID           uuid.UUID
+	blockerValidTargets []uuid.UUID
 	blockerAssignCursor int
 	blockerAssignments  []mage.BlockAssignment // accumulated blocker->attacker pairs
 
@@ -153,6 +154,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.cursor = 0
 		m.selected = make(map[int]bool)
 		m.assigningBlocker = false
+		m.blockerValidTargets = nil
 		m.selectingX = false
 		m.selectingTarget = false
 		m.pendingChoice = nil
@@ -313,6 +315,7 @@ func (m Model) handleEnter() (tea.Model, tea.Cmd) {
 			// Start assigning this blocker to an attacker
 			m.assigningBlocker = true
 			m.blockerID = opt.PermanentID
+			m.blockerValidTargets = opt.ValidTargets
 			m.blockerAssignCursor = 0
 			return m, nil
 		}
@@ -501,8 +504,8 @@ func (m Model) handleTargetKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) handleBlockerAssignKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	// Show list of attackers to assign the blocker to
-	attackers := getAttackers(m.state)
+	// Show only attackers that this blocker can legally block.
+	attackers := getAttackersForBlocker(m.state, m.blockerValidTargets)
 
 	switch msg.String() {
 	case "up", "k":
@@ -770,4 +773,22 @@ func getAttackers(state *interactive.GameState) []attackerInfo {
 		}
 	}
 	return attackers
+}
+
+func getAttackersForBlocker(state *interactive.GameState, validTargets []uuid.UUID) []attackerInfo {
+	all := getAttackers(state)
+	if len(validTargets) == 0 {
+		return nil
+	}
+	allowed := make(map[uuid.UUID]bool, len(validTargets))
+	for _, id := range validTargets {
+		allowed[id] = true
+	}
+	var filtered []attackerInfo
+	for _, atk := range all {
+		if allowed[atk.ID] {
+			filtered = append(filtered, atk)
+		}
+	}
+	return filtered
 }

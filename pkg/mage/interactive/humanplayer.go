@@ -87,6 +87,9 @@ func (p *HumanPlayer) DeclareBlockers(g *mage.Game) []mage.BlockAssignment {
 	if len(eligible) == 0 {
 		return nil
 	}
+	if forced, allForced := forcedBlockerAssignments(g, p.PlayerID(), eligible); allForced {
+		return forced
+	}
 	idx := findPlayerIndex(g, p.PlayerID())
 	state := SnapshotGameState(g, idx)
 	if !p.sendGameMsg(GameMsg{

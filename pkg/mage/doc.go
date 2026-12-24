@@ -677,7 +677,8 @@
 // together with their indirectly phased-out attachments. [PhaseOutObjects]
 // phases out selected permanents directly. [Game.PhaseOutUntilLeaves] phases
 // out a permanent and suppresses untap-step phase-in until the source leaves
-// the battlefield.
+// the battlefield. [Game.LegalBlockTargets] reports the legal attacker targets
+// for a blocker under Lure (MustBeBlocked) requirements.
 // [AttachedObject] selects an Aura's attached permanent using live state or LKI.
 // [SearchLibrary] searches, moves matching cards, and shuffles in CR order.
 // [CreateDelayedTrigger] and [CreateDelayedTriggerForObject] schedule one-shot

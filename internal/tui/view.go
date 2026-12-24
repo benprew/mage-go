@@ -310,7 +310,7 @@ func (m Model) View() string {
 			b.WriteString("\n")
 		}
 	} else if m.assigningBlocker {
-		attackers := getAttackers(m.state)
+		attackers := getAttackersForBlocker(m.state, m.blockerValidTargets)
 		if len(m.blockerAssignments) > 0 {
 			b.WriteString(labelStyle.Render("Blockers assigned:"))
 			b.WriteString("\n")

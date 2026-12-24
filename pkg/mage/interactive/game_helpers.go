@@ -130,19 +130,12 @@ func getEligibleBlockers(g *mage.Game, playerID uuid.UUID) []*mage.Permanent {
 func blockerOptions(g *mage.Game, defenderID uuid.UUID, eligible []*mage.Permanent) []ActionOption {
 	options := make([]ActionOption, 0, len(eligible)+1)
 	for _, perm := range eligible {
+		validTargets, _ := g.LegalBlockTargets(perm, defenderID)
 		opt := ActionOption{
-			Type:        ActionSelectBlockers,
-			Label:       fmt.Sprintf("%s %d/%d", perm.Name(), perm.CurrentPower(g), perm.CurrentToughness(g)),
-			PermanentID: perm.ID(),
-		}
-		for _, group := range g.CombatGroups() {
-			attacker := g.FindPermanent(group.AttackerID)
-			if attacker == nil {
-				continue
-			}
-			if mage.CanBlock(perm, attacker, g) && !mage.HasLandwalkEvasion(attacker, defenderID, g) {
-				opt.ValidTargets = append(opt.ValidTargets, group.AttackerID)
-			}
+			Type:         ActionSelectBlockers,
+			Label:        fmt.Sprintf("%s %d/%d", perm.Name(), perm.CurrentPower(g), perm.CurrentToughness(g)),
+			PermanentID:  perm.ID(),
+			ValidTargets: validTargets,
 		}
 		options = append(options, opt)
 	}
@@ -151,6 +144,28 @@ func blockerOptions(g *mage.Game, defenderID uuid.UUID, eligible []*mage.Permane
 		Label: "Done (confirm blocks)",
 	})
 	return options
+}
+
+func forcedBlockerAssignments(g *mage.Game, defenderID uuid.UUID, eligible []*mage.Permanent) ([]mage.BlockAssignment, bool) {
+	var forced []mage.BlockAssignment
+	hasChoice := false
+	for _, perm := range eligible {
+		targets, isForced := g.LegalBlockTargets(perm, defenderID)
+		if len(targets) == 0 {
+			continue
+		}
+		if !isForced {
+			hasChoice = true
+			continue
+		}
+		for _, atkID := range targets {
+			forced = append(forced, mage.BlockAssignment{
+				BlockerID:  perm.ID(),
+				AttackerID: atkID,
+			})
+		}
+	}
+	return forced, !hasChoice && len(forced) > 0
 }
 
 func combatDamageOptions(g *mage.Game, attacker *mage.Permanent, blockers []*mage.Permanent, totalPower int) []ActionOption {

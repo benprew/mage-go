@@ -89,3 +89,60 @@ func TestModel_PhasedOutPermanentsAreHiddenFromBattlefieldAndBrowser(t *testing.
 		}
 	}
 }
+
+func TestModel_BlockerAssignmentRespectsValidTargets(t *testing.T) {
+	toGame := make(chan interactive.PriorityAction, 1)
+	fromGame := make(chan interactive.GameMsg, 1)
+	choiceReqs := make(chan interactive.ChoiceRequest, 1)
+	choiceResps := make(chan interactive.ChoiceResponse, 1)
+
+	luredID := uuid.New()
+	otherID := uuid.New()
+	blockerID := uuid.New()
+
+	m := NewModel(toGame, fromGame, choiceReqs, choiceResps)
+	updated, _ := m.Update(gameStateMsg{
+		State: &interactive.GameState{
+			Turn: 1,
+			Step: "Declare Blockers",
+			Opponent: interactive.PlayerState{
+				Name: "AI",
+				Battlefield: []interactive.PermanentState{
+					{ID: otherID, Name: "Hill Giant", IsCreature: true, Attacking: true},
+					{ID: luredID, Name: "Grizzly Bears", IsCreature: true, Attacking: true},
+				},
+			},
+		},
+		Prompt: interactive.PromptDeclareBlockers,
+		Options: []interactive.ActionOption{
+			{
+				Type:         interactive.ActionSelectBlockers,
+				Label:        "Gray Ogre 2/2",
+				PermanentID:  blockerID,
+				ValidTargets: []uuid.UUID{luredID},
+			},
+			{Type: interactive.ActionPass, Label: "Done (confirm blocks)"},
+		},
+	})
+	m = updated.(Model)
+
+	// Open blocker assignment for Gray Ogre; only the lured attacker must be listed.
+	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = updated.(Model)
+	attackers := getAttackersForBlocker(m.state, m.blockerValidTargets)
+	if len(attackers) != 1 || attackers[0].ID != luredID {
+		t.Fatalf("expected only lured attacker %s, got %+v", luredID, attackers)
+	}
+	// Assign first (and only) attacker, then move to Done and submit.
+	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = updated.(Model)
+	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m = updated.(Model)
+	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_ = updated.(Model)
+
+	act := <-toGame
+	if act.Type != interactive.ActionSelectBlockers || len(act.Blockers) != 1 || act.Blockers[0].AttackerID != luredID {
+		t.Fatalf("unexpected blocker action: %+v", act)
+	}
+}

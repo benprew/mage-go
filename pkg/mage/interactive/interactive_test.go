@@ -477,3 +477,110 @@ func TestHumanPlayer_ChooseDamageDistribution(t *testing.T) {
 		}
 	})
 }
+
+func TestHumanPlayer_DeclareBlockers_LureAutoAssignsWhenNoChoice(t *testing.T) {
+	attacker := mage.NewBasePlayer("Attacker")
+	defender := interactive.NewHumanPlayer("Defender")
+	g := mage.NewGame(attacker, defender)
+	g.SetActivePlayerIndex(0)
+	g.SetStep(core.DeclareBlockers)
+
+	luredCard := mage.NewCreature("Grizzly Bears", "{1}{G}", 2, 2, mage.WithKeyword(core.MustBeBlocked))
+	otherCard := mage.NewCreature("Hill Giant", "{3}{R}", 3, 3)
+	blk1Card := mage.NewCreature("Savannah Lions", "{W}", 2, 1)
+	blk2Card := mage.NewCreature("Gray Ogre", "{2}{R}", 2, 2)
+	lured := g.PutOnBattlefield(luredCard, attacker.PlayerID())
+	other := g.PutOnBattlefield(otherCard, attacker.PlayerID())
+	blk1 := g.PutOnBattlefield(blk1Card, defender.PlayerID())
+	blk2 := g.PutOnBattlefield(blk2Card, defender.PlayerID())
+	lured.RevokeBaseAttr(core.AttrSummonSick)
+	other.RevokeBaseAttr(core.AttrSummonSick)
+	g.GetCombat().AddAttacker(lured.ID(), defender.PlayerID())
+	g.GetCombat().AddAttacker(other.ID(), defender.PlayerID())
+
+	// When every able blocker is forced to block the single Lured attacker,
+	// DeclareBlockers must return those forced assignments without letting the player pick another attacker.
+	resChan := make(chan []mage.BlockAssignment, 1)
+	go func() {
+		resChan <- defender.DeclareBlockers(g)
+	}()
+
+	select {
+	case msg := <-defender.ToTUI():
+		t.Fatalf("expected forced Lure blocks without choice prompt, got prompt %v with options %+v", msg.Prompt, msg.Options)
+	case got := <-resChan:
+		if len(got) != 2 {
+			t.Fatalf("expected 2 forced block assignments, got %d (%+v)", len(got), got)
+		}
+		seen := map[uuid.UUID]bool{}
+		for _, ba := range got {
+			if ba.AttackerID != lured.ID() {
+				t.Errorf("expected blocker %s to block lured attacker %s, got %s", ba.BlockerID, lured.ID(), ba.AttackerID)
+			}
+			seen[ba.BlockerID] = true
+		}
+		if !seen[blk1.ID()] || !seen[blk2.ID()] {
+			t.Fatalf("expected both %s and %s to be assigned, got %+v", blk1.ID(), blk2.ID(), got)
+		}
+	}
+}
+
+func TestHumanPlayer_DeclareBlockers_TwoLuredAttackersAllowChoiceAmongLuredOnly(t *testing.T) {
+	attacker := mage.NewBasePlayer("Attacker")
+	defender := interactive.NewHumanPlayer("Defender")
+	g := mage.NewGame(attacker, defender)
+	g.SetActivePlayerIndex(0)
+	g.SetStep(core.DeclareBlockers)
+
+	lured1 := g.PutOnBattlefield(mage.NewCreature("Grizzly Bears", "{1}{G}", 2, 2, mage.WithKeyword(core.MustBeBlocked)), attacker.PlayerID())
+	lured2 := g.PutOnBattlefield(mage.NewCreature("Gray Ogre", "{2}{R}", 2, 2, mage.WithKeyword(core.MustBeBlocked)), attacker.PlayerID())
+	other := g.PutOnBattlefield(mage.NewCreature("Hill Giant", "{3}{R}", 3, 3), attacker.PlayerID())
+	blk1 := g.PutOnBattlefield(mage.NewCreature("Savannah Lions", "{W}", 2, 1), defender.PlayerID())
+	blk2 := g.PutOnBattlefield(mage.NewCreature("Pearled Unicorn", "{2}{W}", 2, 2), defender.PlayerID())
+	lured1.RevokeBaseAttr(core.AttrSummonSick)
+	lured2.RevokeBaseAttr(core.AttrSummonSick)
+	other.RevokeBaseAttr(core.AttrSummonSick)
+	g.GetCombat().AddAttacker(lured1.ID(), defender.PlayerID())
+	g.GetCombat().AddAttacker(lured2.ID(), defender.PlayerID())
+	g.GetCombat().AddAttacker(other.ID(), defender.PlayerID())
+
+	resChan := make(chan []mage.BlockAssignment, 1)
+	go func() {
+		resChan <- defender.DeclareBlockers(g)
+	}()
+
+	msg := <-defender.ToTUI()
+	if msg.Prompt != interactive.PromptDeclareBlockers {
+		t.Fatalf("expected PromptDeclareBlockers for two lured attackers, got %v", msg.Prompt)
+	}
+	blockerOpts := 0
+	for _, opt := range msg.Options {
+		if opt.Type != interactive.ActionSelectBlockers {
+			continue
+		}
+		blockerOpts++
+		if len(opt.ValidTargets) != 2 {
+			t.Fatalf("blocker %s valid targets = %v, want only the 2 lured attackers", opt.Label, opt.ValidTargets)
+		}
+		for _, tid := range opt.ValidTargets {
+			if tid == other.ID() {
+				t.Fatalf("non-lured attacker %s must not be a valid target for blocker %s", other.ID(), opt.Label)
+			}
+		}
+	}
+	if blockerOpts != 2 {
+		t.Fatalf("expected 2 blocker options, got %d", blockerOpts)
+	}
+
+	defender.FromTUI() <- interactive.PriorityAction{
+		Type: interactive.ActionSelectBlockers,
+		Blockers: []mage.BlockAssignment{
+			{BlockerID: blk1.ID(), AttackerID: lured2.ID()},
+			{BlockerID: blk2.ID(), AttackerID: lured1.ID()},
+		},
+	}
+	got := <-resChan
+	if len(got) != 2 {
+		t.Fatalf("expected 2 chosen block assignments, got %d", len(got))
+	}
+}

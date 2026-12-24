@@ -174,6 +174,105 @@ func TestLure(t *testing.T) {
 		// not Hill Giant. So Hill Giant gets through unblocked for 3 damage.
 		g.AssertLife(gametest.PlayerB, 17)
 	})
+
+	t.Run("forces_all_able_creatures_when_no_blockers_declared", func(t *testing.T) {
+		g := gametest.NewTestGame(t)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Grizzly Bears")
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Hill Giant")
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Savannah Lions")
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Gray Ogre")
+		g.AddCard(core.ZoneHand, gametest.PlayerA, "Lure")
+		g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Lure", "Grizzly Bears")
+		g.Attack(1, gametest.PlayerA, "Grizzly Bears", "Hill Giant")
+		g.StopAt(1, core.EndCombat)
+		g.Execute()
+		// Both defenders must block Grizzly Bears, so Grizzly Bears dies and Hill Giant hits for 3.
+		g.AssertPermanentCount(gametest.PlayerA, "Grizzly Bears", 0)
+		g.AssertLife(gametest.PlayerB, 17)
+	})
+
+	t.Run("forces_unassigned_creatures_when_only_one_blocker_declared", func(t *testing.T) {
+		g := gametest.NewTestGame(t)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Hill Giant") // 3/3
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Grizzly Bears")
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Gray Ogre")
+		g.AddCard(core.ZoneHand, gametest.PlayerA, "Lure")
+		g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Lure", "Hill Giant")
+		g.Attack(1, gametest.PlayerA, "Hill Giant")
+		// PlayerB declares only one blocker; Lure must force the other creature to block too.
+		g.Block(1, gametest.PlayerB, "Grizzly Bears", "Hill Giant")
+		g.StopAt(1, core.EndCombat)
+		g.Execute()
+		// Combined 4 damage from both blockers kills Hill Giant.
+		g.AssertPermanentCount(gametest.PlayerA, "Hill Giant", 0)
+	})
+
+	t.Run("ground_creature_can_block_other_attacker_when_lured_attacker_flies", func(t *testing.T) {
+		g := gametest.NewTestGame(t)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Air Elemental") // 4/4 flying
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Hill Giant")    // 3/3
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Phantom Monster")
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Gray Ogre")
+		g.AddCard(core.ZoneHand, gametest.PlayerA, "Lure")
+		g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Lure", "Air Elemental")
+		g.Attack(1, gametest.PlayerA, "Air Elemental", "Hill Giant")
+		g.Block(1, gametest.PlayerB, "Gray Ogre", "Hill Giant")
+		g.StopAt(1, core.EndCombat)
+		g.Execute()
+		// Phantom Monster is forced to block Air Elemental, and Gray Ogre legally blocks Hill Giant.
+		g.AssertLife(gametest.PlayerB, 20)
+		g.AssertPermanentCount(gametest.PlayerB, "Phantom Monster", 0)
+		g.AssertPermanentCount(gametest.PlayerB, "Gray Ogre", 0)
+	})
+
+	t.Run("two_lured_attackers_allow_choice_between_lured_and_force_all_blockers", func(t *testing.T) {
+		// CR 509.1c: with two lured attackers, each able blocker must block one of
+		// them. The defender chooses which lured attacker to block, and any
+		// blocker assigned to a non-lured attacker is still forced onto a lured one.
+		g := gametest.NewTestGame(t)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Grizzly Bears") // 2/2 (lured #1)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Gray Ogre")     // 2/2 (lured #2)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Hill Giant")    // 3/3 (not lured)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Savannah Lions")
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Pearled Unicorn")
+		g.AddCard(core.ZoneHand, gametest.PlayerA, "Lure", 2)
+		g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Lure", "Grizzly Bears")
+		g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Lure", "Gray Ogre")
+		g.Attack(1, gametest.PlayerA, "Grizzly Bears", "Gray Ogre", "Hill Giant")
+		// Defender chooses to block the second lured attacker with Savannah Lions,
+		// and tries to block the non-lured Hill Giant with Pearled Unicorn.
+		g.Block(1, gametest.PlayerB, "Savannah Lions", "Gray Ogre")
+		g.Block(1, gametest.PlayerB, "Pearled Unicorn", "Hill Giant")
+		g.StopAt(1, core.EndCombat)
+		g.Execute()
+		// Savannah Lions's choice on Gray Ogre is respected (both die).
+		// Pearled Unicorn is forced onto Grizzly Bears (both die), leaving Hill Giant unblocked.
+		g.AssertPermanentCount(gametest.PlayerA, "Gray Ogre", 0)
+		g.AssertPermanentCount(gametest.PlayerA, "Grizzly Bears", 0)
+		g.AssertPermanentCount(gametest.PlayerB, "Savannah Lions", 0)
+		g.AssertPermanentCount(gametest.PlayerB, "Pearled Unicorn", 0)
+		g.AssertLife(gametest.PlayerB, 17)
+	})
+
+	t.Run("two_lured_attackers_respect_defender_stacking_all_blockers_on_one_lured", func(t *testing.T) {
+		g := gametest.NewTestGame(t)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Grizzly Bears") // 2/2 (lured #1)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Hill Giant")    // 3/3 (lured #2)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Savannah Lions")
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Pearled Unicorn")
+		g.AddCard(core.ZoneHand, gametest.PlayerA, "Lure", 2)
+		g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Lure", "Grizzly Bears")
+		g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Lure", "Hill Giant")
+		g.Attack(1, gametest.PlayerA, "Grizzly Bears", "Hill Giant")
+		// Defender legally assigns both blockers to Hill Giant, leaving Grizzly Bears unblocked.
+		g.Block(1, gametest.PlayerB, "Savannah Lions", "Hill Giant")
+		g.Block(1, gametest.PlayerB, "Pearled Unicorn", "Hill Giant")
+		g.StopAt(1, core.EndCombat)
+		g.Execute()
+		g.AssertPermanentCount(gametest.PlayerA, "Hill Giant", 0)
+		g.AssertPermanentCount(gametest.PlayerA, "Grizzly Bears", 1)
+		g.AssertLife(gametest.PlayerB, 18)
+	})
 }
 
 func TestWildGrowth(t *testing.T) {

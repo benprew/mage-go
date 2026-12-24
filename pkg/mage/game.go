@@ -3027,75 +3027,166 @@ func (g *Game) doDeclareBlockers() {
 	g.applyBlockerAssignments(nonActive.PlayerID(), assignments)
 }
 
-func (g *Game) applyBlockerAssignments(defenderID uuid.UUID, assignments []BlockAssignment) {
-	if assignments == nil {
-		// Even with no scripted blockers, we may need to enforce
-		// CR 509.1c "must be blocked if able" before firing the event.
-		g.enforceMustBeBlockedIfAble(defenderID)
-		g.combat.SnapshotBlockedAlone()
-		g.FireEvent(GameEvent{
-			Type:     EvtBlockersDecl,
-			PlayerID: defenderID,
-		})
-		return
+func maxBlockCount(blocker *Permanent) int {
+	if blocker.HasKeyword(CanBlockAny) {
+		return 999
 	}
+	if blocker.HasKeyword(CanBlockAdditional) {
+		return 2
+	}
+	return 1
+}
 
-	// Check for Lure: if any attacker has MustBeBlocked, redirect all blocks to it
-	var luredAttackerID uuid.UUID
+func (g *Game) attackerHasAnyBlocker(attackerID uuid.UUID) bool {
+	for _, group := range g.combat.Groups {
+		if group.AttackerID == attackerID && len(group.BlockerIDs) >= 1 {
+			return true
+		}
+	}
+	return false
+}
+
+// legalLuredAttackers returns attacking permanents with MustBeBlocked that the
+// defending player has enough legal blockers to satisfy.
+func (g *Game) legalLuredAttackers(defenderID uuid.UUID) []*Permanent {
+	var lured []*Permanent
 	for _, group := range g.combat.Groups {
 		atk := g.FindPermanent(group.AttackerID)
-		if atk != nil && atk.HasKeyword(MustBeBlocked) {
-			luredAttackerID = group.AttackerID
-			break
-		}
-	}
-
-	blockerCount := make(map[uuid.UUID]int) // how many attackers each blocker is assigned to
-	for _, ba := range assignments {
-		blocker := g.FindPermanent(ba.BlockerID)
-		attackerID := ba.AttackerID
-		// If there's a Lure creature, redirect all blocks to it
-		if luredAttackerID != uuid.Nil() {
-			attackerID = luredAttackerID
-		}
-		attacker := g.FindPermanent(attackerID)
-		if blocker == nil || attacker == nil {
+		if atk == nil || !atk.HasKeyword(MustBeBlocked) {
 			continue
 		}
-		if !blocker.CanDeclareAsBlocker(g) {
+		if HasLandwalkEvasion(atk, defenderID, g) {
 			continue
 		}
-		if !CanBlock(blocker, attacker, g) {
-			continue
-		}
-		// Landwalk: if attacker has landwalk and defender controls matching land, can't be blocked
-		if HasLandwalkEvasion(attacker, defenderID, g) {
-			continue
-		}
-		if attacker.HasAttr(AttrCantBeBlockedByMoreThanOne) {
-			alreadyBlocked := false
-			for _, group := range g.combat.Groups {
-				if group.AttackerID == attackerID && len(group.BlockerIDs) >= 1 {
-					alreadyBlocked = true
-					break
+		minN := g.effects.MinBlockers(atk.ID())
+		if minN > 1 {
+			ableCount := 0
+			for _, p := range g.zones.battlefield {
+				if !p.PhasedOut && p.ControllerID() == defenderID && p.CanDeclareAsBlocker(g) && CanBlock(p, atk, g) {
+					ableCount++
 				}
 			}
-			if alreadyBlocked {
+			if ableCount < minN {
 				continue
 			}
 		}
-		// Check multi-block limit: normally a creature can only block one attacker
-		maxBlocks := 1
-		if blocker.HasKeyword(CanBlockAny) {
-			maxBlocks = 999
-		} else if blocker.HasKeyword(CanBlockAdditional) {
-			maxBlocks = 2
+		lured = append(lured, atk)
+	}
+	return lured
+}
+
+// LegalBlockTargets returns the attackers that blocker may legally be assigned
+// to block under Lure (MustBeBlocked) requirements, and reports whether blocker
+// is forced to block the returned target(s) without choice.
+func (g *Game) LegalBlockTargets(blocker *Permanent, defenderID uuid.UUID) (targets []uuid.UUID, forced bool) {
+	if blocker == nil || blocker.ControllerID() != defenderID || !blocker.CanDeclareAsBlocker(g) {
+		return nil, false
+	}
+	luredAttackers := g.legalLuredAttackers(defenderID)
+	var legalLured []uuid.UUID
+	anySingleBlockerLimit := false
+	for _, atk := range luredAttackers {
+		if CanBlock(blocker, atk, g) {
+			legalLured = append(legalLured, atk.ID())
+			if atk.HasAttr(AttrCantBeBlockedByMoreThanOne) {
+				anySingleBlockerLimit = true
+			}
 		}
-		if blockerCount[ba.BlockerID] >= maxBlocks {
+	}
+	maxBlocks := maxBlockCount(blocker)
+	if len(legalLured) > 0 && !anySingleBlockerLimit && maxBlocks <= len(legalLured) {
+		// Blocker must satisfy Lure requirements up to its block limit and cannot block other attackers.
+		return legalLured, len(legalLured) == maxBlocks
+	}
+	for _, group := range g.combat.Groups {
+		atk := g.FindPermanent(group.AttackerID)
+		if atk == nil {
 			continue
 		}
-		blockerCount[ba.BlockerID]++
-		g.combat.AddBlocker(ba.BlockerID, attackerID)
+		if CanBlock(blocker, atk, g) && !HasLandwalkEvasion(atk, defenderID, g) {
+			targets = append(targets, group.AttackerID)
+		}
+	}
+	return targets, false
+}
+
+func (g *Game) applyBlockerAssignments(defenderID uuid.UUID, assignments []BlockAssignment) {
+	luredAttackers := g.legalLuredAttackers(defenderID)
+
+	blockerCount := make(map[uuid.UUID]int)
+	blockingPair := make(map[uuid.UUID]map[uuid.UUID]bool)
+	tryAssign := func(blocker, attacker *Permanent) bool {
+		if blocker == nil || attacker == nil || blocker.ControllerID() != defenderID {
+			return false
+		}
+		if !g.combat.IsAttacking(attacker.ID()) {
+			return false
+		}
+		if !blocker.CanDeclareAsBlocker(g) {
+			return false
+		}
+		if !CanBlock(blocker, attacker, g) || HasLandwalkEvasion(attacker, defenderID, g) {
+			return false
+		}
+		if blockingPair[blocker.ID()][attacker.ID()] {
+			return false
+		}
+		if attacker.HasAttr(AttrCantBeBlockedByMoreThanOne) && g.attackerHasAnyBlocker(attacker.ID()) {
+			return false
+		}
+		if blockerCount[blocker.ID()] >= maxBlockCount(blocker) {
+			return false
+		}
+		blockerCount[blocker.ID()]++
+		if blockingPair[blocker.ID()] == nil {
+			blockingPair[blocker.ID()] = make(map[uuid.UUID]bool)
+		}
+		blockingPair[blocker.ID()][attacker.ID()] = true
+		g.combat.AddBlocker(blocker.ID(), attacker.ID())
+		return true
+	}
+
+	if len(luredAttackers) > 0 {
+		// Pass 1: honor legal assignments to lured attackers first.
+		for _, ba := range assignments {
+			attacker := g.FindPermanent(ba.AttackerID)
+			if attacker == nil || !attacker.HasKeyword(MustBeBlocked) {
+				continue
+			}
+			tryAssign(g.FindPermanent(ba.BlockerID), attacker)
+		}
+
+		// Pass 2: force every able creature to block lured attackers up to its block limit (CR 509.1c).
+		for _, blocker := range g.zones.battlefield {
+			if blocker.PhasedOut || blocker.ControllerID() != defenderID || !blocker.CanDeclareAsBlocker(g) {
+				continue
+			}
+			for blockerCount[blocker.ID()] < maxBlockCount(blocker) {
+				assigned := false
+				for _, atk := range luredAttackers {
+					if tryAssign(blocker, atk) {
+						assigned = true
+						break
+					}
+				}
+				if !assigned {
+					break
+				}
+			}
+		}
+
+		// Pass 3: allow remaining legal assignments to non-lured attackers.
+		for _, ba := range assignments {
+			attacker := g.FindPermanent(ba.AttackerID)
+			if attacker == nil || attacker.HasKeyword(MustBeBlocked) {
+				continue
+			}
+			tryAssign(g.FindPermanent(ba.BlockerID), attacker)
+		}
+	} else {
+		for _, ba := range assignments {
+			tryAssign(g.FindPermanent(ba.BlockerID), g.FindPermanent(ba.AttackerID))
+		}
 	}
 
 	// Enforce minimum-blocker restrictions (CR 509.1b — Goblin Goon style):
