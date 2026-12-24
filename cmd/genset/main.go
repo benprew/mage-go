@@ -187,18 +187,7 @@ func main() {
 
 	// Derive set code from JSON filename (e.g. "data/DRK.json" → "DRK").
 	setCode := strings.TrimSuffix(filepath.Base(jsonFile), filepath.Ext(jsonFile))
-	// Copy the catalog JSON into the output dir for go:embed.
-	catalogJSON := filepath.Join(filepath.Dir(jsonFile), "catalog", setCode+".json")
-	if catalogData, readErr := os.ReadFile(catalogJSON); readErr == nil {
-		catalogDst := filepath.Join(outDir, setCode+".json")
-		if writeErr := os.WriteFile(catalogDst, catalogData, 0o644); writeErr != nil {
-			fmt.Fprintf(os.Stderr, "write catalog json: %v\n", writeErr)
-			os.Exit(1)
-		}
-	} else {
-		fmt.Fprintf(os.Stderr, "warning: catalog JSON not found at %s (run fetchcatalog first)\n", catalogJSON)
-	}
-	writeSet(outDir, pkgName, setName, setCode, catalogJSON)
+	writeSet(outDir, pkgName, setName, setCode)
 	writeTest(outDir, pkgName)
 	writeCreatures(outDir, pkgName, creatures)
 	writeArtifacts(outDir, pkgName, artifacts)
@@ -272,11 +261,10 @@ func countCreatures(groups []colorGroup) int {
 	return n
 }
 
-func writeSet(dir, pkg, setName, setCode, jsonFile string) {
+func writeSet(dir, pkg, setName, setCode string) {
 	path := filepath.Join(dir, "set.go")
 	f, _ := os.Create(path)
 	defer f.Close()
-	jsonBase := filepath.Base(jsonFile)
 	fmt.Fprintf(f, `package %s
 
 import (
@@ -285,13 +273,13 @@ import (
 	"github.com/benprew/mage-go/pkg/catalog"
 )
 
-//go:embed %s
+//go:embed %s.json
 var catalogData []byte
 
 func init() {
 	catalog.RegisterSet(%q, %q, catalogData)
 }
-`, pkg, jsonBase, setCode, setName)
+`, pkg, setCode, setCode, setName)
 }
 
 func writeTest(dir, pkg string) {

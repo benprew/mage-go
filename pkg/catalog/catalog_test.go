@@ -81,8 +81,8 @@ func TestCardBySetAndName(t *testing.T) {
 	if !ok {
 		t.Fatal("expected to find Shivan Dragon in LEA")
 	}
-	if card.Power != "5" {
-		t.Errorf("expected power 5, got %s", card.Power)
+	if card.CollectorNumber != "174" {
+		t.Errorf("expected collector number 174, got %s", card.CollectorNumber)
 	}
 }
 
