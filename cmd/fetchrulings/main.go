@@ -39,7 +39,7 @@ type cardRulings struct {
 }
 
 func main() {
-	dir := flag.String("dir", "data/rulings", "directory with the rulings index and card files")
+	dir := flag.String("dir", "cards/rulings", "directory with the rulings index and card files")
 	flag.Parse()
 	if flag.NArg() != 0 {
 		flag.Usage()

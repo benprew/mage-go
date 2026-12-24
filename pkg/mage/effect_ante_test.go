@@ -19,19 +19,17 @@ func anteEffectTestGame(t *testing.T) (*Game, *BasePlayer, *BasePlayer) {
 	return g, a, b
 }
 
-func TestTargetCardYouOwnInAnteUsesSharedZoneAndCurrentOwner(t *testing.T) {
+func TestTargetCardInAnteIncludesAllSharedAnteCards(t *testing.T) {
 	g, a, b := anteEffectTestGame(t)
-	owned := ownedTestCard(b.PlayerID(), "owned")
-	notOwned := ownedTestCard(b.PlayerID(), "not owned")
-	b.SetAnte([]*Card{owned, notOwned})
-	if err := g.ChangeOwner(owned.ID(), a.PlayerID()); err != nil {
-		t.Fatal(err)
-	}
+	ownCard := ownedTestCard(a.PlayerID(), "own ante")
+	oppCard := ownedTestCard(b.PlayerID(), "opp ante")
+	a.SetAnte([]*Card{ownCard})
+	b.SetAnte([]*Card{oppCard})
 
-	target := TargetCardYouOwnInAnte()
+	target := TargetCardInAnte()
 	possible := target.Possible(a.PlayerID(), ownedTestCard(a.PlayerID(), "source"), g)
-	if !slices.Contains(possible, owned.ID()) || slices.Contains(possible, notOwned.ID()) {
-		t.Fatalf("possible targets = %v, want only currently owned card", possible)
+	if len(possible) != 2 || !slices.Contains(possible, ownCard.ID()) || !slices.Contains(possible, oppCard.ID()) {
+		t.Fatalf("possible targets = %v, want both ante cards", possible)
 	}
 }
 
@@ -86,9 +84,6 @@ func TestExchangeTargetAnteCardWithLibraryTop(t *testing.T) {
 	g, a, b := anteEffectTestGame(t)
 	anteCard := ownedTestCard(b.PlayerID(), "ante card")
 	b.SetAnte([]*Card{anteCard})
-	if err := g.ChangeOwner(anteCard.ID(), a.PlayerID()); err != nil {
-		t.Fatal(err)
-	}
 	top := ownedTestCard(a.PlayerID(), "library top")
 	next := ownedTestCard(a.PlayerID(), "next")
 	a.SetLibrary([]*Card{top, next})
@@ -97,11 +92,30 @@ func TestExchangeTargetAnteCardWithLibraryTop(t *testing.T) {
 	if err := effect.Apply(&EffectContext{Game: g, Controller: a.PlayerID(), Targets: []uuid.UUID{anteCard.ID()}}); err != nil {
 		t.Fatal(err)
 	}
+	if anteCard.Owner() != a.PlayerID() {
+		t.Fatalf("owner = %v, want %v", anteCard.Owner(), a.PlayerID())
+	}
 	if len(a.Library()) != 2 || a.Library()[0].ID() != anteCard.ID() || a.Library()[1].ID() != next.ID() {
 		t.Fatal("target ante card was not put on top of the library")
 	}
 	if g.CardZone(top.ID()) != core.ZoneAnte || g.CardZone(anteCard.ID()) != core.ZoneLibrary {
 		t.Fatal("exchange did not preserve both card identities and destinations")
+	}
+}
+
+func TestExchangeTargetAnteCardEmptyLibraryStillChangesOwner(t *testing.T) {
+	g, a, b := anteEffectTestGame(t)
+	oppCard := ownedTestCard(b.PlayerID(), "opp ante")
+	b.SetAnte([]*Card{oppCard})
+
+	if err := ExchangeTargetAnteCardWithLibraryTop().Apply(&EffectContext{Game: g, Controller: a.PlayerID(), Targets: []uuid.UUID{oppCard.ID()}}); err != nil {
+		t.Fatal(err)
+	}
+	if oppCard.Owner() != a.PlayerID() {
+		t.Fatalf("owner = %v, want %v", oppCard.Owner(), a.PlayerID())
+	}
+	if g.CardZone(oppCard.ID()) != core.ZoneAnte {
+		t.Fatalf("zone = %s, want Ante", g.CardZone(oppCard.ID()))
 	}
 }
 

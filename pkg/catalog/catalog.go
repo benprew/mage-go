@@ -8,8 +8,8 @@ import (
 	"strings"
 )
 
-// Catalog provides indexed access to card metadata loaded from
-// per-set JSON files produced by cmd/fetchcatalog.
+// Catalog gives indexed access to card printing metadata loaded from
+// per-set JSON files.
 type Catalog struct {
 	sets  map[string]SetInfo // code → SetInfo
 	cards []CardEntry        // flat list of all cards
@@ -24,7 +24,7 @@ type Catalog struct {
 }
 
 // LoadSet loads a single set's card JSON file and optional set metadata.
-// cardFile should be a path like "data/catalog/LEA.json".
+// cardFile is a path such as "cards/mirage/MIR.json".
 // If a matching set metadata file exists at "../_sets/LEA.json" relative
 // to cardFile, it is loaded automatically.
 func LoadSet(cardFile string) (*Catalog, error) {
@@ -35,7 +35,7 @@ func LoadSet(cardFile string) (*Catalog, error) {
 	return c, nil
 }
 
-// LoadAll loads all set JSON files from dir (e.g. "data/catalog/").
+// LoadAll loads all set JSON files from dir.
 // Set metadata is loaded from dir/_sets/.
 func LoadAll(dir string) (*Catalog, error) {
 	c := newCatalog()

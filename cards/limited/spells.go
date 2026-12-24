@@ -411,8 +411,8 @@ func registerSpells() {
 	// You own target card in the ante. Exchange that card with the top card of your library.
 	Register("Darkpact", func() *Card {
 		return NewSorcery("Darkpact", "{B}{B}{B}",
-			NewTargetedSpell(TargetCardYouOwnInAnte(), Pipeline(
-				"exchange ante card with top of library",
+			NewTargetedSpell(TargetCardInAnte(), Pipeline(
+				"you own target card in the ante and exchange it with the top card of your library",
 				EffectProperties{},
 				ExchangeTargetAnteCardWithLibraryTop(),
 			)),

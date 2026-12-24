@@ -429,7 +429,7 @@
 // [NewGame] disables ante. [NewGameWithAnte] enables ante. It validates the
 // selected nontoken cards and moves them from libraries into the public ante
 // zone. [AnteCards], [AnteCardsOwnedBy], [MoveToAnte], and [RemoveFromAnte]
-// provide ante zone operations. Cards can use [TargetCardYouOwnInAnte],
+// provide ante zone operations. Cards can use [TargetCardInAnte],
 // [DiscardHand], [AnteLibraryTop], and [ExchangeTargetAnteCardWithLibraryTop]
 // without modifying player zones directly. [AnteLibraryTop] accepts a
 // [PlayerSelector] to support single-player or all-player effects.

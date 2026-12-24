@@ -5,11 +5,11 @@ description: Bring a Magic set to verified playable coverage in mage-go. Use the
 
 # Implement a set
 
-Resolve the set name, code, or package using `data/sets.txt` and package metadata. Build the expected roster and initial coverage inventory with [validate-set](../validate-set/SKILL.md). Use the set's Scryfall JSON for the roster and Oracle text. If it is missing, fetch it with `go run ./cmd/fetchset -o data/<CODE>.json <CODE>`.
+Resolve the set name, code, or package using `data/sets.txt` and package metadata. Build the expected roster and initial coverage inventory with [validate-set](../validate-set/SKILL.md). Use the set's Scryfall JSON for the roster and Oracle text; fetch it to a temporary path with `go run ./cmd/fetchset -o <output-path> <CODE>`.
 
 Use `../mtgish/data/mtgish.lines.json` for card definitions. Join matching records to the roster, including cards playable through an existing registration from another set. Use the checked-in compiler API to establish what compiles today. Check whether the game loads each compiled card through its normal entry point. Use `cmd/genset` when the task calls for a new legacy Go package. Check the output paths for conflicts with existing work first.
 
-Read the local rulings for the cards in each batch to identify shared behavior and interactions specific to individual cards. Find the corresponding files by exact card name in `data/rulings/index.json`. See [Card rulings](../../../README.md#card-rulings).
+Read the local rulings for the cards in each batch to identify shared behavior and interactions specific to individual cards. Find the corresponding files by exact card name in `cards/rulings/index.json`. See [Card rulings](../../../README.md#card-rulings).
 
 ## Execute
 

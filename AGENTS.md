@@ -8,12 +8,12 @@ Magic: The Gathering rules engine in Go (2-player, XMage-inspired).
 
 Read the checked-in Scryfall rulings first when you implement or audit a card.
 For shared engine or compiler work, read the rulings for the cards that establish
-the required behavior. Find the exact card name in `data/rulings/index.json` and
-open the listed file in `data/rulings/`.
+the required behavior. Find the exact card name in `cards/rulings/index.json` and
+open the listed file in `cards/rulings/`.
 
 ```bash
-rg -F '"Vesuvan Doppelganger"' data/rulings/index.json
-cat data/rulings/aeaccab9-3e2c-4a40-a483-52c4972b2014.json
+rg -F '"Vesuvan Doppelganger"' cards/rulings/index.json
+cat cards/rulings/aeaccab9-3e2c-4a40-a483-52c4972b2014.json
 ```
 
 Use these rulings with the Oracle text and Comprehensive Rules. An empty
@@ -54,7 +54,7 @@ Inspect the mtgish definition from the mage-go root with `../mtgish/show_card "S
 
 ## Set Implementation
 
-Use Scryfall JSON for the expected roster and Oracle text. Fetch missing set data with `go run ./cmd/fetchset -o data/DRK.json DRK` for The Dark. Use mtgish for the card definitions. Use `cmd/genset` for a requested legacy Go package.
+Use Scryfall JSON for the expected roster and Oracle text. Fetch set data to a temporary path with `go run ./cmd/fetchset -o /tmp/DRK.json DRK` for The Dark. Use mtgish for the card definitions. Use `cmd/genset` for a requested legacy Go package.
 
 - [implement-engine](.agents/skills/implement-engine/SKILL.md) covers named cards, mtgish compiler support, and reusable game rules.
 - [implement-set](.agents/skills/implement-set/SKILL.md) coordinates coverage and shared work across a set.
@@ -70,7 +70,7 @@ pkg/mage/gametest/     # test harness DSL
 pkg/mage/interactive/  # TUI/AI player layer
 cards/{limited,arabian,antiquities,legends,custom}/  # card sets
 cmd/{tui,server,fetchset,genset}/                    # binaries
-data/                  # Scryfall JSON per set
+data/                  # set list, preconstructed decks, tokenizer
 docs/                  # comprehensive rules, tutorials
 ```
 

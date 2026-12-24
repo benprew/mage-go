@@ -148,6 +148,27 @@ func snapshotPlayer(g *mage.Game, p mage.Player, viewerID uuid.UUID, showHand bo
 		ps.Exile = append(ps.Exile, cs)
 	}
 
+	if g.AnteEnabled() {
+		anteCount := 0
+		for _, pl := range g.AllPlayers() {
+			for _, c := range pl.Ante() {
+				if c.Owner() == p.PlayerID() {
+					anteCount++
+				}
+			}
+		}
+		if anteCount > 0 {
+			ps.Ante = make([]CardState, 0, anteCount)
+			for _, pl := range g.AllPlayers() {
+				for _, c := range pl.Ante() {
+					if c.Owner() == p.PlayerID() {
+						ps.Ante = append(ps.Ante, snapshotCard(c, cache))
+					}
+				}
+			}
+		}
+	}
+
 	battlefield := g.AllBattlefield()
 	permanentCount := 0
 	for _, perm := range battlefield {
@@ -401,6 +422,10 @@ func buildTargetLabels(g *mage.Game, ids []uuid.UUID) []string {
 			} else {
 				labels[i] = perm.Name()
 			}
+			continue
+		}
+		if card := g.FindCardAnywhere(id); card != nil {
+			labels[i] = card.Name()
 		}
 	}
 	return labels

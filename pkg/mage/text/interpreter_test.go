@@ -214,7 +214,7 @@ func TestReadShowAndUnknownCommands(t *testing.T) {
 	m.hand("Lightning Bolt", m.you)
 	transcript := m.play()
 	mustContain(t, transcript,
-		"Lightning Bolt deals 3 damage to any target.",
+		"deal 3 damage to group",
 		"Your hand:\n  Lightning Bolt, {R}, instant",
 		`I didn't understand "frobnicate". Say help for the commands.`)
 	if !m.you.Quitting() {

@@ -42,8 +42,8 @@ cmd/server/            # SSH multiplayer server
 cmd/fetchset/          # set data fetcher
 cmd/fetchrulings/      # Scryfall rulings snapshot updater
 cmd/genset/            # stub generator from Scryfall JSON
-data/                  # Scryfall JSON card data per set
-data/rulings/          # Scryfall rulings indexed by card name
+data/                  # set list, preconstructed decks, tokenizer data
+cards/rulings/         # Scryfall rulings indexed by card name
 .agents/skills/        # Agent skills for the repo
 ```
 
@@ -65,10 +65,10 @@ Use Scryfall JSON for the expected set roster and Oracle text. The repo skills c
 
 ### Card rulings
 
-Start with the local Scryfall rulings in `data/rulings/`. Use them with Oracle text
+Start with the local Scryfall rulings in `cards/rulings/`. Use them with Oracle text
 and the Comprehensive Rules when you implement or audit a card. Look up the
 exact card name in `index.json` and read the listed `<oracle-id>.json` file in the
-same directory. Reprints share one file. [Rulings index](data/rulings/index.json)
+same directory. Reprints share one file. [Rulings index](cards/rulings/index.json)
 
 The record's `retrieved_at` field gives the date and time when the stored rulings
 were retrieved. Each item in `rulings` stores the text in `comment`, the

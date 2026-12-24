@@ -8,11 +8,11 @@ import (
 	"github.com/benprew/mage-go/pkg/mage"
 )
 
-// uncataloged lists custom cards, which have no printed Oracle text, and
-// cards missing from the embedded Scryfall data.
+// uncataloged lists custom cards, which have no printed set entry, and
+// cards missing from the embedded Scryfall printing metadata.
 //
 // XXX: Mathematics and Pia Nalaar, Consul of Revival need their sets' catalog
-// data refetched with cmd/fetchcatalog.
+// data refetched.
 var uncataloged = map[string]bool{
 	"Modal Test Artifact":           true,
 	"Wraithbloom Cultivator":        true,
@@ -20,8 +20,8 @@ var uncataloged = map[string]bool{
 	"Pia Nalaar, Consul of Revival": true,
 }
 
-// Text interfaces read a card's Oracle text and printed characteristics
-// from the catalog, so every registered card needs an entry.
+// TestRegisteredCardsHaveCatalogEntries verifies that every registered card
+// has printing metadata in the catalog.
 func TestRegisteredCardsHaveCatalogEntries(t *testing.T) {
 	for _, name := range mage.RegisteredCardNames() {
 		if uncataloged[name] {

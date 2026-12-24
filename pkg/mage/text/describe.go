@@ -7,7 +7,6 @@ import (
 	"strings"
 	"uuid"
 
-	"github.com/benprew/mage-go/pkg/catalog"
 	"github.com/benprew/mage-go/pkg/mage"
 	"github.com/benprew/mage-go/pkg/mage/core"
 )
@@ -365,18 +364,13 @@ func (v View) Hand(player uuid.UUID) []Message {
 // cardLine is a card's name, mana cost, types, and printed power and
 // toughness, for cards that are not on the battlefield.
 func cardLine(card *mage.Card) Message {
-	entry, hasEntry := catalogEntry(card.Name())
 	m := Message{CardName(card.Name())}
 	if !card.HasType(core.TypeLand) {
-		cost := card.ManaCost().String()
-		if hasEntry {
-			cost = entry.ManaCost
-		}
-		m = append(m, Text(", "), Cost(cost))
+		m = append(m, Text(", "), Cost(card.ManaCost().String()))
 	}
 	m = append(m, Text(", "+typeWords(card)))
 	if card.HasType(core.TypeCreature) {
-		m = append(m, Text(", "), printedPT(card, entry, hasEntry))
+		m = append(m, Text(", "), printedPT(card))
 	}
 	return m
 }
@@ -396,19 +390,33 @@ func typeWords(card *mage.Card) string {
 	return strings.Join(words, " ")
 }
 
-func printedPT(card *mage.Card, entry catalog.CardEntry, hasEntry bool) PT {
-	if hasEntry && entry.Power != "" {
-		return PT{Power: entry.Power, Toughness: entry.Toughness}
+func typeLine(card *mage.Card) string {
+	var front []string
+	for _, s := range card.SuperTypes() {
+		front = append(front, s.String())
 	}
-	return PT{Power: strconv.Itoa(card.Power()), Toughness: strconv.Itoa(card.Toughness())}
+	for _, t := range typeOrder {
+		if card.HasType(t) {
+			front = append(front, t.String())
+		}
+	}
+	line := strings.Join(front, " ")
+	if subs := card.SubTypes(); len(subs) > 0 {
+		line += " — " + strings.Join(subs, " ")
+	}
+	return line
 }
 
-func catalogEntry(name string) (catalog.CardEntry, bool) {
-	entries := catalog.Global().CardByName(name)
-	if len(entries) == 0 {
-		return catalog.CardEntry{}, false
+func printedPT(card *mage.Card) PT {
+	power := strconv.Itoa(card.Power())
+	if card.PowerIsStar() {
+		power = "*"
 	}
-	return entries[0], true
+	toughness := strconv.Itoa(card.Toughness())
+	if card.ToughnessIsStar() {
+		toughness = "*"
+	}
+	return PT{Power: power, Toughness: toughness}
 }
 
 // Graveyard lists player's graveyard, top card first.
@@ -537,27 +545,105 @@ func (v View) visibleCard(id uuid.UUID) (*mage.Card, string, bool) {
 	return nil, "", false
 }
 
-// cardText is a card's printed name, mana cost, type line, Oracle text, and
-// power and toughness.
+// cardText returns the card's printed name, mana cost, type line, rules text,
+// and power and toughness.
 func cardText(card *mage.Card) []Message {
-	entry, ok := catalogEntry(card.Name())
-	if !ok {
-		return []Message{cardLine(card)}
-	}
 	first := Message{CardName(card.Name())}
 	if !card.HasType(core.TypeLand) {
-		first = append(first, Text(", "), Cost(entry.ManaCost))
+		first = append(first, Text(", "), Cost(card.ManaCost().String()))
 	}
-	lines := []Message{first, {Rules(entry.TypeLine)}}
-	if entry.OracleText != "" {
-		for line := range strings.SplitSeq(entry.OracleText, "\n") {
+	lines := []Message{first, {Rules(typeLine(card))}}
+	if oracle := card.OracleText(); oracle != "" {
+		for line := range strings.SplitSeq(oracle, "\n") {
+			lines = append(lines, Message{Rules(line)})
+		}
+	} else {
+		for _, line := range abilityLines(card) {
 			lines = append(lines, Message{Rules(line)})
 		}
 	}
-	if entry.Power != "" {
-		lines = append(lines, Message{PT{Power: entry.Power, Toughness: entry.Toughness}})
+	if card.HasType(core.TypeCreature) {
+		lines = append(lines, Message{printedPT(card)})
 	}
 	return lines
+}
+
+// abilityLines builds rules text from the card's abilities when Oracle text is absent.
+func abilityLines(card *mage.Card) []string {
+	var keywords, lines []string
+	for _, a := range card.Abilities() {
+		unwrapped := mage.UnwrapAbility(a)
+		if attr := mage.AbilityAttribute(unwrapped); attr != 0 {
+			keywords = append(keywords, attr.String())
+			continue
+		}
+		switch ab := unwrapped.(type) {
+		case *mage.ProtectionAbility:
+			if len(ab.FromColors) > 0 {
+				cols := make([]string, len(ab.FromColors))
+				for i, c := range ab.FromColors {
+					cols[i] = strings.ToLower(c.String())
+				}
+				lines = append(lines, "Protection from "+list(cols))
+			} else if t := strings.TrimSpace(ab.Filter.Text()); t != "" {
+				lines = append(lines, "Protection from "+t)
+			}
+		case mage.ActivatedAbility:
+			if ab.Type() == core.AbilitySpell {
+				if modes := card.Modes(); len(modes) > 0 {
+					lines = append(lines, "Choose one —")
+					for _, m := range modes {
+						lines = append(lines, "• "+m)
+					}
+					continue
+				}
+				if text := effectTexts(ab.Effects(), card.Name()); text != "" {
+					lines = append(lines, text)
+				}
+				continue
+			}
+			costs := make([]string, 0, len(ab.Costs()))
+			for _, c := range ab.Costs() {
+				if t := strings.TrimSpace(c.Text()); t != "" {
+					costs = append(costs, strings.ReplaceAll(t, "~", card.Name()))
+				}
+			}
+			effects := effectTexts(ab.Effects(), card.Name())
+			if len(costs) > 0 && effects != "" {
+				lines = append(lines, strings.Join(costs, ", ")+": "+effects)
+			} else if effects != "" {
+				lines = append(lines, effects)
+			}
+		case mage.TriggeredAbility:
+			if text := effectTexts(ab.Effects(), card.Name()); text != "" {
+				lines = append(lines, text)
+			}
+		case *mage.StaticAbilityHolder:
+			var parts []string
+			for _, e := range ab.Effects {
+				if t := strings.TrimSpace(e.Text()); t != "" {
+					parts = append(parts, strings.ReplaceAll(t, "~", card.Name()))
+				}
+			}
+			if len(parts) > 0 {
+				lines = append(lines, strings.Join(parts, ", "))
+			}
+		}
+	}
+	if len(keywords) > 0 {
+		lines = append([]string{strings.Join(keywords, ", ")}, lines...)
+	}
+	return lines
+}
+
+func effectTexts(effects []mage.Effect, cardName string) string {
+	var parts []string
+	for _, e := range effects {
+		if t := strings.TrimSpace(e.Text()); t != "" {
+			parts = append(parts, strings.ReplaceAll(t, "~", cardName))
+		}
+	}
+	return strings.Join(parts, ", ")
 }
 
 // name is "You" for the viewer and the player's name otherwise.

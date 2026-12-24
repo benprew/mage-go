@@ -236,11 +236,11 @@ func TestReadCardInHand(t *testing.T) {
 	}
 	expect(t, text.Screen, got, `Lightning Bolt, {R}
 Instant
-Lightning Bolt deals 3 damage to any target.
+deal 3 damage to group
 In your hand.`)
 	expect(t, text.Speech, got, `Lightning Bolt, 1 red
 Instant
-Lightning Bolt deals 3 damage to any target.
+deal 3 damage to group
 In your hand.`)
 }
 

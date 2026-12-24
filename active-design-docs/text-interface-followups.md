@@ -18,7 +18,7 @@
 ## On hold or outside the text layer
 
 8. **Fuzzy name matching is on hold.** The analysis: match type lines as a fallback (low risk), tolerate misspellings with a confirmation question (moderate), or sounds-alike matching once there's real speech data (later). "play elves" already works through word-prefix matching.
-9. ***Mathematics* and *Pia Nalaar, Consul of Revival* have no catalog data.** They need their sets refetched with `cmd/fetchcatalog` (marked `XXX` in `cards/catalog_test.go`).
+9. ***Mathematics* and *Pia Nalaar, Consul of Revival* have no catalog data.** They need their sets refetched (marked `XXX` in `cards/catalog_test.go`).
 10. **Possible engine bug: charge counters are cleared at cleanup.** The engine uses charge counters to count activations per turn and resets them for every permanent, which may wipe real charge counters printed on cards. Not investigated. The narrator skips charge counter changes because of this.
 11. **Rejected actions in AI-only games.** The engine treats a rejected priority action as a pass unless the caller opts in with `SetOnPriorityActionRejected` (CR 732.2 says the player keeps priority). `decision.Attach` opts in; AI-only games don't.
 12. **Duplicate code paths could be consolidated:**

@@ -369,12 +369,12 @@ mage-go/
 |   |-- scenariotest/               # Batch AI-vs-AI JSONL runner
 |   |-- scenarioanalyze/            # Scenario anomaly/statistics analysis
 |   |-- oracle-replay/              # XMage JSONL replay and state comparison
-|   |-- fetchset/, fetchcatalog/    # Scryfall acquisition tools
+|   |-- fetchset/                   # Scryfall acquisition tool
 |   |-- genset/                     # Set/card stub generator
 |   |-- cardart/                    # Pixel-art renderer
 |   '-- forge/                      # Procedural card generator
 |
-|-- data/                           # Set, catalog and tokenizer data
+|-- data/                           # Set and tokenizer data
 |-- rogue_dck/                      # Shandalar rogue deck lists
 |-- docs/ and active-design-docs/   # Stable references and evolving designs
 |-- .agents/skills/                 # Card, set and engine workflows
@@ -417,8 +417,7 @@ Engine and card changes follow test-driven development. Card behavior is tested 
 
 ```text
 Scryfall
-  |-- cmd/fetchset ------> data/<SET>.json
-  |-- cmd/fetchcatalog --> data/catalog/<SET>.json
+  |-- cmd/fetchset ------> <temp>/<SET>.json
   '-- cmd/genset --------> cards/<package>/*.go + embedded catalog JSON
                               -> card-by-card TDD
                               -> implement-set / implement-engine workflow
@@ -483,7 +482,7 @@ Python / C caller
 | `scenariotest` | Run seeded batches against Shandalar rogue decks and emit JSONL results |
 | `scenarioanalyze` | Group panics, timeouts, anomalous games and win statistics from scenario JSONL |
 | `oracle-replay` | Replay XMage recorder JSONL/GZIP and compare legal actions and priority snapshots |
-| `fetchset` / `fetchcatalog` | Download implementation and metadata inputs from Scryfall |
+| `fetchset` | Download set card data from Scryfall |
 | `genset` | Generate set source, registration, tests and embedded catalog scaffolding |
 | `cardart` | Render pixel-art card assets |
 | `forge` | Generate procedural card sets |
