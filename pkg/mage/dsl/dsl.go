@@ -380,6 +380,7 @@ var (
 	FightGathered                             = mage.FightGathered
 	UntapTarget                               = mage.UntapTarget
 	UntapTargetStep                           = mage.UntapTargetStep
+	UntapObjects                              = mage.UntapObjects
 	UntapGathered                             = mage.UntapGathered
 	MakeUnblockableUntilEndOfTurn             = mage.MakeUnblockableUntilEndOfTurn
 	TapAttachedCreature                       = mage.TapAttachedCreature

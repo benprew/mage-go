@@ -68,32 +68,26 @@ func registerEnchantments() {
 		)
 	})
 
+	// Paralyze {B}
+	// Enchantment — Aura
+	// Enchant creature
+	// When Paralyze enters, tap enchanted creature.
+	// Enchanted creature doesn't untap during its controller's untap step.
+	// At the beginning of the upkeep of enchanted creature's controller, that player may pay {4}. If the player does, untap the creature.
 	Register("Paralyze", func() *Card {
 		return NewAura("Paralyze", "{B}",
 			WithAbility(EntersBattlefieldTrigger(TapAttachedCreature(), false)),
 			WithStaticAbility(
 				PreventAttachedFromUntapping(AttachAura),
 			),
-			// At the beginning of enchanted creature's controller's upkeep,
-			// that player may pay {4}. If the player does, untap the creature.
-			// TODO: convert to pipeline — needs UntapAttached + TryPayMana primitives
-			WithAbility(BeginningOfAttachedControllerUpkeepTrigger(FuncEffect(
-				"pay {4} to untap enchanted creature",
-				EffectProperties{},
-				func(g *Game, sourceID, controller uuid.UUID, _ []uuid.UUID) error {
-					aura := g.FindPermanent(sourceID)
-					if aura == nil {
-						return nil
-					}
-					attached := g.MutablePermanent(aura.AttachedTo)
-					if attached == nil {
-						return nil
-					}
-					if g.TryPayMana(attached.ControllerID(), "{4}") {
-						attached.Tapped = false
-					}
-					return nil
-				}), false)),
+			WithAbility(BeginningOfAttachedControllerUpkeepTrigger(
+				IfPlayerPays(
+					SelectAttachedController(),
+					ManaCostOf("{4}"),
+					"pay {4} to untap enchanted creature",
+					UntapObjects(ToAttached()),
+					nil,
+				), false)),
 		)
 	})
 

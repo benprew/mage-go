@@ -262,6 +262,36 @@ func TestParalyze(t *testing.T) {
 		g.Execute()
 		g.AssertTapped(gametest.PlayerB, "Hill Giant", true)
 	})
+
+	t.Run("controller may decline to pay 4 and keep lands untapped", func(t *testing.T) {
+		g := gametest.NewTestGame(t)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Hill Giant")
+		for range 4 {
+			g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Mountain")
+		}
+		g.AddCard(core.ZoneHand, gametest.PlayerA, "Paralyze")
+		g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Paralyze", "Hill Giant")
+		g.GetPlayer(gametest.PlayerB).QueueMayAbilityChoices(false)
+		g.StopAt(2, core.PrecombatMain)
+		g.Execute()
+		g.AssertTapped(gametest.PlayerB, "Hill Giant", true)
+		g.AssertTapped(gametest.PlayerB, "Mountain", false)
+	})
+
+	t.Run("controller may pay 4 to untap creature", func(t *testing.T) {
+		g := gametest.NewTestGame(t)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Hill Giant")
+		for range 4 {
+			g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Mountain")
+		}
+		g.AddCard(core.ZoneHand, gametest.PlayerA, "Paralyze")
+		g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Paralyze", "Hill Giant")
+		g.GetPlayer(gametest.PlayerB).QueueMayAbilityChoices(true)
+		g.StopAt(2, core.PrecombatMain)
+		g.Execute()
+		g.AssertTapped(gametest.PlayerB, "Hill Giant", false)
+		g.AssertTapped(gametest.PlayerB, "Mountain", true)
+	})
 }
 
 func TestForceOfNature(t *testing.T) {
