@@ -243,6 +243,46 @@ func TestLegalPriorityMoves_UsesNonRedundantKeywordGrantTarget(t *testing.T) {
 	}
 }
 
+func TestLegalPriorityMoves_WanderlustDoesNotTargetOwnCreature(t *testing.T) {
+	g, pa, pb := makeGame()
+	g.SetStep(core.PrecombatMain)
+	addLands(g, pa, "Forest", 3)
+
+	ownCreature := makePerm("Hill Giant", "{3}{R}", 3, 3, pa.PlayerID())
+	g.AddToBattlefield(ownCreature)
+
+	wanderlust := mage.NewAura("Wanderlust", "{2}{G}",
+		mage.WithAbility(mage.BeginningOfAttachedControllerUpkeepTrigger(
+			mage.DealDamageToPlayers(mage.Fixed(1), mage.SelectAttachedController()), false,
+		)),
+	)
+	wanderlust.SetOwner(pa.PlayerID())
+	pa.AddToHand(wanderlust)
+
+	for _, move := range legalPriorityMoves(g, pa, true) {
+		if move.Type == interactive.ActionCastSpell && move.CardName == "Wanderlust" {
+			t.Fatalf("search AI must not generate Wanderlust move targeting own creature: %v", move.Targets)
+		}
+	}
+
+	oppCreature := makePerm("Grizzly Bears", "{1}{G}", 2, 2, pb.PlayerID())
+	g.AddToBattlefield(oppCreature)
+
+	foundOpp := false
+	for _, move := range legalPriorityMoves(g, pa, true) {
+		if move.Type != interactive.ActionCastSpell || move.CardName != "Wanderlust" {
+			continue
+		}
+		if len(move.Targets) != 1 || move.Targets[0] != oppCreature.ID() {
+			t.Fatalf("search AI must target opponent creature %s with Wanderlust, got %v", oppCreature.ID(), move.Targets)
+		}
+		foundOpp = true
+	}
+	if !foundOpp {
+		t.Fatal("expected search AI to generate Wanderlust move targeting opponent creature")
+	}
+}
+
 func TestGeneratePriorityMoves_SortedByHeuristic(t *testing.T) {
 	g, pa, _ := makeGame()
 

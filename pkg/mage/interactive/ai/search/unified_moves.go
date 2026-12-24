@@ -78,7 +78,7 @@ func expandTargets(g *mage.Game, playerID uuid.UUID, card *mage.Card, mode int, 
 		}}
 	}
 	purpose, damage, _ := targetPurposeForCard(g, playerID, card, x)
-	combos := topTargetCombinationsFiltered(g, playerID, card, targets, purpose, damage, option, nil)
+	combos := topTargetCombinationsFiltered(g, playerID, card, targets, purpose, damage, option, spellTargetAllowFilter(g, playerID, card))
 	if len(combos) == 0 {
 		return nil
 	}

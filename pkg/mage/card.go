@@ -28,6 +28,7 @@ type AuraAIProfile struct {
 	PowerBoost     int
 	ToughnessBoost int
 	StealsControl  bool
+	Detrimental    bool
 }
 
 // AuraAIProfile returns the AI targeting profile for an aura, if one was set.
@@ -556,17 +557,17 @@ func NewEquipment(name, cost string, opts ...CardOption) *Card {
 
 // Permanent represents a card on the battlefield.
 type Permanent struct {
-	Card                *Card
-	incarnationID       uuid.UUID
-	computedController  uuid.UUID
-	baseController      uuid.UUID
+	Card                       *Card
+	incarnationID              uuid.UUID
+	computedController         uuid.UUID
+	baseController             uuid.UUID
 	Tapped                     bool
 	PhasedOut                  bool      // true when phased out (treated as though it doesn't exist)
 	PhasedOutIndirectly        bool      // true when phased out indirectly with its host (CR 702.26g)
 	PhasedOutUntilSourceLeaves uuid.UUID // source permanent ID when phased out until that source leaves (Oubliette)
-	Damage              int
-	deathtouchDamage    bool
-	worldSince          uint64
+	Damage                     int
+	deathtouchDamage           bool
+	worldSince                 uint64
 	// Counters is a fixed-size array indexed by CounterType, so cloning a
 	// Permanent is a memcpy instead of a map allocation. Absent counters are
 	// zero. To iterate, loop over [0, NumCounters) and skip zeros.

@@ -41,7 +41,20 @@ func targetPurposeForCard(g *mage.Game, playerID uuid.UUID, card *mage.Card, x i
 		}
 		break
 	}
+	if purpose == eval.TargetGeneric && eval.CardCastTargetIsDetrimental(card) {
+		return eval.TargetRemoval, 0, mage.OutcomeDetriment
+	}
 	return purpose, damage, outcome
+}
+
+func spellTargetAllowFilter(g *mage.Game, playerID uuid.UUID, card *mage.Card) func(uuid.UUID) bool {
+	if !eval.CardCastTargetIsDetrimental(card) {
+		return nil
+	}
+	return func(id uuid.UUID) bool {
+		perm := g.FindPermanent(id)
+		return perm == nil || perm.ControllerID() != playerID
+	}
 }
 
 func topAbilityTargetCombinations(g *mage.Game, playerID uuid.UUID, source *mage.Permanent, ability mage.ActivatedAbility, purpose eval.TargetPurpose, damage int) [][]uuid.UUID {

@@ -76,6 +76,7 @@ func registerEnchantments() {
 	// At the beginning of the upkeep of enchanted creature's controller, that player may pay {4}. If the player does, untap the creature.
 	Register("Paralyze", func() *Card {
 		return NewAura("Paralyze", "{B}",
+			WithAuraAIProfile(AuraAIProfile{Detrimental: true}),
 			WithAbility(EntersBattlefieldTrigger(TapAttachedCreature(), false)),
 			WithStaticAbility(
 				PreventAttachedFromUntapping(AttachAura),
@@ -93,6 +94,7 @@ func registerEnchantments() {
 
 	Register("Earthbind", func() *Card {
 		return NewAura("Earthbind", "{R}",
+			WithAuraAIProfile(AuraAIProfile{Detrimental: true}),
 			WithAbility(EntersBattlefieldTrigger(FuncEffect(
 				"if enchanted creature has flying, deal 2 damage",
 				EffectProperties{},
@@ -188,6 +190,7 @@ func registerEnchantments() {
 
 	Register("Psychic Venom", func() *Card {
 		return NewAura("Psychic Venom", "{1}{U}",
+			WithAuraAIProfile(AuraAIProfile{Detrimental: true}),
 			WithCastTarget(TargetLand()),
 			WithAbility(WhenAttachedBecomesTappedTrigger(
 				DealDamageToPlayers(Fixed(2), SelectAttachedController()), false,
@@ -249,8 +252,13 @@ func registerEnchantments() {
 
 	// ===== TRIGGERED ENCHANTMENTS =====
 
+	// Wanderlust {2}{G}
+	// Enchantment — Aura
+	// Enchant creature
+	// At the beginning of the upkeep of enchanted creature's controller, Wanderlust deals 1 damage to that player.
 	Register("Wanderlust", func() *Card {
 		return NewAura("Wanderlust", "{2}{G}",
+			WithAuraAIProfile(AuraAIProfile{Detrimental: true}),
 			WithAbility(BeginningOfAttachedControllerUpkeepTrigger(
 				DealDamageToPlayers(Fixed(1), SelectAttachedController()), false,
 			)),
@@ -259,6 +267,7 @@ func registerEnchantments() {
 
 	Register("Cursed Land", func() *Card {
 		return NewAura("Cursed Land", "{2}{B}{B}",
+			WithAuraAIProfile(AuraAIProfile{Detrimental: true}),
 			WithCastTarget(TargetLand()),
 			WithAbility(BeginningOfAttachedControllerUpkeepTrigger(
 				DealDamageToPlayers(Fixed(1), SelectAttachedController()), false,
@@ -268,6 +277,7 @@ func registerEnchantments() {
 
 	Register("Feedback", func() *Card {
 		return NewAura("Feedback", "{2}{U}",
+			WithAuraAIProfile(AuraAIProfile{Detrimental: true}),
 			WithCastTarget(TargetPermanent(IsEnchantment)),
 			WithAbility(BeginningOfAttachedControllerUpkeepTrigger(
 				DealDamageToPlayers(Fixed(1), SelectAttachedController()), false,
@@ -277,6 +287,7 @@ func registerEnchantments() {
 
 	Register("Warp Artifact", func() *Card {
 		return NewAura("Warp Artifact", "{B}{B}",
+			WithAuraAIProfile(AuraAIProfile{Detrimental: true}),
 			WithCastTarget(TargetArtifact()),
 			WithAbility(BeginningOfAttachedControllerUpkeepTrigger(
 				DealDamageToPlayers(Fixed(1), SelectAttachedController()), false,
@@ -307,6 +318,7 @@ func registerEnchantments() {
 
 	Register("Steal Artifact", func() *Card {
 		return NewAura("Steal Artifact", "{2}{U}{U}",
+			WithAuraAIProfile(AuraAIProfile{StealsControl: true}),
 			WithCastTarget(TargetArtifact()),
 			WithStaticAbility(ControlChangeContinuous()),
 		)

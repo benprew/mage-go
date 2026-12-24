@@ -593,6 +593,60 @@ func TestAutoSelectTargets_BeneficialAuraDoesNotEnchantOpponentCreature(t *testi
 	}
 }
 
+func TestAutoSelectTargets_WanderlustDoesNotEnchantOwnCreature(t *testing.T) {
+	g, pa, pb := makeGame()
+	ownCreature := makePerm("Hill Giant", "{3}{R}", 3, 3, pa.PlayerID())
+	g.AddToBattlefield(ownCreature)
+
+	wanderlust := mage.NewAura("Wanderlust", "{2}{G}",
+		mage.WithAbility(mage.BeginningOfAttachedControllerUpkeepTrigger(
+			mage.DealDamageToPlayers(mage.Fixed(1), mage.SelectAttachedController()), false,
+		)),
+	)
+	wanderlust.SetOwner(pa.PlayerID())
+	pa.AddToHand(wanderlust)
+
+	start := &Strategy{Personality: ai.MidrangePersonality}
+	if targets := start.autoSelectTargets(pa, g, wanderlust); targets != nil {
+		t.Fatalf("Wanderlust must not target own creature when opponent has no creatures, got %v", targets)
+	}
+
+	oppCreature := makePerm("Grizzly Bears", "{1}{G}", 2, 2, pb.PlayerID())
+	g.AddToBattlefield(oppCreature)
+	targets := start.autoSelectTargets(pa, g, wanderlust)
+	if len(targets) != 1 || targets[0] != oppCreature.ID() {
+		t.Fatalf("Wanderlust must target opponent creature %s, got %v", oppCreature.ID(), targets)
+	}
+}
+
+func TestAutoSelectTargets_DetrimentalETBPermanentTargetsOpponent(t *testing.T) {
+	g, pa, pb := makeGame()
+	ownCreature := makePerm("Hill Giant", "{3}{R}", 3, 3, pa.PlayerID())
+	g.AddToBattlefield(ownCreature)
+
+	oubliette := mage.NewEnchantment("Oubliette", "{1}{B}{B}",
+		mage.WithCastTarget(mage.TargetCreature()),
+		mage.WithETBEffect(mage.FuncEffect("phase out target creature",
+			mage.EffectProperties{Outcome: mage.OutcomeDetriment},
+			func(*mage.Game, uuid.UUID, uuid.UUID, []uuid.UUID) error { return nil },
+		)),
+	)
+	oubliette.SetOwner(pa.PlayerID())
+	pa.AddToHand(oubliette)
+
+	start := &Strategy{Personality: ai.MidrangePersonality}
+	if targets := start.autoSelectTargets(pa, g, oubliette); targets != nil {
+		t.Fatalf("Oubliette must not target own creature when opponent has no creatures, got %v", targets)
+	}
+
+	oppCreature := makePerm("Grizzly Bears", "{1}{G}", 2, 2, pb.PlayerID())
+	g.AddToBattlefield(oppCreature)
+	targets := start.autoSelectTargets(pa, g, oubliette)
+	if len(targets) != 1 || targets[0] != oppCreature.ID() {
+		t.Fatalf("Oubliette must target opponent creature %s, got %v", oppCreature.ID(), targets)
+	}
+}
+
 func TestAutoSelectTargets_GenericRemovalPrefersCreatureOverLand(t *testing.T) {
 	g, pa, pb := makeGame()
 	forest := mage.NewLand("Forest", mage.WithManaAbility(core.Green))

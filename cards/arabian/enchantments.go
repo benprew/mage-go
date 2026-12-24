@@ -261,6 +261,7 @@ func registerEnchantments() {
 	// upkeep of enchanted creature's controller, put a -1/-1 counter on that creature."
 	Register("Unstable Mutation", func() *Card {
 		return NewAura("Unstable Mutation", "{U}",
+			WithAuraAIProfile(AuraAIProfile{PowerBoost: 3, ToughnessBoost: 3}),
 			WithAbility(StaticAbility(BoostAttached(3, 3, AttachAura))),
 			WithAbility(BeginningOfAttachedControllerUpkeepTrigger(
 				AddCounters(M1M1, Fixed(1)).Targeting(ToAttached()), false,

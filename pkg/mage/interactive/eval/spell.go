@@ -309,8 +309,8 @@ func auraSpellValue(card *mage.Card, playerID uuid.UUID, g *mage.Game, oppBestSc
 			}
 		}
 		return best, true
-	case profile.PowerBoost < 0 || profile.ToughnessBoost < 0:
-		// Debuff aura (Weakness): soft removal.
+	case profile.Detrimental, profile.PowerBoost < 0 || profile.ToughnessBoost < 0:
+		// Debuff or detrimental aura (Weakness, Paralyze, Wanderlust): score like removal.
 		if oppBestScore > 0 {
 			return oppBestScore, true
 		}
@@ -319,6 +319,43 @@ func auraSpellValue(card *mage.Card, playerID uuid.UUID, g *mage.Game, oppBestSc
 		return profile.PowerBoost*2 + profile.ToughnessBoost, true
 	}
 	return 0, false
+}
+
+// CardCastTargetIsDetrimental reports whether a permanent card's cast target
+// should aim at opponent permanents rather than the caster's own permanents.
+func CardCastTargetIsDetrimental(card *mage.Card) bool {
+	if card == nil {
+		return false
+	}
+	if profile, ok := auraAIProfile(card); ok {
+		if profile.Detrimental || profile.StealsControl || profile.PowerBoost < 0 || profile.ToughnessBoost < 0 {
+			return true
+		}
+		if profile.PowerBoost > 0 || profile.ToughnessBoost > 0 {
+			return false
+		}
+	}
+	hasDetrimentalTrigger := false
+	hasBeneficialAbility := false
+	for _, a := range card.AllAbilities() {
+		switch ab := a.(type) {
+		case *mage.ETBWithTargetsAbility:
+			if ab.Effect != nil && ab.Effect.Properties().Outcome == mage.OutcomeDetriment {
+				return true
+			}
+		case mage.TriggeredAbility:
+			outcome := mage.SpellOutcome(ab.Effects())
+			switch outcome {
+			case mage.OutcomeDetriment:
+				hasDetrimentalTrigger = true
+			case mage.OutcomeBenefit:
+				hasBeneficialAbility = true
+			}
+		case *mage.StaticAbilityHolder:
+			hasBeneficialAbility = true
+		}
+	}
+	return card.HasSubType("Aura") && hasDetrimentalTrigger && !hasBeneficialAbility
 }
 
 func auraAIProfile(card *mage.Card) (mage.AuraAIProfile, bool) {

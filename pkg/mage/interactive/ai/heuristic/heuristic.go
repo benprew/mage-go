@@ -627,9 +627,7 @@ func (s *Strategy) autoSelectTargetsAtX(p mage.Player, g *mage.Game, card *mage.
 		}
 		switch t.(type) {
 		case *mage.CreatureTarget, *mage.PermanentTarget:
-			if tg := bestAuraTarget(g, playerID, card, possible); len(tg) > 0 {
-				return tg
-			}
+			return bestAuraTarget(g, playerID, card, possible)
 		default:
 			if len(possible) > 0 {
 				return []uuid.UUID{possible[0]}
@@ -794,21 +792,21 @@ func auraAIProfile(card *mage.Card) (mage.AuraAIProfile, bool) {
 // zero — otherwise they would buff the opponent.
 func bestAuraTarget(g *mage.Game, playerID uuid.UUID, card *mage.Card, possible []uuid.UUID) []uuid.UUID {
 	profile, ok := auraAIProfile(card)
-	detrimental := ok && (profile.StealsControl || profile.PowerBoost < 0 || profile.ToughnessBoost < 0)
+	detrimental := eval.CardCastTargetIsDetrimental(card)
 	if !detrimental {
 		return bestTargetsForRequirement(g, playerID, possible, eval.TargetAura, 0, true, false)
 	}
 
-	onlyIfLethal := profile.ToughnessBoost < 0 && profile.PowerBoost > 0
+	onlyIfLethal := ok && profile.ToughnessBoost < 0 && profile.PowerBoost > 0
 
 	bestID := uuid.Nil()
 	bestScore := -10000
 	for _, id := range possible {
 		perm := g.FindPermanent(id)
-		if perm == nil || perm.ControllerID() == playerID || !perm.HasType(core.TypeCreature) {
+		if perm == nil || perm.ControllerID() == playerID {
 			continue
 		}
-		if onlyIfLethal && perm.CurrentToughness(g)+profile.ToughnessBoost-perm.Damage > 0 {
+		if onlyIfLethal && (!perm.HasType(core.TypeCreature) || perm.CurrentToughness(g)+profile.ToughnessBoost-perm.Damage > 0) {
 			continue
 		}
 		score := eval.PermanentValueForTargeting(g, perm, eval.TargetRemoval)

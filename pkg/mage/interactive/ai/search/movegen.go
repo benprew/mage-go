@@ -318,7 +318,7 @@ func expandNonXSpellMoves(p mage.Player, g *mage.Game, card *mage.Card, option m
 		}}
 	}
 
-	combos := topTargetCombinationsFiltered(g, playerID, card, allTargetReqs, purpose, damage, option, nil)
+	combos := topTargetCombinationsFiltered(g, playerID, card, allTargetReqs, purpose, damage, option, spellTargetAllowFilter(g, playerID, card))
 	if len(combos) == 0 {
 		return nil
 	}
