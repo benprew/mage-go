@@ -568,6 +568,9 @@ func (m *Model) openBrowser() {
 	if len(m.state.You.Battlefield) > 0 {
 		items = append(items, browseItem{label: "── Your Battlefield ──", isHeader: true})
 		for _, p := range m.state.You.Battlefield {
+			if p.PhasedOut {
+				continue
+			}
 			label := p.Name
 			if p.IsCreature {
 				label += fmt.Sprintf(" %d/%d", p.Power, p.Toughness)
@@ -598,6 +601,9 @@ func (m *Model) openBrowser() {
 			isHeader: true,
 		})
 		for _, p := range m.state.Opponent.Battlefield {
+			if p.PhasedOut {
+				continue
+			}
 			label := p.Name
 			if p.IsCreature {
 				label += fmt.Sprintf(" %d/%d", p.Power, p.Toughness)
@@ -759,7 +765,7 @@ type attackerInfo struct {
 func getAttackers(state *interactive.GameState) []attackerInfo {
 	var attackers []attackerInfo
 	for _, p := range state.Opponent.Battlefield {
-		if p.Attacking {
+		if p.Attacking && !p.PhasedOut {
 			attackers = append(attackers, attackerInfo{ID: p.ID, Name: p.Name})
 		}
 	}

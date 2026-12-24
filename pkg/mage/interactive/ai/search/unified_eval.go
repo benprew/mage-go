@@ -61,7 +61,7 @@ func boardPower(g *mage.Game, rootPlayer uuid.UUID) (mine, theirs float64) {
 
 	oppID := opp.PlayerID()
 	for _, p := range g.AllBattlefield() {
-		if !p.HasType(core.TypeCreature) {
+		if p.PhasedOut || !p.HasType(core.TypeCreature) {
 			continue
 		}
 		base := float64(p.CurrentPower(g) + p.CurrentToughness(g))
@@ -91,7 +91,7 @@ func evasionFactor(g *mage.Game, p *mage.Permanent, defenderID uuid.UUID) float6
 
 func defenderHasAnyAttr(g *mage.Game, defenderID uuid.UUID, attrs ...core.Attr) bool {
 	for _, p := range g.AllBattlefield() {
-		if p.ControllerID() != defenderID || !p.HasType(core.TypeCreature) {
+		if p.PhasedOut || p.ControllerID() != defenderID || !p.HasType(core.TypeCreature) {
 			continue
 		}
 		if slices.ContainsFunc(attrs, p.HasAttr) {
@@ -104,7 +104,7 @@ func defenderHasAnyAttr(g *mage.Game, defenderID uuid.UUID, attrs ...core.Attr) 
 func countDefenderCreatures(g *mage.Game, defenderID uuid.UUID) int {
 	n := 0
 	for _, p := range g.AllBattlefield() {
-		if p.ControllerID() == defenderID && p.HasType(core.TypeCreature) {
+		if !p.PhasedOut && p.ControllerID() == defenderID && p.HasType(core.TypeCreature) {
 			n++
 		}
 	}
@@ -113,7 +113,7 @@ func countDefenderCreatures(g *mage.Game, defenderID uuid.UUID) int {
 
 func untappedLands(g *mage.Game, rootPlayer uuid.UUID) (mine, theirs int) {
 	for _, p := range g.AllBattlefield() {
-		if !p.HasType(core.TypeLand) || p.Tapped {
+		if p.PhasedOut || !p.HasType(core.TypeLand) || p.Tapped {
 			continue
 		}
 		if p.ControllerID() == rootPlayer {

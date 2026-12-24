@@ -675,7 +675,9 @@
 // [Phasing] implements CR 702.26 during the controller's untap step, phasing
 // out permanents with phasing and phasing in directly phased-out permanents
 // together with their indirectly phased-out attachments. [PhaseOutObjects]
-// phases out selected permanents directly.
+// phases out selected permanents directly. [Game.PhaseOutUntilLeaves] phases
+// out a permanent and suppresses untap-step phase-in until the source leaves
+// the battlefield.
 // [AttachedObject] selects an Aura's attached permanent using live state or LKI.
 // [SearchLibrary] searches, moves matching cards, and shuffles in CR order.
 // [CreateDelayedTrigger] and [CreateDelayedTriggerForObject] schedule one-shot

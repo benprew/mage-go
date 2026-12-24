@@ -202,10 +202,17 @@ func (g *Game) FindPermanent(id uuid.UUID) *Permanent {
 // out — the permanent followed by its attachments — so the caller can later
 // phase exactly that set back in with PhaseIn.
 func (g *Game) PhaseOut(id uuid.UUID) []uuid.UUID {
-	phased := g.zones.PhaseOut(id)
+	return g.PhaseOutUntilLeaves(id, uuid.Nil())
+}
+
+// PhaseOutUntilLeaves phases the permanent out until sourceID leaves the
+// battlefield. When sourceID is non-nil, the permanent does not phase in during
+// its controller's untap step.
+func (g *Game) PhaseOutUntilLeaves(id, sourceID uuid.UUID) []uuid.UUID {
+	phased := g.zones.PhaseOutUntilLeaves(id, sourceID)
 	if len(g.combat.Groups) > 0 {
-		for _, id := range phased {
-			g.combat.RemoveFromCombat(id)
+		for _, pid := range phased {
+			g.combat.RemoveFromCombat(pid)
 		}
 	}
 	return phased
@@ -2816,7 +2823,7 @@ func (g *Game) doPhasing(activeID uuid.UUID) {
 	phaseInSet := make(map[uuid.UUID]bool)
 	for _, p := range g.zones.battlefield {
 		if p.PhasedOut {
-			if !p.PhasedOutIndirectly && p.ControllerID() == activeID {
+			if !p.PhasedOutIndirectly && p.PhasedOutUntilSourceLeaves == uuid.Nil() && p.ControllerID() == activeID {
 				toPhaseIn = append(toPhaseIn, p.ID())
 				phaseInSet[p.ID()] = true
 			}

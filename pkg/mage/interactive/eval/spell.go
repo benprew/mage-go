@@ -84,7 +84,7 @@ func SpellValue(card *mage.Card, p mage.Player, g *mage.Game) int {
 	myCreatures, oppCreatures := 0, 0
 	var oppBestScore int
 	for _, perm := range g.AllBattlefield() {
-		if !perm.HasType(core.TypeCreature) {
+		if perm.PhasedOut || !perm.HasType(core.TypeCreature) {
 			continue
 		}
 		switch perm.ControllerID() {
@@ -137,7 +137,7 @@ func SpellValue(card *mage.Card, p mage.Player, g *mage.Game) int {
 					// Bonus for being able to kill an opponent creature.
 					bestLethalBonus := 0
 					for _, perm := range g.AllBattlefield() {
-						if perm.ControllerID() == oppID && perm.HasType(core.TypeCreature) {
+						if !perm.PhasedOut && perm.ControllerID() == oppID && perm.HasType(core.TypeCreature) {
 							if dmg >= perm.CurrentToughness(g) {
 								bonus := max(EvalCreatureInGame(perm, g)/2, 2)
 								if bonus > bestLethalBonus {
@@ -299,7 +299,7 @@ func auraSpellValue(card *mage.Card, playerID uuid.UUID, g *mage.Game, oppBestSc
 		// Immolation-style: only worth casting when it kills something.
 		best := 0
 		for _, perm := range g.AllBattlefield() {
-			if perm.ControllerID() == playerID || !perm.HasType(core.TypeCreature) {
+			if perm.PhasedOut || perm.ControllerID() == playerID || !perm.HasType(core.TypeCreature) {
 				continue
 			}
 			if perm.CurrentToughness(g)+profile.ToughnessBoost-perm.Damage <= 0 {

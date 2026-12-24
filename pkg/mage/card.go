@@ -560,9 +560,10 @@ type Permanent struct {
 	incarnationID       uuid.UUID
 	computedController  uuid.UUID
 	baseController      uuid.UUID
-	Tapped              bool
-	PhasedOut           bool // true when phased out (treated as though it doesn't exist)
-	PhasedOutIndirectly bool // true when phased out indirectly with its host (CR 702.26g)
+	Tapped                     bool
+	PhasedOut                  bool      // true when phased out (treated as though it doesn't exist)
+	PhasedOutIndirectly        bool      // true when phased out indirectly with its host (CR 702.26g)
+	PhasedOutUntilSourceLeaves uuid.UUID // source permanent ID when phased out until that source leaves (Oubliette)
 	Damage              int
 	deathtouchDamage    bool
 	worldSince          uint64
@@ -927,7 +928,8 @@ func (p *Permanent) HasSummoningSickness() bool {
 // A granted AttrCanAttack (e.g. Animate Wall) overrides Defender, matching
 // "can attack as though it didn't have defender."
 func (p *Permanent) CanDeclareAsAttacker(g *Game) bool {
-	return p.HasAttr(AttrCanAttack) &&
+	return !p.PhasedOut &&
+		p.HasAttr(AttrCanAttack) &&
 		!p.Tapped &&
 		!p.HasSummoningSickness() &&
 		(!p.HasAttr(Defender) || p.grantedAttrs[AttrCanAttack] > 0)
@@ -935,7 +937,8 @@ func (p *Permanent) CanDeclareAsAttacker(g *Game) bool {
 
 // CanDeclareAsBlocker returns true if this permanent may be declared as a blocker.
 func (p *Permanent) CanDeclareAsBlocker(g *Game) bool {
-	return p.HasAttr(AttrCanBlock) &&
+	return !p.PhasedOut &&
+		p.HasAttr(AttrCanBlock) &&
 		!p.Tapped
 }
 

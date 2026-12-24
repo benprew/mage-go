@@ -228,8 +228,8 @@ func registerEnchantments() {
 					}
 					targetID := target.ID()
 					// Phase out the target creature along with its Auras and
-					// Equipment (retains counters, attachments, etc.).
-					phased := g.PhaseOut(targetID)
+					// Equipment until Oubliette leaves the battlefield.
+					phased := g.PhaseOutUntilLeaves(targetID, sourceID)
 					src.ControlledPermanent = targetID
 					// Register delayed trigger: when Oubliette leaves, phase creature back in
 					g.RegisterDelayedTrigger(&DelayedTrigger{

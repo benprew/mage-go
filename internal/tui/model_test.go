@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"strings"
 	"testing"
 	"uuid"
 
@@ -59,5 +60,32 @@ func TestModel_CastXSpellPromptsForXValue(t *testing.T) {
 	act := <-toGame
 	if act.Type != interactive.ActionCastSpell || act.XValue != 3 || len(act.Targets) != 1 || act.Targets[0] != targetID {
 		t.Fatalf("unexpected cast action: %+v", act)
+	}
+}
+
+func TestModel_PhasedOutPermanentsAreHiddenFromBattlefieldAndBrowser(t *testing.T) {
+	visible := interactive.PermanentState{ID: uuid.New(), Name: "Oubliette", IsCreature: false}
+	phased := interactive.PermanentState{ID: uuid.New(), Name: "Grizzly Bears", IsCreature: true, Power: 2, Toughness: 2, PhasedOut: true}
+
+	var b strings.Builder
+	renderBattlefieldTo(&b, []interactive.PermanentState{visible, phased}, nil, nil)
+	out := b.String()
+	if strings.Contains(out, "Grizzly Bears") {
+		t.Fatalf("phased-out permanent appeared in battlefield view:\n%s", out)
+	}
+	if !strings.Contains(out, "Oubliette") {
+		t.Fatalf("visible permanent missing from battlefield view:\n%s", out)
+	}
+
+	m := NewModel(nil, nil, nil, nil)
+	m.state = &interactive.GameState{
+		You:      interactive.PlayerState{Name: "You", Battlefield: []interactive.PermanentState{visible}},
+		Opponent: interactive.PlayerState{Name: "AI", Battlefield: []interactive.PermanentState{phased}},
+	}
+	m.openBrowser()
+	for _, item := range m.browseItems {
+		if strings.Contains(item.label, "Grizzly Bears") {
+			t.Fatalf("phased-out permanent appeared in card browser: %+v", item)
+		}
 	}
 }

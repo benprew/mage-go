@@ -317,4 +317,33 @@ func TestOubliette(t *testing.T) {
 		g.AssertPermanentCount(gametest.PlayerA, "Oubliette", 1)
 		g.AssertPermanentCount(gametest.PlayerB, "Grizzly Bears", 0)
 	})
+
+	t.Run("creature_stays_phased_out_across_controllers_untap_step", func(t *testing.T) {
+		g := gametest.NewTestGame(t)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Grizzly Bears")
+		g.AddCard(core.ZoneHand, gametest.PlayerA, "Oubliette")
+		g.AddCard(core.ZoneHand, gametest.PlayerB, "Desert Twister")
+		g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Oubliette", "Grizzly Bears")
+		// Turn 2 is PlayerB's turn. Grizzly Bears must not phase in during untap.
+		g.Attack(2, gametest.PlayerB, "Grizzly Bears")
+		g.StopAt(2, core.PostcombatMain)
+		g.Execute()
+		g.AssertPermanentCount(gametest.PlayerB, "Grizzly Bears", 0)
+		g.AssertPermanentCount(gametest.PlayerA, "Oubliette", 1)
+		g.AssertLife(gametest.PlayerA, 20)
+	})
+
+	t.Run("phased_out_creature_cannot_block", func(t *testing.T) {
+		g := gametest.NewTestGame(t)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Hill Giant")
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Grizzly Bears")
+		g.AddCard(core.ZoneHand, gametest.PlayerA, "Oubliette")
+		g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Oubliette", "Grizzly Bears")
+		g.Attack(1, gametest.PlayerA, "Hill Giant")
+		g.Block(1, gametest.PlayerB, "Grizzly Bears", "Hill Giant")
+		g.StopAt(1, core.EndCombat)
+		g.Execute()
+		g.AssertPermanentCount(gametest.PlayerB, "Grizzly Bears", 0)
+		g.AssertLife(gametest.PlayerB, 17)
+	})
 }

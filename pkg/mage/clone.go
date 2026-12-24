@@ -127,6 +127,8 @@ func clonePermanentInto(dst, src *Permanent) {
 		baseController:             src.baseController,
 		Tapped:                     src.Tapped,
 		PhasedOut:                  src.PhasedOut,
+		PhasedOutIndirectly:        src.PhasedOutIndirectly,
+		PhasedOutUntilSourceLeaves: src.PhasedOutUntilSourceLeaves,
 		Damage:                     src.Damage,
 		deathtouchDamage:           src.deathtouchDamage,
 		worldSince:                 src.worldSince,

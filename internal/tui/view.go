@@ -432,18 +432,20 @@ func (m Model) View() string {
 const permCardWidth = 20
 
 func renderBattlefieldTo(b *strings.Builder, perms []interactive.PermanentState, eligible, selected map[uuid.UUID]bool) {
-	if len(perms) == 0 {
-		b.WriteString("   (empty)\n")
-		return
-	}
-
 	var lands, nonLands []interactive.PermanentState
 	for _, p := range perms {
+		if p.PhasedOut {
+			continue
+		}
 		if p.IsLand {
 			lands = append(lands, p)
 		} else {
 			nonLands = append(nonLands, p)
 		}
+	}
+	if len(lands) == 0 && len(nonLands) == 0 {
+		b.WriteString("   (empty)\n")
+		return
 	}
 
 	// Lands: compact single line

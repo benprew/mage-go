@@ -268,12 +268,20 @@ func (zs *ZoneSystem) RemovePermanent(id uuid.UUID) (*Permanent, bool) {
 // with any Auras and Equipment attached to it (CR 702.26f, "phasing out
 // indirectly").
 func (zs *ZoneSystem) PhaseOut(id uuid.UUID) []uuid.UUID {
+	return zs.PhaseOutUntilLeaves(id, uuid.Nil())
+}
+
+// PhaseOutUntilLeaves phases the permanent out until sourceID leaves the
+// battlefield. When sourceID is non-nil, the permanent does not phase in during
+// its controller's untap step.
+func (zs *ZoneSystem) PhaseOutUntilLeaves(id, sourceID uuid.UUID) []uuid.UUID {
 	perm := zs.MutablePermanent(id)
 	if perm == nil {
 		return nil
 	}
 	perm.PhasedOut = true
 	perm.PhasedOutIndirectly = false
+	perm.PhasedOutUntilSourceLeaves = sourceID
 	phased := []uuid.UUID{id}
 	for _, p := range zs.battlefield {
 		if p.PhasedOut || p.AttachedTo != id {
@@ -288,6 +296,7 @@ func (zs *ZoneSystem) PhaseOut(id uuid.UUID) []uuid.UUID {
 		}
 		att.PhasedOut = true
 		att.PhasedOutIndirectly = true
+		att.PhasedOutUntilSourceLeaves = sourceID
 		phased = append(phased, att.ID())
 	}
 	return phased
@@ -301,6 +310,7 @@ func (zs *ZoneSystem) PhaseIn(ids []uuid.UUID) {
 		if perm != nil && perm.PhasedOut {
 			perm.PhasedOut = false
 			perm.PhasedOutIndirectly = false
+			perm.PhasedOutUntilSourceLeaves = uuid.Nil()
 		}
 	}
 }
