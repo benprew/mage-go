@@ -1,0 +1,71 @@
+Magic: The Gathering, seed 4. Say help for the commands.
+You play WG Aggro against the computer's RB Burn. You go second.
+Your opening hand:
+  Lure, 1 generic and 2 green, enchantment
+  Savannah Lions, 1 white, creature, power 2, toughness 1
+  Forest, land
+  Llanowar Elves, 1 green, creature, power 1, toughness 1
+  White Knight, 2 white, creature, power 2, toughness 2
+  Grizzly Bears, 1 generic and 1 green, creature, power 2, toughness 2
+  Serra Angel, 3 generic and 2 white, creature, power 4, toughness 4
+Keep this hand? It has 7 cards. Say yes or no. no
+Your opening hand:
+  Plains, land
+  Serra Angel, 3 generic and 2 white, creature, power 4, toughness 4
+  Lure, 1 generic and 2 green, enchantment
+  Savannah Lions, 1 white, creature, power 2, toughness 1
+  Grizzly Bears, 1 generic and 1 green, creature, power 2, toughness 2
+  Forest, land
+Keep this hand? It has 6 cards. Say yes or no. no
+Your opening hand:
+  Holy Strength, 1 white, enchantment
+  Healing Salve, 1 white, instant
+  Plains, land
+  Serra Angel, 3 generic and 2 white, creature, power 4, toughness 4
+  Giant Growth, 1 green, instant
+Keep this hand? It has 5 cards. Say yes or no. yes
+Turn 1, Opponent's turn.
+Opponent plays Mountain.
+Turn 2, your turn.
+You draw Plains.
+Your precombat main phase. What do you do? seed
+Seed 4. To play this game again from the start: mtgtext --seed 4 --as 2 --turns 12
+Your precombat main phase. What do you do? end
+Turn 3, Opponent's turn.
+Opponent draws a card.
+Opponent plays Swamp.
+Turn 4, your turn.
+You draw Forest.
+Your precombat main phase. What do you do? end
+Turn 5, Opponent's turn.
+Opponent draws a card.
+Opponent plays Swamp.
+Turn 6, your turn.
+You draw Swords to Plowshares.
+Your precombat main phase. What do you do? end
+Your cleanup step.
+  1. Holy Strength, 1 white, enchantment
+  2. Healing Salve, 1 white, instant
+  3. Plains, land
+  4. Serra Angel, 3 generic and 2 white, creature, power 4, toughness 4
+  5. Giant Growth, 1 green, instant
+  6. Plains, land
+  7. Forest, land
+  8. Swords to Plowshares, 1 white, instant
+Discard to hand size. Choose a card. end
+"end" isn't a card you can choose.
+Discard to hand size. Choose a card. end
+"end" isn't a card you can choose.
+Discard to hand size. Choose a card. end
+"end" isn't a card you can choose.
+Discard to hand size. Choose a card. end
+"end" isn't a card you can choose.
+Discard to hand size. Choose a card. end
+"end" isn't a card you can choose.
+Discard to hand size. Choose a card. end
+"end" isn't a card you can choose.
+Discard to hand size. Choose a card. end
+"end" isn't a card you can choose.
+Discard to hand size. Choose a card. 
+(end of input)
+You left the game.

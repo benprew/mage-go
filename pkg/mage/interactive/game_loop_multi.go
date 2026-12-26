@@ -152,7 +152,7 @@ func runMultiplayerGameLoop(g *mage.Game, channels [2]PlayerChannels, sendSnapsh
 			handleDisconnect(playerIdx)
 			return mage.PriorityAction{Type: mage.PriorityPass}
 		}
-		return convertToEngineAction(action)
+		return EngineAction(action)
 	})
 
 	// Log actions after they execute

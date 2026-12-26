@@ -187,6 +187,42 @@ choices such as trigger ordering, divided damage, or coin flips require
 additional adapter support. Legacy XMage JSONL and JSONL.GZ recordings still
 work with `oracle-replay <recording>`.
 
+### Text play
+
+`mtgtext` plays a game against the computer through plain commands, typed or
+spoken ("cast bolt", "attack", "end turn"). `--speech` spells out symbols for
+text-to-speech. `--color auto|always|never` colors card names and turn
+headings; `auto` colors only an interactive terminal and honors `NO_COLOR`. Type `help` in a game for the commands.
+
+```bash
+go build -o mtgtext ./cmd/mtgtext
+./mtgtext --seed 42 --deck rogue_dck/aga_galneer.dck
+```
+
+On Windows, build `mtgtext.exe` instead:
+
+```powershell
+go build -o mtgtext.exe ./cmd/mtgtext
+.\mtgtext.exe --seed 42 --deck rogue_dck\aga_galneer.dck
+```
+
+A game is reproducible from its seed and the lines typed. `save` writes them
+with a `#!mtgtext` header; `--script FILE` replays the file and then continues
+from the keyboard. `undo` replays the game without the last decision.
+
+`cmd/mtgtext/testdata/games` holds saved sessions with `.golden` transcripts
+of everything each game printed. `make test` replays them, so a change to the
+engine, the AI, or the text layer that alters a game shows up as a transcript
+difference. After an intended change, regenerate and review the diff:
+
+```bash
+go test ./cmd/mtgtext -run TestGoldenGames -update
+git diff cmd/mtgtext/testdata/games
+```
+
+Add a session from a real game with `save`, then move it into that directory
+and run the update command.
+
 The rules engine uses only the Go standard library.
 
 ## Credits

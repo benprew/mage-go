@@ -1,0 +1,85 @@
+Magic: The Gathering, seed 1. Say help for the commands.
+You play Green Stompy against the computer's Red Burn. You go first.
+Your opening hand:
+  Wall of Wood, {G}, creature, 0/3
+  War Mammoth, {3}{G}, creature, 3/3
+  Forest, land
+  Grizzly Bears, {1}{G}, creature, 2/2
+  Forest, land
+  Forest, land
+  Llanowar Elves, {G}, creature, 1/1
+Keep this hand? It has 7 cards. Say yes or no. yes
+Turn 1, your turn.
+Your precombat main phase. What do you do? end
+Turn 2, Opponent's turn.
+Opponent draws a card.
+Opponent plays Mountain.
+Opponent casts Mons's Goblin Raiders.
+Mons's Goblin Raiders enters the battlefield.
+Turn 3, your turn.
+You draw Forest.
+Your precombat main phase. What do you do? end
+Your cleanup step.
+  1. Wall of Wood, {G}, creature, 0/3
+  2. War Mammoth, {3}{G}, creature, 3/3
+  3. Forest, land
+  4. Grizzly Bears, {1}{G}, creature, 2/2
+  5. Forest, land
+  6. Forest, land
+  7. Llanowar Elves, {G}, creature, 1/1
+  8. Forest, land
+Discard to hand size. Choose a card. war mammoth
+You discard War Mammoth.
+Turn 4, Opponent's turn.
+Opponent casts Lightning Bolt, targeting you.
+Lightning Bolt resolves.
+Lightning Bolt deals 3 damage to you. You have 17 life.
+Opponent draws a card.
+Opponent plays Mountain.
+Opponent attacks with Mons's Goblin Raiders.
+Mons's Goblin Raiders deals 1 damage to you. You have 16 life.
+Turn 5, your turn.
+You draw Giant Growth.
+Your precombat main phase. What do you do? undo
+Undone.
+Turn 3, your turn, cleanup step.
+Discard to hand size. Choose a card. show my hand
+Your hand:
+  Wall of Wood, {G}, creature, 0/3
+  War Mammoth, {3}{G}, creature, 3/3
+  Forest, land
+  Grizzly Bears, {1}{G}, creature, 2/2
+  Forest, land
+  Forest, land
+  Llanowar Elves, {G}, creature, 1/1
+  Forest, land
+Discard to hand size. Choose a card. end
+"end" isn't a card you can choose.
+Discard to hand size. Choose a card. 2
+You discard War Mammoth.
+Turn 4, Opponent's turn.
+Opponent casts Lightning Bolt, targeting you.
+Lightning Bolt resolves.
+Lightning Bolt deals 3 damage to you. You have 17 life.
+Opponent draws a card.
+Opponent plays Mountain.
+Opponent attacks with Mons's Goblin Raiders.
+Mons's Goblin Raiders deals 1 damage to you. You have 16 life.
+Turn 5, your turn.
+You draw Giant Growth.
+Your precombat main phase. What do you do? show my graveyard
+Your graveyard, top first:
+  War Mammoth
+Your precombat main phase. What do you do? end
+Your cleanup step.
+  1. Wall of Wood, {G}, creature, 0/3
+  2. Forest, land
+  3. Grizzly Bears, {1}{G}, creature, 2/2
+  4. Forest, land
+  5. Forest, land
+  6. Llanowar Elves, {G}, creature, 1/1
+  7. Forest, land
+  8. Giant Growth, {G}, instant
+Discard to hand size. Choose a card. 
+(end of input)
+You left the game.

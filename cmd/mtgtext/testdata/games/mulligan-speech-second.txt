@@ -1,0 +1,15 @@
+#!mtgtext --seed 4 --as 2 --turns 12 --speech
+no
+no
+yes
+seed
+end
+end
+end
+end
+end
+end
+end
+end
+end
+end

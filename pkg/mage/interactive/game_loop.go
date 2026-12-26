@@ -153,7 +153,7 @@ func RunGameLoopContext(ctx context.Context, g *mage.Game, humanIdx int, aiActio
 			}
 		}
 
-		return convertToEngineAction(action)
+		return EngineAction(action)
 	})
 
 	// Log actions after they execute
@@ -266,8 +266,8 @@ func RunGameLoopContext(ctx context.Context, g *mage.Game, humanIdx int, aiActio
 	}
 }
 
-// convertToEngineAction converts an interactive PriorityAction to an engine PriorityAction.
-func convertToEngineAction(action PriorityAction) mage.PriorityAction {
+// EngineAction converts an interactive PriorityAction to an engine PriorityAction.
+func EngineAction(action PriorityAction) mage.PriorityAction {
 	switch action.Type {
 	case ActionPlayLand:
 		return mage.PriorityAction{

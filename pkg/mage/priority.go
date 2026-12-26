@@ -200,6 +200,12 @@ func (g *Game) runPriorityRound(mainPhase bool) {
 					g.stopped = true
 					return
 				}
+				// CR 732.2: the player who took the reversed action retains priority.
+				if g.onPriorityActionRejected != nil && g.onPriorityActionRejected(g, playerIdx, action, err) {
+					allPassed = false
+					firstPlayer = playerIdx
+					break
+				}
 				// Action failed — treat as pass for this player
 			}
 		}
