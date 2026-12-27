@@ -190,51 +190,14 @@ func registerCreatures() {
 		return NewCreature("Cuombajj Witches", "{B}{B}", 1, 3,
 			WithSubTypes("Human", "Wizard"),
 			WithActivatedAbility(
-				// TODO: convert to pipeline — needs opponent-chooses-target primitive
-				FuncEffect("deal 1 to target, 1 to opponent's choice",
-					EffectProperties{Outcome: OutcomeDetriment},
-					func(g *Game, sourceID, controller uuid.UUID, targets []uuid.UUID) error {
-						// Deal 1 damage to controller's chosen target
-						if len(targets) > 0 {
-							targetID := targets[0]
-							dealt := false
-							for _, pl := range g.AllPlayers() {
-								if pl.PlayerID() == targetID {
-									g.DealDamageToPlayer(pl, 1, sourceID)
-									dealt = true
-									break
-								}
-							}
-							if !dealt {
-								perm := g.FindPermanent(targetID)
-								if perm != nil {
-									g.DealDamageToPermanent(perm, 1, sourceID)
-								}
-							}
-						}
-						// Opponent chooses any target for the second 1 damage
-						opp := g.GetOpponent(controller)
-						if opp == nil {
-							return nil
-						}
-						// Opponent can choose any creature or player as second target
-						creatures := g.FilterBattlefield(IsCreature)
-						if len(creatures) > 0 {
-							chosen := opp.ChoosePermanent(creatures, "Cuombajj Witches", g)
-							if chosen != nil {
-								g.DealDamageToPermanent(chosen, 1, sourceID)
-							} else {
-								// Opponent declined creature — deal to opponent themselves
-								g.DealDamageToPlayer(opp, 1, sourceID)
-							}
-						} else {
-							// No creatures — deal to opponent
-							g.DealDamageToPlayer(opp, 1, sourceID)
-						}
-						return nil
-					}),
+				Pipeline("deal 1 damage to any target and 1 damage to any target of an opponent's choice",
+					EffectProperties{Outcome: OutcomeDetriment, DamageValue: Fixed(1)},
+					DealDamage(Fixed(1)).Targeting(TargetGroup(0)),
+					DealDamage(Fixed(1)).Targeting(TargetGroup(1)),
+				),
 				Tap(),
 				WithTarget(TargetDamageAnyTarget()),
+				WithTarget(TargetOpponentChoice(TargetDamageAnyTarget())),
 			),
 		)
 	})

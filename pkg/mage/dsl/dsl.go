@@ -737,6 +737,7 @@ var (
 	SelectTargetPermanentController = mage.SelectTargetPermanentController
 	SelectTargetPlayer              = mage.SelectTargetPlayer
 	SelectDefendingPlayer           = mage.SelectDefendingPlayer
+	TargetGroup                     = mage.TargetGroup
 )
 
 // Outcome enum values used in EffectProperties literals.
