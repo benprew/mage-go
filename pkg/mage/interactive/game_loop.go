@@ -192,6 +192,10 @@ func RunGameLoopContext(ctx context.Context, g *mage.Game, humanIdx int, aiActio
 		addLog(fmt.Sprintf("  %s deals %d damage to %s", sourceName, amount, targetName))
 	})
 
+	g.SetOnCoinFlip(func(playerName string, won bool) {
+		addLog(formatCoinFlipLog(playerName, won))
+	})
+
 	// Log stack resolution
 	g.SetBeforeStackResolve(func(g *mage.Game) {
 		lastUndo.valid = false

@@ -189,6 +189,10 @@ func runMultiplayerGameLoop(g *mage.Game, channels [2]PlayerChannels, sendSnapsh
 		addLog(fmt.Sprintf("  %s deals %d damage to %s", sourceName, amount, targetName))
 	})
 
+	g.SetOnCoinFlip(func(playerName string, won bool) {
+		addLog(formatCoinFlipLog(playerName, won))
+	})
+
 	// Log stack resolution
 	g.SetBeforeStackResolve(func(g *mage.Game) {
 		top := g.StackPeek()

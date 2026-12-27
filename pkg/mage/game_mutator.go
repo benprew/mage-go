@@ -882,6 +882,11 @@ func (g *Game) SetOnDamageDealt(f func(sourceName, targetName string, amount int
 	g.damage.SetOnDamageDealt(f)
 }
 
+// SetOnCoinFlip sets the callback that runs after each coin flip.
+func (g *Game) SetOnCoinFlip(f func(playerName string, won bool)) {
+	g.onCoinFlip = f
+}
+
 // SetStep sets the current phase step.
 func (g *Game) SetStep(s PhaseStep) { g.turns.SetStep(s) }
 

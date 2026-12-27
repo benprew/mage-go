@@ -218,3 +218,14 @@ func logCombatPreview(g *mage.Game, addLog func(string)) {
 		}
 	}
 }
+
+func formatCoinFlipLog(playerName string, won bool) string {
+	result := "Tails"
+	if won {
+		result = "Heads"
+	}
+	if playerName == "You" {
+		return fmt.Sprintf("You flip a coin: %s", result)
+	}
+	return fmt.Sprintf("%s flips a coin: %s", playerName, result)
+}

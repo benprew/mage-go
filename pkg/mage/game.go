@@ -98,6 +98,9 @@ type Game struct {
 	// during a priority round. Used by the interactive layer for logging.
 	beforeStackResolve func(g *Game)
 
+	// onCoinFlip runs after each coin flip for interactive logging.
+	onCoinFlip func(playerName string, won bool)
+
 	// Control flags
 	stopped bool
 
@@ -339,7 +342,15 @@ func (g *Game) findCardForDamageSource(sourceID uuid.UUID) *Card {
 // FlipCoin simulates a coin flip. Returns true for "win" (heads).
 // If CoinFlipResults is non-empty, pops from the front (for test determinism).
 func (g *Game) FlipCoin(playerID uuid.UUID) bool {
-	return g.random.FlipCoin(playerID)
+	won := g.random.FlipCoin(playerID)
+	if g.onCoinFlip != nil {
+		name := "A player"
+		if p := g.GetPlayer(playerID); p != nil {
+			name = p.Name()
+		}
+		g.onCoinFlip(name, won)
+	}
+	return won
 }
 
 // TryPayMana attempts to pay a mana cost using floating mana and any untapped

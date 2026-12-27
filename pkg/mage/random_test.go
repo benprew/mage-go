@@ -178,11 +178,31 @@ func TestFlipCoinUsesGameScriptedRandomResult(t *testing.T) {
 	g, a, _ := randomTestGame()
 	g.SetRandomResults([]int{0, 1})
 
+	var events []struct {
+		name string
+		won  bool
+	}
+	g.SetOnCoinFlip(func(playerName string, won bool) {
+		events = append(events, struct {
+			name string
+			won  bool
+		}{name: playerName, won: won})
+	})
+
 	if !g.FlipCoin(a.PlayerID()) {
 		t.Error("scripted 0 should be heads")
 	}
 	if g.FlipCoin(a.PlayerID()) {
 		t.Error("scripted 1 should be tails")
+	}
+	if len(events) != 2 || events[0].name != "A" || !events[0].won || events[1].name != "A" || events[1].won {
+		t.Fatalf("unexpected coin flip events: %+v", events)
+	}
+	// Cloned games must not fire the live game's coin flip callback.
+	clone := g.Clone()
+	clone.FlipCoin(a.PlayerID())
+	if len(events) != 2 {
+		t.Fatalf("cloned game fired parent coin flip callback: %+v", events)
 	}
 }
 
