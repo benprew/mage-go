@@ -488,8 +488,8 @@ func compileActionList(raw json.RawMessage, path string, scope compileScope) ([]
 				return nil, err
 			}
 			compiler.effects = append(compiler.effects, actions...)
-		case "PermanentDealsMultipleDamage":
-			damages, err := compileMultipleDamage(node, scope)
+		case "PermanentDealsMultipleDamage", "SpellDealsMultipleDamage":
+			damages, err := compileMultipleDamage(node, scope, node.Tag == "SpellDealsMultipleDamage")
 			if err != nil {
 				return nil, err
 			}
@@ -667,6 +667,12 @@ func compileValueSource(raw json.RawMessage, path string, scope compileScope) (m
 			return nil, err
 		}
 		return mage.HalfRoundDown(inner), nil
+	case "HalfRoundedUp":
+		inner, err := compileValueSource(node.Args, node.argsPath(), scope)
+		if err != nil {
+			return nil, err
+		}
+		return mage.HalfRoundUp(inner), nil
 	case "Plus":
 		args, err := node.tuple(2)
 		if err != nil {

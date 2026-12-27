@@ -243,6 +243,8 @@ func TestCompileExecutableRuleDiagnostics(t *testing.T) {
 		{"unsupported entry flag on a token", spell(list(`{"_Action":"CreateTokens","args":[[{"_CreatableToken":"FoodToken"}],[{"_TokenFlag":"EntersTapped"}]]}`)), UnsupportedConstruct, "/0/args/args/0/args/1/0", "_TokenFlag", "EntersTapped"},
 		{"remove counters from another permanent", activated(`{"_Cost":"RemoveCounters","args":[{"_RemoveCountersCost":"ACounterOfTypeFromPermanent","args":[{"_CounterType":"ChargeCounter"},{"_Permanent":"Ref_TargetPermanent"}]}]}`, list(addMana)), UnsupportedConstruct, "/0/args/0/args/0/args/1", "_Permanent", "Ref_TargetPermanent"},
 		{"oversized counter count", activated(selfTap, list(`{"_Action":"PutCounters","args":[{"_PutCountersAction":"NumberCountersOfTypeOnPermanent","args":[{"_GameNumber":"Integer","args":256},{"_CounterType":"ChargeCounter"},{"_Permanent":"ThisPermanent"}]}]}`)), EngineGap, "/0/args/1/args/0/args/0/args/0", "_GameNumber", "Integer"},
+		{"spell multiple damage in non-spell ability", activated(selfTap, list(`{"_Action":"SpellDealsMultipleDamage","args":[{"_Spell":"ThisSpell"},[{"_DamageToRecipients":"DamageToRecipients","args":[{"_GameNumber":"Integer","args":1},{"_DamageRecipient":"Player","args":{"_Player":"You"}}]}]]}`)), InvalidInput, "/0/args/1/args/0/args/0", "_Spell", "ThisSpell"},
+		{"empty spell multiple damage recipients", spell(list(`{"_Action":"SpellDealsMultipleDamage","args":[{"_Spell":"ThisSpell"},[]]}`)), InvalidInput, "/0/args/args/0/args/1", "_Action", "SpellDealsMultipleDamage"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			card := sourceCard(t, "["+test.rules+"]")
@@ -256,4 +258,72 @@ func TestCompileExecutableRuleDiagnostics(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestCompiledEternalFlame exercises SpellDealsMultipleDamage and HalfRoundedUp
+// using the Eternal Flame record from upstream mtgish revision edf7703.
+func TestCompiledEternalFlame(t *testing.T) {
+	definition := setRecord(t, "thedark", "Eternal Flame")
+
+	t.Run("odd mountains rounds self damage up", func(t *testing.T) {
+		tg := gametest.NewTestGame(t)
+		tg.SetStep(core.PrecombatMain)
+		caster, opponent := tg.GetPlayer(gametest.PlayerA), tg.GetPlayer(gametest.PlayerB)
+		for range 3 {
+			tg.PutOnBattlefield(mage.NewLand("Mountain", mage.WithSubTypes("Mountain")), caster.PlayerID())
+		}
+		tg.PutOnBattlefield(mage.NewLand("Opponent Mountain", mage.WithSubTypes("Mountain")), opponent.PlayerID())
+		spell := definition.NewInstance(caster.PlayerID())
+		caster.AddToHand(spell)
+		caster.ManaPool().Add(core.Red, 2)
+		caster.ManaPool().Add(core.Colorless, 2)
+
+		if err := tg.CastSpellByID(caster.PlayerID(), spell.ID(), []uuid.UUID{opponent.PlayerID()}, 0); err != nil {
+			t.Fatal(err)
+		}
+		tg.ResolveStack()
+		tg.AssertLife(gametest.PlayerB, 17)
+		tg.AssertLife(gametest.PlayerA, 18)
+	})
+
+	t.Run("even mountains and planeswalker target", func(t *testing.T) {
+		tg := gametest.NewTestGame(t)
+		tg.SetStep(core.PrecombatMain)
+		caster, opponent := tg.GetPlayer(gametest.PlayerA), tg.GetPlayer(gametest.PlayerB)
+		for range 4 {
+			tg.PutOnBattlefield(mage.NewLand("Mountain", mage.WithSubTypes("Mountain")), caster.PlayerID())
+		}
+		walker := tg.PutOnBattlefield(mage.NewPlaneswalker("Walker", "{3}", 5), opponent.PlayerID())
+		spell := definition.NewInstance(caster.PlayerID())
+		caster.AddToHand(spell)
+		caster.ManaPool().Add(core.Red, 2)
+		caster.ManaPool().Add(core.Colorless, 2)
+
+		if err := tg.CastSpellByID(caster.PlayerID(), spell.ID(), []uuid.UUID{walker.ID()}, 0); err != nil {
+			t.Fatal(err)
+		}
+		tg.ResolveStack()
+		if got := walker.Counters[core.Loyalty]; got != 1 {
+			t.Fatalf("planeswalker loyalty = %d, want 1", got)
+		}
+		tg.AssertLife(gametest.PlayerB, 20)
+		tg.AssertLife(gametest.PlayerA, 18)
+	})
+
+	t.Run("zero mountains deals no damage", func(t *testing.T) {
+		tg := gametest.NewTestGame(t)
+		tg.SetStep(core.PrecombatMain)
+		caster, opponent := tg.GetPlayer(gametest.PlayerA), tg.GetPlayer(gametest.PlayerB)
+		spell := definition.NewInstance(caster.PlayerID())
+		caster.AddToHand(spell)
+		caster.ManaPool().Add(core.Red, 2)
+		caster.ManaPool().Add(core.Colorless, 2)
+
+		if err := tg.CastSpellByID(caster.PlayerID(), spell.ID(), []uuid.UUID{opponent.PlayerID()}, 0); err != nil {
+			t.Fatal(err)
+		}
+		tg.ResolveStack()
+		tg.AssertLife(gametest.PlayerB, 20)
+		tg.AssertLife(gametest.PlayerA, 20)
+	})
 }

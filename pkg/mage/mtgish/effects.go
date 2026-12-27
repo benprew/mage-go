@@ -454,26 +454,27 @@ func compilePlayerAmount[E mage.Effect](node taggedNode, player mage.PlayerSelec
 	return build(player, amount), nil
 }
 
+func compileDamageSource(raw json.RawMessage, path string, scope compileScope, fromSpell bool) (mage.ObjectSelector, error) {
+	if fromSpell {
+		if err := requireNullaryTag(raw, "_Spell", "ThisSpell", path); err != nil {
+			return nil, err
+		}
+		if !scope.spell {
+			return nil, diagnostic(path, InvalidInput, "_Spell", "ThisSpell", "source reference does not match the enclosing ability")
+		}
+		return mage.SourceObject(), nil
+	}
+	return compilePermanent(raw, path, scope)
+}
+
 func compileDamage(node taggedNode, scope compileScope, fromSpell bool) (mage.Effect, error) {
 	args, err := node.tuple(3)
 	if err != nil {
 		return nil, err
 	}
-	sourcePath := node.argPath(0)
-	var source mage.ObjectSelector
-	if fromSpell {
-		if err := requireNullaryTag(args[0], "_Spell", "ThisSpell", sourcePath); err != nil {
-			return nil, err
-		}
-		if !scope.spell {
-			return nil, diagnostic(sourcePath, InvalidInput, "_Spell", "ThisSpell", "source reference does not match the enclosing ability")
-		}
-		source = mage.SourceObject()
-	} else {
-		source, err = compilePermanent(args[0], sourcePath, scope)
-		if err != nil {
-			return nil, err
-		}
+	source, err := compileDamageSource(args[0], node.argPath(0), scope, fromSpell)
+	if err != nil {
+		return nil, err
 	}
 	recipient, err := compileDamageRecipient(args[2], node.argPath(2), scope)
 	if err != nil {
@@ -492,12 +493,12 @@ func compileDamage(node taggedNode, scope compileScope, fromSpell bool) (mage.Ef
 	return mage.DealDamageFrom(source, recipient, amount), nil
 }
 
-func compileMultipleDamage(node taggedNode, scope compileScope) ([]mage.Effect, error) {
+func compileMultipleDamage(node taggedNode, scope compileScope, fromSpell bool) ([]mage.Effect, error) {
 	args, err := node.tuple(2)
 	if err != nil {
 		return nil, err
 	}
-	source, err := compilePermanent(args[0], node.argPath(0), scope)
+	source, err := compileDamageSource(args[0], node.argPath(0), scope, fromSpell)
 	if err != nil {
 		return nil, err
 	}
@@ -519,11 +520,17 @@ func compileMultipleDamage(node taggedNode, scope compileScope) ([]mage.Effect, 
 		if err != nil {
 			return nil, err
 		}
-		amount, err := compileValueSource(dArgs[0], item.argPath(0), scope)
+		recipient, err := compileDamageRecipient(dArgs[1], item.argPath(1), scope)
 		if err != nil {
 			return nil, err
 		}
-		recipient, err := compileDamageRecipient(dArgs[1], item.argPath(1), scope)
+		amountScope := scope
+		if ref, decErr := decodeTaggedNode(dArgs[1], "_DamageRecipient", item.argPath(1)); decErr == nil && ref.Tag == "Player" {
+			if ps, ok := recipient.(mage.PlayerSelector); ok {
+				amountScope.damageTargetPlayer = ps
+			}
+		}
+		amount, err := compileValueSource(dArgs[0], item.argPath(0), amountScope)
 		if err != nil {
 			return nil, err
 		}
