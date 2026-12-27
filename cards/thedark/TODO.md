@@ -10,7 +10,6 @@ This inventory includes unimplemented and partially implemented cards. A reprint
 - **Blood of the Martyr**
 - **Cleansing**
 - **Dust to Dust**
-- **Eternal Flame**
 - **Festival**
 - **Fire and Brimstone**
 - **Holy Light**

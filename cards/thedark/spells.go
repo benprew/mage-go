@@ -51,10 +51,14 @@ func registerSpells() {
 	// Eternal Flame {2}{R}{R}
 	// Sorcery
 	// Eternal Flame deals X damage to target opponent or planeswalker and half X damage, rounded up, to you, where X is the number of Mountains you control.
-	// TODO: implement
 	Register("Eternal Flame", func() *Card {
+		mountains := CountBattlefield(SelectController(), HasSubType("Mountain"))
 		return NewSorcery("Eternal Flame", "{2}{R}{R}",
-			NewSpellAbility(),
+			NewTargetedSpell(
+				TargetOpponentOrPlaneswalker(),
+				DealDamage(mountains),
+				DealDamageToPlayers(HalfRoundUp(mountains), SelectController()),
+			),
 		)
 	})
 
