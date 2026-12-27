@@ -13,6 +13,7 @@ type battlefieldEntryOptions struct {
 	from      Zone
 	worldTime *uint64
 	castX     int
+	attachTo  uuid.UUID
 }
 
 type moveOptions struct {

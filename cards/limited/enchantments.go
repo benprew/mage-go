@@ -92,11 +92,15 @@ func registerEnchantments() {
 		)
 	})
 
+	// Earthbind {R}
+	// Enchantment — Aura
+	// Enchant creature
+	// When this Aura enters, if enchanted creature has flying, this Aura deals 2 damage to that creature and this Aura gains "Enchanted creature loses flying."
 	Register("Earthbind", func() *Card {
 		return NewAura("Earthbind", "{R}",
 			WithAuraAIProfile(AuraAIProfile{Detrimental: true}),
 			WithAbility(EntersBattlefieldTrigger(FuncEffect(
-				"if enchanted creature has flying, deal 2 damage",
+				"if enchanted creature has flying, deal 2 damage to it and Earthbind gains enchanted creature loses flying",
 				EffectProperties{},
 				func(g *Game, sourceID, controller uuid.UUID, _ []uuid.UUID) error {
 					aura := g.FindPermanent(sourceID)
@@ -104,17 +108,15 @@ func registerEnchantments() {
 						return nil
 					}
 					attached := g.FindPermanent(aura.AttachedTo)
-					// Damage is dealt before flying is removed (CR 603.4): check
-					// the creature's flying ignoring Earthbind's own loses-flying
-					// static ability, which has already stripped it by resolution.
-					if attached != nil && g.HasKeywordIgnoringSource(attached.ID(), Flying, sourceID) {
+					if attached != nil && attached.HasKeyword(Flying) {
 						g.DealDamageToPermanent(attached, 2, sourceID)
+						g.AddContinuousEffect(RemoveKeywordFromAttached(Flying, AttachAura), sourceID)
+						g.ApplyEffects()
 					}
 					return nil
-				}), false)),
-			WithStaticAbility(
-				RemoveKeywordFromAttached(Flying, AttachAura),
-			),
+				}), false).WithInterveningCondition(
+				CondObjectMatches(ToAttached(), HasKeywordFilter(Flying)),
+			)),
 		)
 	})
 

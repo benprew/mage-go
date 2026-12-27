@@ -738,6 +738,7 @@ var (
 	SelectTargetPlayer              = mage.SelectTargetPlayer
 	SelectDefendingPlayer           = mage.SelectDefendingPlayer
 	TargetGroup                     = mage.TargetGroup
+	CondObjectMatches               = mage.CondObjectMatches
 )
 
 // Outcome enum values used in EffectProperties literals.

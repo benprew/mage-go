@@ -394,10 +394,34 @@ func (g *Game) putOnBattlefield(card *Card, controller uuid.UUID, colors *[]Colo
 		return nil
 	}
 	g.addBattlefieldEntry(perm, colors, colorSourceID, options.worldTime)
+	attached := g.attachEnteringPermanent(perm, options.attachTo)
 	g.runBattlefieldEntryEffects(perm, controller)
 	g.effects.Apply(g)
 	g.fireBattlefieldEntry(perm, controller, options.from)
+	if attached {
+		g.FireEvent(GameEvent{
+			Type:     EvtAttach,
+			SourceID: perm.ID(),
+			TargetID: options.attachTo,
+		})
+	}
 	return perm
+}
+
+func (g *Game) attachEnteringPermanent(perm *Permanent, targetID uuid.UUID) bool {
+	if targetID == uuid.Nil() {
+		return false
+	}
+	target := g.MutablePermanent(targetID)
+	if target == nil {
+		return false
+	}
+	if perm.HasType(TypeEnchantment) && target.HasAttr(AttrCantBeEnchanted) {
+		return false
+	}
+	perm.AttachedTo = targetID
+	target.Attachments = append(target.Attachments, perm.ID())
+	return true
 }
 
 func (g *Game) prepareBattlefieldEntry(card *Card, controller uuid.UUID, colors *[]Color, isToken bool, options battlefieldEntryOptions) *Permanent {
@@ -2121,17 +2145,13 @@ func (g *Game) ResolveStackObject(obj *StackObject) {
 	if obj.Card != nil && !obj.IsAbility {
 		// Permanents go to the battlefield instead
 		if obj.Card.HasType(TypeCreature) || obj.Card.HasType(TypeArtifact) || obj.Card.HasType(TypeEnchantment) || obj.Card.HasType(TypePlaneswalker) {
-			perm := g.putOnBattlefield(obj.Card, obj.Controller, obj.ColorOverride, obj.SourceID, false,
-				battlefieldEntryOptions{from: ZoneAny, castX: obj.XValue})
+			entryOpts := battlefieldEntryOptions{from: ZoneAny, castX: obj.XValue}
+			if obj.Card.HasType(TypeEnchantment) && len(obj.Targets) > 0 && slices.Contains(obj.Card.SubTypes(), "Aura") {
+				entryOpts.attachTo = obj.Targets[0]
+			}
+			perm := g.putOnBattlefield(obj.Card, obj.Controller, obj.ColorOverride, obj.SourceID, false, entryOpts)
 			if perm != nil {
 				g.bindDamageSourceSpell(obj.ID, perm.incarnationID)
-			}
-
-			// Handle aura attachment (only for Aura subtype, not all enchantments)
-			if perm != nil && obj.Card.HasType(TypeEnchantment) && len(obj.Targets) > 0 {
-				if slices.Contains(obj.Card.SubTypes(), "Aura") {
-					g.Attach(perm.ID(), obj.Targets[0])
-				}
 			}
 			if perm != nil && obj.FlashSacrifice {
 				g.RegisterDelayedTrigger(&DelayedTrigger{

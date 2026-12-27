@@ -196,7 +196,7 @@ func TestBlessingAura(t *testing.T) {
 }
 
 func TestEarthbind(t *testing.T) {
-	t.Run("removes flying from enchanted creature", func(t *testing.T) {
+	t.Run("removes flying from enchanted creature and deals 2 damage", func(t *testing.T) {
 		g := gametest.NewTestGame(t)
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Air Elemental") // 4/4 Flying
 		g.AddCard(core.ZoneHand, gametest.PlayerA, "Earthbind")
@@ -204,6 +204,52 @@ func TestEarthbind(t *testing.T) {
 		g.StopAt(1, core.BeginCombat)
 		g.Execute()
 		g.AssertHasAbility(gametest.PlayerB, "Air Elemental", core.Flying, false)
+		air := g.FindPermanentByName("Air Elemental", g.GetPlayer(gametest.PlayerB).PlayerID())
+		if air == nil || air.Damage != 2 {
+			t.Fatalf("Air Elemental damage = %v, want 2", air)
+		}
+	})
+
+	t.Run("keeps flying until ETB trigger resolves, then deals 2 damage and removes flying", func(t *testing.T) {
+		g := gametest.NewTestGame(t)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Air Elemental") // 4/4 Flying
+		playerA := g.GetPlayer(gametest.PlayerA)
+		playerB := g.GetPlayer(gametest.PlayerB)
+		air := g.FindPermanentByName("Air Elemental", playerB.PlayerID())
+
+		earthbind, err := mage.CreateCard("Earthbind")
+		if err != nil {
+			t.Fatalf("CreateCard(Earthbind): %v", err)
+		}
+		earthbind.SetOwner(playerA.PlayerID())
+		playerA.AddToHand(earthbind)
+		playerA.ManaPool().Add(core.Red, 1)
+
+		g.SetStep(core.PrecombatMain)
+		if err := g.CastSpellByName(playerA.PlayerID(), "Earthbind", []uuid.UUID{air.ID()}, 0); err != nil {
+			t.Fatalf("CastSpellByName(Earthbind): %v", err)
+		}
+
+		// Resolve Earthbind aura onto the battlefield; ETB trigger should now be on stack.
+		g.ResolveTopOfStack()
+		if g.GetStack().IsEmpty() {
+			t.Fatal("expected Earthbind ETB trigger on stack")
+		}
+		if !air.HasKeyword(core.Flying) {
+			t.Fatal("enchanted creature lost flying before Earthbind ETB trigger resolved")
+		}
+		if air.Damage != 0 {
+			t.Fatalf("enchanted creature damage before ETB resolution = %d, want 0", air.Damage)
+		}
+
+		// Resolve the ETB trigger: deals 2 damage and then removes flying.
+		g.ResolveTopOfStack()
+		if air.Damage != 2 {
+			t.Fatalf("enchanted creature damage after ETB resolution = %d, want 2", air.Damage)
+		}
+		if air.HasKeyword(core.Flying) {
+			t.Fatal("enchanted creature still has flying after Earthbind ETB trigger resolved")
+		}
 	})
 
 	t.Run("creature regains flying if granted later by newer timestamp", func(t *testing.T) {
@@ -240,14 +286,45 @@ func TestEarthbind(t *testing.T) {
 		g.AssertPermanentCount(gametest.PlayerB, "Phantasmal Forces", 0)
 	})
 
-	t.Run("deals no damage to creature without flying", func(t *testing.T) {
+	t.Run("does not trigger or deal damage to creature without flying", func(t *testing.T) {
 		g := gametest.NewTestGame(t)
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Hill Giant") // 3/3 no Flying
+		playerA := g.GetPlayer(gametest.PlayerA)
+		playerB := g.GetPlayer(gametest.PlayerB)
+		giant := g.FindPermanentByName("Hill Giant", playerB.PlayerID())
+
+		earthbind, err := mage.CreateCard("Earthbind")
+		if err != nil {
+			t.Fatalf("CreateCard(Earthbind): %v", err)
+		}
+		earthbind.SetOwner(playerA.PlayerID())
+		playerA.AddToHand(earthbind)
+		playerA.ManaPool().Add(core.Red, 1)
+
+		g.SetStep(core.PrecombatMain)
+		if err := g.CastSpellByName(playerA.PlayerID(), "Earthbind", []uuid.UUID{giant.ID()}, 0); err != nil {
+			t.Fatalf("CastSpellByName(Earthbind): %v", err)
+		}
+
+		g.ResolveTopOfStack()
+		if !g.GetStack().IsEmpty() {
+			t.Fatal("Earthbind should not trigger when enchanted creature does not have flying")
+		}
+		if giant.Damage != 0 {
+			t.Fatalf("Hill Giant damage = %d, want 0", giant.Damage)
+		}
+	})
+
+	t.Run("regains flying when Earthbind leaves the battlefield", func(t *testing.T) {
+		g := gametest.NewTestGame(t)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerB, "Air Elemental")
 		g.AddCard(core.ZoneHand, gametest.PlayerA, "Earthbind")
-		g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Earthbind", "Hill Giant")
-		g.StopAt(1, core.BeginCombat)
+		g.AddCard(core.ZoneHand, gametest.PlayerB, "Disenchant")
+		g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Earthbind", "Air Elemental")
+		g.CastSpell(1, core.PostcombatMain, gametest.PlayerB, "Disenchant", "Earthbind")
+		g.StopAt(1, core.EndStep)
 		g.Execute()
-		g.AssertPermanentCount(gametest.PlayerB, "Hill Giant", 1)
+		g.AssertHasAbility(gametest.PlayerB, "Air Elemental", core.Flying, true)
 	})
 }
 
