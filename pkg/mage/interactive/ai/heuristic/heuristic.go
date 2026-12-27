@@ -534,6 +534,9 @@ func (s *Strategy) Blockers(p mage.Player, g *mage.Game) []mage.BlockAssignment 
 }
 
 func (s *Strategy) autoSelectTargets(p mage.Player, g *mage.Game, card *mage.Card) []uuid.UUID {
+	if mage.AllRandomTargets(card.CastTargets()) {
+		return nil
+	}
 	if mage.TargetsUseX(card.CastTargets()) {
 		var best []uuid.UUID
 		bestScore := -int(^uint(0) >> 1)
@@ -764,13 +767,13 @@ func hasOpponentPermanentTarget(g *mage.Game, playerID uuid.UUID, possible []uui
 }
 
 func requiresTargets(card *mage.Card) bool {
-	if len(card.CastTargets()) > 0 {
-		return true
+	if ct := card.CastTargets(); len(ct) > 0 {
+		return !mage.AllRandomTargets(ct)
 	}
 	for _, a := range card.AllAbilities() {
 		sa, ok := a.(*mage.SpellAbility)
 		if ok && sa.Kind() == mage.ActionSpell && len(sa.Targets()) > 0 {
-			return true
+			return !mage.AllRandomTargets(sa.Targets())
 		}
 	}
 	return false
@@ -1157,6 +1160,13 @@ func isCardDamageSpell(card *mage.Card) bool {
 }
 
 func (s *Strategy) bestXValue(g *mage.Game, playerID uuid.UUID, card *mage.Card, targets []uuid.UUID) int {
+	if mage.AllRandomTargets(card.CastTargets()) && card.ManaCost().HasX {
+		options := g.SpellTargetOptions(playerID, card)
+		if len(options) == 0 {
+			return 0
+		}
+		return options[len(options)-1].XValue
+	}
 	if mage.TargetsUseX(card.CastTargets()) {
 		for _, option := range g.SpellTargetOptions(playerID, card) {
 			if targetOptionMatches(card.CastTargets(), option, targets) {
@@ -1197,6 +1207,13 @@ func (s *Strategy) bestXValue(g *mage.Game, playerID uuid.UUID, card *mage.Card,
 // bestXValue picks the best X value for an X-cost spell.
 // For damage spells it tries lethal values; otherwise it spends all available mana.
 func bestXValue(g *mage.Game, playerID uuid.UUID, card *mage.Card, targets []uuid.UUID) int {
+	if mage.AllRandomTargets(card.CastTargets()) && card.ManaCost().HasX {
+		options := g.SpellTargetOptions(playerID, card)
+		if len(options) == 0 {
+			return 0
+		}
+		return options[len(options)-1].XValue
+	}
 	if mage.TargetsUseX(card.CastTargets()) {
 		for _, option := range g.SpellTargetOptions(playerID, card) {
 			if targetOptionMatches(card.CastTargets(), option, targets) {

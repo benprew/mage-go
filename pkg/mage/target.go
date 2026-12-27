@@ -111,9 +111,17 @@ func (t *randomTarget) BoundsForX(x int) (minimum, maximum int) {
 	return TargetBounds(t.inner, x)
 }
 
-func isRandomTarget(t Target) bool {
+// IsRandomTarget reports whether the engine chooses target identities at random.
+func IsRandomTarget(t Target) bool {
 	_, ok := t.(*randomTarget)
 	return ok
+}
+
+// AllRandomTargets reports whether specs is non-empty and every target uses random selection.
+func AllRandomTargets(specs []Target) bool {
+	return len(specs) > 0 && !slices.ContainsFunc(specs, func(t Target) bool {
+		return !IsRandomTarget(t)
+	})
 }
 
 func uniqueTargetCandidates(ids []uuid.UUID) []uuid.UUID {
@@ -163,7 +171,7 @@ func (g *Game) chooseRandomTargets(controller uuid.UUID, sourceCard *Card, targe
 // identities. Supplied UUIDs correspond only to ordinary declarations; random
 // declarations obtain their variable count from the controller or RNG.
 func (g *Game) acquireRandomTargets(controller uuid.UUID, sourceCard *Card, specs []Target, supplied []uuid.UUID, x int) []uuid.UUID {
-	if !slices.ContainsFunc(specs, isRandomTarget) {
+	if !slices.ContainsFunc(specs, IsRandomTarget) {
 		return supplied
 	}
 	out := make([]uuid.UUID, 0, len(supplied))
@@ -178,7 +186,7 @@ func (g *Game) acquireRandomTargets(controller uuid.UUID, sourceCard *Card, spec
 		_, maximum := TargetBounds(spec, x)
 		remainingRequired := 0
 		for _, later := range specs[i+1:] {
-			if isRandomTarget(later) {
+			if IsRandomTarget(later) {
 				continue
 			}
 			laterMinimum, _ := TargetBounds(later, x)

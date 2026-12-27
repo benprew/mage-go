@@ -305,7 +305,7 @@ func expandNonXSpellMoves(p mage.Player, g *mage.Game, card *mage.Card, option m
 	// combat tricks, draw). Used by quiescence search to extend at leaf nodes.
 	tactical := outcome == mage.OutcomeDetriment || outcome == mage.OutcomeBenefit
 
-	if len(allTargetReqs) == 0 {
+	if len(allTargetReqs) == 0 || mage.AllRandomTargets(allTargetReqs) {
 		return []Move{{
 			Type:       interactive.ActionCastSpell,
 			CardID:     card.ID(),

@@ -172,14 +172,24 @@ func runMultiplayerGameLoop(g *mage.Game, channels [2]PlayerChannels, sendSnapsh
 			if obj != nil && obj.Card != nil {
 				name = obj.Card.Name()
 			}
-			addLog(fmt.Sprintf("%s casts %s%s", p.Name(), name, targetSuffix(g, action.Targets)))
+			targets := action.Targets
+			if len(targets) == 0 && obj != nil {
+				targets = obj.Targets
+			}
+			addLog(fmt.Sprintf("%s casts %s%s", p.Name(), name, targetSuffix(g, targets)))
 		case mage.PriorityActivateAbility:
 			perm := g.FindPermanent(action.PermanentID)
 			name := "permanent"
 			if perm != nil {
 				name = perm.Name()
 			}
-			addLog(fmt.Sprintf("Activated ability: %s%s", name, targetSuffix(g, action.Targets)))
+			targets := action.Targets
+			if len(targets) == 0 {
+				if obj := g.StackPeek(); obj != nil {
+					targets = obj.Targets
+				}
+			}
+			addLog(fmt.Sprintf("Activated ability: %s%s", name, targetSuffix(g, targets)))
 		}
 		broadcast()
 	})

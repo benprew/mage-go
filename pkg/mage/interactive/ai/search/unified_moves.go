@@ -68,7 +68,7 @@ func expandSpell(g *mage.Game, p mage.Player, card *mage.Card) []Move {
 func expandTargets(g *mage.Game, playerID uuid.UUID, card *mage.Card, mode int, option mage.SpellTargetOption) []Move {
 	targets := card.CastTargets()
 	x := option.XValue
-	if len(targets) == 0 {
+	if len(targets) == 0 || mage.AllRandomTargets(targets) {
 		return []Move{{
 			Type:      interactive.ActionCastSpell,
 			CardID:    card.ID(),
@@ -108,7 +108,7 @@ func expandAbility(g *mage.Game, p mage.Player, info mage.ActivatableInfo) []Mov
 		return nil
 	}
 	targets := aa.Targets()
-	if len(targets) == 0 {
+	if len(targets) == 0 || mage.AllRandomTargets(targets) {
 		if ai.AbilityActivationIsRedundant(g, playerID, perm.ID(), aa.Effects(), nil) {
 			return nil
 		}

@@ -309,27 +309,40 @@ func getAvailableActions(g *mage.Game, playerID uuid.UUID, includeLabels bool) [
 		var validTargets []uuid.UUID
 		var validLabels []string
 		var xTargetOptions []mage.SpellTargetOption
+		maxXFromTargets := -1
 		if ct := card.CastTargets(); len(ct) > 0 {
-			needsTarget = true
-			targetType = ct[0]
-			if mage.TargetsUseX(ct) {
-				xTargetOptions = g.SpellTargetOptions(playerID, card)
-				for _, option := range xTargetOptions {
-					for _, id := range option.Candidates[0] {
-						if !slices.Contains(validTargets, id) {
-							validTargets = append(validTargets, id)
-						}
+			if mage.AllRandomTargets(ct) {
+				if card.ManaCost().HasX || mage.TargetsUseX(ct) {
+					opts := g.SpellTargetOptions(playerID, card)
+					if len(opts) == 0 {
+						continue
 					}
+					maxXFromTargets = opts[len(opts)-1].XValue
+				} else if !hasLegalTargetsForSpecs(ct, playerID, card, g) {
+					continue
 				}
 			} else {
-				validTargets = targetType.Possible(playerID, card, g)
-			}
-			if len(validTargets) == 0 {
-				// MTG 601.2c: can't begin to cast a spell with no legal targets.
-				continue
-			}
-			if includeLabels {
-				validLabels = buildTargetLabels(g, validTargets)
+				needsTarget = true
+				targetType = ct[0]
+				if mage.TargetsUseX(ct) {
+					xTargetOptions = g.SpellTargetOptions(playerID, card)
+					for _, option := range xTargetOptions {
+						for _, id := range option.Candidates[0] {
+							if !slices.Contains(validTargets, id) {
+								validTargets = append(validTargets, id)
+							}
+						}
+					}
+				} else {
+					validTargets = targetType.Possible(playerID, card, g)
+				}
+				if len(validTargets) == 0 {
+					// MTG 601.2c: can't begin to cast a spell with no legal targets.
+					continue
+				}
+				if includeLabels {
+					validLabels = buildTargetLabels(g, validTargets)
+				}
 			}
 		}
 		mc := card.ManaCost()
@@ -352,9 +365,12 @@ func getAvailableActions(g *mage.Game, playerID uuid.UUID, includeLabels bool) [
 			if includeLabels && needsTarget {
 				opt.MaxXByTargetCount = g.SpellMaxXByTargetCount(playerID, card, validTargets)
 			}
-			if len(xTargetOptions) > 0 {
+			switch {
+			case len(xTargetOptions) > 0:
 				opt.MaxXValue = xTargetOptions[len(xTargetOptions)-1].XValue
-			} else {
+			case maxXFromTargets >= 0:
+				opt.MaxXValue = maxXFromTargets
+			default:
 				opt.MaxXValue = g.MaxXValue(playerID, mc, mage.SpellContextForCard(card))
 			}
 		}
@@ -376,17 +392,23 @@ func getAvailableActions(g *mage.Game, playerID uuid.UUID, includeLabels bool) [
 			if ok {
 				if targets := aa.Targets(); len(targets) > 0 &&
 					mage.ForcedActivationTargets(perm.ControllerID(), perm.Card, targets, g) == nil {
-					// Only prompt when the targeting offers a real choice;
-					// forced targets (e.g. "you") are auto-filled by the engine.
-					opt.NeedsTarget = true
-					opt.TargetType = targets[0]
-					opt.ValidTargets = targets[0].Possible(perm.ControllerID(), perm.Card, g)
-					if len(opt.ValidTargets) == 0 {
-						// MTG 602.5b: can't begin to activate an ability with no legal targets.
-						continue
-					}
-					if includeLabels {
-						opt.ValidTargetLabels = buildTargetLabels(g, opt.ValidTargets)
+					if mage.AllRandomTargets(targets) {
+						if !hasLegalTargetsForSpecs(targets, perm.ControllerID(), perm.Card, g) {
+							continue
+						}
+					} else {
+						// Only prompt when the targeting offers a real choice;
+						// forced targets (e.g. "you") are auto-filled by the engine.
+						opt.NeedsTarget = true
+						opt.TargetType = targets[0]
+						opt.ValidTargets = targets[0].Possible(perm.ControllerID(), perm.Card, g)
+						if len(opt.ValidTargets) == 0 {
+							// MTG 602.5b: can't begin to activate an ability with no legal targets.
+							continue
+						}
+						if includeLabels {
+							opt.ValidTargetLabels = buildTargetLabels(g, opt.ValidTargets)
+						}
 					}
 				}
 			}
@@ -429,4 +451,14 @@ func buildTargetLabels(g *mage.Game, ids []uuid.UUID) []string {
 		}
 	}
 	return labels
+}
+
+func hasLegalTargetsForSpecs(specs []mage.Target, controller uuid.UUID, card *mage.Card, g *mage.Game) bool {
+	for _, spec := range specs {
+		minimum, _ := mage.TargetBounds(spec, 0)
+		if len(spec.Possible(controller, card, g)) < minimum {
+			return false
+		}
+	}
+	return true
 }
