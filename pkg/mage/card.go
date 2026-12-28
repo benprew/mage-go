@@ -892,9 +892,11 @@ func (p *Permanent) BoostPT(power, toughness int) {
 	p.toughBonus += toughness
 }
 
-// LethalDamage returns true if damage >= current toughness.
+// LethalDamage reports if marked damage is lethal (CR 704.5g).
+// LethalDamage can be regenerated, but 0 toughness cannot (CR 704.5f).
 func (p *Permanent) LethalDamage(g GameReader) bool {
-	return p.Damage >= p.CurrentToughness(g)
+	toughness := p.CurrentToughness(g)
+	return toughness > 0 && p.Damage >= toughness
 }
 
 // AddCounter adds counters of the given type.
