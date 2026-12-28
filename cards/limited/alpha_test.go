@@ -7,12 +7,6 @@ import (
 	"github.com/benprew/mage-go/pkg/mage/gametest"
 )
 
-// Ensure all Alpha card packages are imported.
-var _ = registerCreatures
-var _ = registerSpells
-var _ = registerEnchantments
-var _ = registerArtifacts
-
 // ===== VANILLA CREATURES =====
 
 func TestAlphaVanillaCreatures(t *testing.T) {
@@ -463,12 +457,13 @@ func TestAlphaUpkeepTriggers(t *testing.T) {
 		g.AssertLife(gametest.PlayerA, 13) // 20 - 7
 	})
 
-	t.Run("Mana Vault deals damage on upkeep", func(t *testing.T) {
+	t.Run("tapped Mana Vault deals damage during the draw step", func(t *testing.T) {
 		g := gametest.NewTestGame(t)
 		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Mana Vault")
-		g.StopAt(1, core.PrecombatMain)
+		g.ActivateAbility(1, core.PrecombatMain, gametest.PlayerA, "Mana Vault")
+		g.StopAt(3, core.PrecombatMain)
 		g.Execute()
-		g.AssertLife(gametest.PlayerA, 19) // 20 - 1
+		g.AssertLife(gametest.PlayerA, 19)
 	})
 }
 
@@ -665,14 +660,13 @@ func TestAlphaAuras(t *testing.T) {
 func TestAlphaDarkRitual(t *testing.T) {
 	t.Run("Dark Ritual adds 3 black mana", func(t *testing.T) {
 		g := gametest.NewTestGame(t)
+		g.AddCard(core.ZoneBattlefield, gametest.PlayerA, "Swamp")
 		g.AddCard(core.ZoneHand, gametest.PlayerA, "Dark Ritual")
 		g.CastSpell(1, core.PrecombatMain, gametest.PlayerA, "Dark Ritual")
 		g.StopAt(1, core.BeginCombat)
 		g.Execute()
-		pool := g.AllPlayers()[0].ManaPool()
-		if pool.Count(core.Black) < 3 {
-			t.Errorf("expected at least 3 black mana, got %d", pool.Count(core.Black))
-		}
+		// The Swamp produces one mana to pay for Dark Ritual.
+		g.AssertManaProduced(gametest.PlayerA, core.Black, 4)
 	})
 }
 
