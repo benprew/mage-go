@@ -223,10 +223,6 @@ func (rng *RNG) Pick(s []string) string {
 	return s[rng.Intn(len(s))]
 }
 
-func (rng *RNG) PickKeyword(ks []Keyword) Keyword {
-	return ks[rng.Intn(len(ks))]
-}
-
 // WeightedPick picks from weighted options.
 func WeightedPick[T any](options []WeightedOption[T], rng *RNG) T {
 	var total float64

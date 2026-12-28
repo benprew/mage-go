@@ -5,7 +5,6 @@ package main
 
 import (
 	"crypto/sha256"
-	"encoding/binary"
 	"image"
 	"image/color"
 	"math"
@@ -303,9 +302,4 @@ func clampF(v, lo, hi float64) float64 {
 		return hi
 	}
 	return v
-}
-
-// HashToSeed converts first 8 bytes of a hash to a uint64 for deterministic RNG.
-func HashToSeed(hash [32]byte) uint64 {
-	return binary.LittleEndian.Uint64(hash[:8])
 }

@@ -16,7 +16,6 @@ package main
 
 import (
 	"fmt"
-	"math/rand"
 	"os"
 	"strconv"
 	"time"
@@ -82,10 +81,4 @@ func upper(s string) string {
 		}
 	}
 	return string(b)
-}
-
-// SeededRNG wraps a math/rand.Rand for reproducible generation.
-// Unlike the Swift version's xorshift, we use Go's standard PCG via rand.New.
-func NewRNG(seed int64) *rand.Rand {
-	return rand.New(rand.NewSource(seed))
 }
