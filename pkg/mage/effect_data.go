@@ -2,8 +2,9 @@ package mage
 
 import (
 	"fmt"
-	. "github.com/benprew/mage-go/pkg/mage/core"
 	"uuid"
+
+	. "github.com/benprew/mage-go/pkg/mage/core"
 )
 
 // EffectContext carries runtime state through a pipeline of effects. It is

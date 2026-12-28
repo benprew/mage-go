@@ -18,7 +18,8 @@ import (
 
 // Strategy implements ai.AIStrategy using personality-driven heuristics.
 type Strategy struct {
-	Personality ai.Personality //nolint:staticcheck // Retained for legacy strategy construction.
+	//lint:ignore SA1019 Existing callers use the old Personality type.
+	Personality ai.Personality
 	Weights     ai.WeightedPersonality
 	weightsInit bool
 }

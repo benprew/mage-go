@@ -207,7 +207,8 @@ func TestFlipCoinUsesGameScriptedRandomResult(t *testing.T) {
 }
 
 func TestDiscardAtRandom_DiscardsRequestedCount(t *testing.T) {
-	rand.Seed(1) //nolint:staticcheck // SA1019: tests rely on global rand seeding for determinism
+	//lint:ignore SA1019 This test uses the global random seed.
+	rand.Seed(1)
 	g, a, _ := randomTestGame()
 	for _, n := range []string{"Forest", "Plains", "Mountain", "Island", "Swamp"} {
 		a.AddToHand(NewLand(n))
@@ -252,7 +253,8 @@ func TestDiscardAtRandom_NilAndZero(t *testing.T) {
 }
 
 func TestRandomCardFromGraveyard_FiltersAndDoesNotRemove(t *testing.T) {
-	rand.Seed(2) //nolint:staticcheck // SA1019: tests rely on global rand seeding for determinism
+	//lint:ignore SA1019 This test uses the global random seed.
+	rand.Seed(2)
 	g, a, _ := randomTestGame()
 	a.AddToGraveyard(NewLand("Forest"))
 	zombie := NewCreature("Zombie A", "{1}{B}", 2, 2, WithSubTypes("Zombie"))
@@ -277,7 +279,8 @@ func TestRandomCardFromGraveyard_NoMatchReturnsNil(t *testing.T) {
 }
 
 func TestRandomCardFromGraveyard_AnyCardWithZeroFilter(t *testing.T) {
-	rand.Seed(3) //nolint:staticcheck // SA1019: tests rely on global rand seeding for determinism
+	//lint:ignore SA1019 This test uses the global random seed.
+	rand.Seed(3)
 	g, a, _ := randomTestGame()
 	a.AddToGraveyard(NewLand("Forest"))
 	a.AddToGraveyard(NewLand("Plains"))
@@ -301,7 +304,8 @@ func TestRandomCardFromGraveyard_AnyCardWithZeroFilter(t *testing.T) {
 }
 
 func TestRandomCardFromGraveyard_UniformDistribution(t *testing.T) {
-	rand.Seed(42) //nolint:staticcheck // SA1019: tests rely on global rand seeding for determinism
+	//lint:ignore SA1019 This test uses the global random seed.
+	rand.Seed(42)
 	g, a, _ := randomTestGame()
 	a.AddToGraveyard(NewLand("Forest"))
 	a.AddToGraveyard(NewLand("Plains"))
@@ -320,7 +324,8 @@ func TestRandomCardFromGraveyard_UniformDistribution(t *testing.T) {
 }
 
 func TestRandomCardFromHand_FiltersAndDoesNotRemove(t *testing.T) {
-	rand.Seed(4) //nolint:staticcheck // SA1019: tests rely on global rand seeding for determinism
+	//lint:ignore SA1019 This test uses the global random seed.
+	rand.Seed(4)
 	g, a, _ := randomTestGame()
 	a.AddToHand(NewLand("Forest"))
 	creature := NewCreature("Goblin", "{R}", 1, 1)
