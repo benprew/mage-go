@@ -297,25 +297,6 @@ func (e *phaseOutObjectsEffect) Apply(ctx *EffectContext) error {
 	return nil
 }
 
-// markDestroyAtEOTAfterNActivationsEffect tracks pump activations using Charge
-// counters. When the count reaches the threshold, sets DestroyAtEndOfTurn.
-type markDestroyAtEOTAfterNActivationsEffect struct {
-	threshold int
-}
-
-// MarkDestroyAtEOTAfterNActivations creates an effect that tracks activations via Charge counters.
-// When the count reaches the threshold, the source is destroyed at end of turn (e.g. Basalt Monolith variant).
-func MarkDestroyAtEOTAfterNActivations(threshold int) Effect {
-	return &markDestroyAtEOTAfterNActivationsEffect{threshold: threshold}
-}
-
-func (e *markDestroyAtEOTAfterNActivationsEffect) Text() string {
-	return fmt.Sprintf("if activated %d+ times, destroy at end of turn", e.threshold)
-}
-func (e *markDestroyAtEOTAfterNActivationsEffect) Properties() EffectProperties {
-	return EffectProperties{}
-}
-
 // stunEffect causes the selected permanent to skip its next untap attempt
 // during its then-controller's untap step. No counter is placed.
 type stunEffect struct {
@@ -469,24 +450,6 @@ func (e *replaceKeywordEffect) Apply(ctx *EffectContext) error {
 	eff := KeywordReplacement(perm.ID(), e.from, e.to)
 	ctx.Game.AddContinuousEffect(eff, ctx.SourceID)
 	ctx.Game.ApplyContinuousEffects()
-	return nil
-}
-
-func (e *markDestroyAtEOTAfterNActivationsEffect) Apply(ctx *EffectContext) error {
-	perm := ctx.Game.FindPermanent(ctx.SourceID)
-	if perm == nil {
-		return nil
-	}
-	perm.AddCounter(Charge, 1)
-	if int(perm.Counters[Charge]) >= e.threshold {
-		ctx.Game.RegisterDelayedTrigger(&DelayedTrigger{
-			EventType:  EvtEndStep,
-			TargetID:   perm.ID(),
-			Effects:    []Effect{DestroyTarget()},
-			SourceID:   ctx.SourceID,
-			Controller: ctx.Controller,
-		})
-	}
 	return nil
 }
 

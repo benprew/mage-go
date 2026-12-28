@@ -149,7 +149,7 @@ ForEachPermanent(IsCreature,
 ```
 
 Combat-specific iterators live in `effect_pipeline_ext.go`:
-`ForEachBlockerOfSource`, `ForEachAttackerBlockedBySource`,
+`ForEachBlockerOfSourceMatching`, `ForEachAttackerBlockedBySource`,
 `ForEachCombatOpponent`, etc.
 
 ### 5. `CompositeEffects(text, effects...)` — fan out to many effects, no shared state
@@ -198,7 +198,7 @@ Pipeline("exile target creature. Its controller gains life equal to its power",
 permanent the source is attached to.
 
 Snapshot the permanent's **ID** as well — many "gathered" operations
-(`DestroyGathered`, `ExileGathered`, `BounceGathered`, etc.) expect a UUID
+(`DestroyGathered`, `ExileGathered`, `TapGathered`, etc.) expect a UUID
 stored under the var name and operate on it.
 
 ---

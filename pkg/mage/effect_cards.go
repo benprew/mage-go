@@ -690,7 +690,7 @@ func (e *millTargetPlayerEffect) Apply(ctx *EffectContext) error {
 	if player == nil {
 		player = SelectTargetPlayer()
 	}
-	return MoveObjects(libraryTopReference{player: player, amount: e.amount, mill: true}, ZoneGraveyard).Apply(ctx)
+	return MoveObjects(millReference{player: player, amount: e.amount}, ZoneGraveyard).Apply(ctx)
 }
 
 func (*exileSourceFromGraveyardEffect) Apply(ctx *EffectContext) error {

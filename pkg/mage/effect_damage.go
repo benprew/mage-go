@@ -67,11 +67,6 @@ func TargetPlayerLoseLife(amount ValueSource) Effect {
 	return LoseLifeForPlayers(legacyPlayerReference{}, amount)
 }
 
-// LoseLife creates an effect that causes the controller to lose life.
-func LoseLife(amount int) *selectedLifeEffect {
-	return &selectedLifeEffect{player: SelectController(), amount: Fixed(amount), lose: true}
-}
-
 // LoseLifeForPlayers creates an effect that causes each selected player to lose life.
 func LoseLifeForPlayers(player PlayerSelector, amount ValueSource) *selectedLifeEffect {
 	return &selectedLifeEffect{player: player, amount: amount, lose: true}
@@ -139,13 +134,6 @@ func (e *dealDividedDamageEffect) Text() string {
 }
 func (e *dealDividedDamageEffect) Properties() EffectProperties {
 	return EffectProperties{Outcome: OutcomeDetriment, DamageValue: e.total}
-}
-
-// IsDividedDamageEffect returns true if e is a divided-damage effect (used by
-// the spell-cast flow to prompt the controller for a distribution).
-func IsDividedDamageEffect(e Effect) bool {
-	_, isDiv := e.(*dealDividedDamageEffect)
-	return isDiv
 }
 
 // DividedDamageTotal returns the ValueSource carrying the total damage of a

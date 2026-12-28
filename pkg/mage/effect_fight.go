@@ -20,10 +20,6 @@ func FightTarget() Effect {
 	return &fightTargetEffect{}
 }
 
-// FightTargetStep returns the Effect for use in pipelines / ForEach /
-// Modal builders.
-func FightTargetStep() Effect { return &fightTargetEffect{} }
-
 func (e *fightTargetEffect) Text() string { return "this creature fights target creature" }
 func (e *fightTargetEffect) Properties() EffectProperties {
 	return EffectProperties{Outcome: OutcomeDetriment}

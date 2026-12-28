@@ -248,18 +248,13 @@ func (s objectControllerReference) Select(ctx *EffectContext) []uuid.UUID {
 	return players
 }
 
-type libraryTopReference struct {
+type millReference struct {
 	player PlayerSelector
 	amount ValueSource
-	mill   bool
 }
 
-// LibraryTopObjects selects cards from the top of the selected players' libraries.
-func LibraryTopObjects(player PlayerSelector, amount ValueSource) ObjectSelector {
-	return libraryTopReference{player: player, amount: amount}
-}
-func (libraryTopReference) Text() string { return "the top cards of the library" }
-func (s libraryTopReference) Select(ctx *EffectContext) []uuid.UUID {
+func (millReference) Text() string { return "the top cards of the library" }
+func (s millReference) Select(ctx *EffectContext) []uuid.UUID {
 	amount := max(s.amount.Resolve(ctx), 0)
 	var ids []uuid.UUID
 	for _, id := range s.player.Select(ctx) {
@@ -267,10 +262,7 @@ func (s libraryTopReference) Select(ctx *EffectContext) []uuid.UUID {
 		if player == nil {
 			continue
 		}
-		count := amount
-		if s.mill {
-			count = ctx.Game.ApplyMillModifiers(id, count)
-		}
+		count := ctx.Game.ApplyMillModifiers(id, amount)
 		for _, card := range player.Library()[:min(max(count, 0), len(player.Library()))] {
 			ids = append(ids, card.ID())
 		}

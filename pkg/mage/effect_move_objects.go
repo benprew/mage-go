@@ -17,29 +17,19 @@ type battlefieldEntryOptions struct {
 }
 
 type moveOptions struct {
-	bottom      bool
 	sacrifice   bool
 	sacrificeBy PlayerSelector
 	tapped      bool
-	controller  PlayerSelector
 }
 
 // MoveOpt configures the destination or method of a zone change.
 type MoveOpt func(*moveOptions)
-
-// ToLibraryBottom puts moved cards on the bottom of the library.
-func ToLibraryBottom() MoveOpt { return func(options *moveOptions) { options.bottom = true } }
 
 // AsSacrifice requires the resolving controller to sacrifice selected permanents.
 func AsSacrifice() MoveOpt { return func(options *moveOptions) { options.sacrifice = true } }
 
 // EnterTapped makes moved permanents enter tapped.
 func EnterTapped() MoveOpt { return func(options *moveOptions) { options.tapped = true } }
-
-// UnderControlOf selects the controller of permanents that enter the battlefield.
-func UnderControlOf(player PlayerSelector) MoveOpt {
-	return func(options *moveOptions) { options.controller = player }
-}
 
 type moveObjectsEffect struct {
 	objects     ObjectSelector
@@ -80,9 +70,6 @@ func (e *moveObjectsEffect) Text() string {
 	case ZoneGraveyard:
 		return "put those objects into their owners' graveyards"
 	case ZoneLibrary:
-		if e.options.bottom {
-			return "put those objects on the bottom of their owners' libraries"
-		}
 		return "put those objects on top of their owners' libraries"
 	case ZoneBattlefield:
 		if e.options.tapped {
@@ -116,18 +103,8 @@ func (e *moveObjectsEffect) Apply(ctx *EffectContext) error {
 	if e.options.sacrifice && e.destination != ZoneGraveyard {
 		return fmt.Errorf("sacrifice must move to the graveyard")
 	}
-	if e.destination == ZoneBattlefield {
-		controller := ctx.Controller
-		if e.options.controller != nil {
-			ids := e.options.controller.Select(ctx)
-			if len(ids) != 1 {
-				return fmt.Errorf("battlefield entry requires one controller")
-			}
-			controller = ids[0]
-		}
-		if ctx.Game.GetPlayer(controller) == nil {
-			return ErrPlayerNotFound
-		}
+	if e.destination == ZoneBattlefield && ctx.Game.GetPlayer(ctx.Controller) == nil {
+		return ErrPlayerNotFound
 	}
 	ids := slices.Clone(currentObjectIDs(ctx, e.objects))
 	var worldTime uint64
@@ -262,21 +239,9 @@ func (e *moveObjectsEffect) putCard(ctx *EffectContext, card *Card, owner uuid.U
 	case ZoneExile:
 		ctx.Game.ExileCard(card, ctx.SourceID)
 	case ZoneLibrary:
-		if e.options.bottom {
-			player.SetLibrary(append(slices.Clone(player.Library()), card))
-		} else {
-			player.SetLibrary(append([]*Card{card}, player.Library()...))
-		}
+		player.SetLibrary(append([]*Card{card}, player.Library()...))
 	case ZoneBattlefield:
-		controller := ctx.Controller
-		if e.options.controller != nil {
-			ids := e.options.controller.Select(ctx)
-			if len(ids) == 0 {
-				return
-			}
-			controller = ids[0]
-		}
-		ctx.Game.putOnBattlefield(card, controller, colors, card.ID(), false, battlefieldEntryOptions{
+		ctx.Game.putOnBattlefield(card, ctx.Controller, colors, card.ID(), false, battlefieldEntryOptions{
 			tapped: e.options.tapped, from: from, worldTime: worldTime,
 		})
 	}

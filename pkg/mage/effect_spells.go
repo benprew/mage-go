@@ -405,11 +405,6 @@ func AttachToTarget() Effect {
 func (e *attachToTargetEffect) Text() string                 { return "attach to target" }
 func (e *attachToTargetEffect) Properties() EffectProperties { return EffectProperties{} }
 
-// ControlChangeTarget creates an effect that gives the controller permanent control of a target (e.g. Control Magic).
-func ControlChangeTarget() Effect {
-	return GainControl()
-}
-
 // extraTurnEffect gives a player an extra turn.
 type extraTurnEffect struct {
 	player PlayerSelector

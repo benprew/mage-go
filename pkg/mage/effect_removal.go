@@ -28,11 +28,6 @@ func DestroyTargetArtifact() Effect {
 	return Destroy(legacyFirstReference{})
 }
 
-// DestroyAllEnchantments destroys all enchantments (Tranquility).
-func DestroyAllEnchantments() Effect {
-	return DestroyAllMatching(IsEnchantment, "destroy all enchantments")
-}
-
 // destroyAllMatchingEffect destroys all permanents matching a filter.
 
 // DestroyAllMatching creates an effect that destroys all permanents matching the filter.

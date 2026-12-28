@@ -108,8 +108,6 @@ func DestroyGatheredNoRegen(varName string) Effect {
 	return Destroy(VarObject(varName), WithoutRegeneration())
 }
 
-func BounceGathered(varName string) Effect { return MoveObjects(VarObject(varName), ZoneHand) }
-
 // ---------------------------------------------------------------------------
 // Variable-based ValueSource and PlayerSelector
 // ---------------------------------------------------------------------------
@@ -158,9 +156,6 @@ func GainLifeFromVar(playerVar, amountVar string) Effect {
 }
 func GainLifeControllerFromVar(amountVar string) Effect {
 	return GainLifeForPlayers(SelectController(), VarInt(amountVar))
-}
-func DealDamageFromVar(amountVar string) Effect {
-	return DealDamageFrom(SourceObject(), legacyFirstReference{}, VarInt(amountVar))
 }
 
 // DealDamageToPlayersVarData deals damage from a context variable to selected players.
@@ -362,53 +357,6 @@ func (e *ModalEffectData) Apply(ctx *EffectContext) error {
 		return fmt.Errorf("invalid mode %d (have %d modes)", mode, len(e.Modes))
 	}
 	return e.Modes[mode].Apply(ctx)
-}
-
-// ---------------------------------------------------------------------------
-// ChoosePermanent: player picks from matching permanents
-// ---------------------------------------------------------------------------
-
-// ChoosePermanentData asks a player to choose a permanent matching a filter
-// and stores the result in a context variable.
-type ChoosePermanentData struct {
-	Player  PlayerSelector
-	Filter  ObjectFilter
-	Reason  string
-	StoreAs string
-}
-
-// ChoosePermanentStep creates a pipeline step where a player chooses a permanent.
-func ChoosePermanentStep(player PlayerSelector, filter ObjectFilter, reason, storeAs string) Effect {
-	return &ChoosePermanentData{Player: player, Filter: filter, Reason: reason, StoreAs: storeAs}
-}
-
-func (e *ChoosePermanentData) Text() string                 { return "" }
-func (e *ChoosePermanentData) Properties() EffectProperties { return EffectProperties{} }
-
-func (e *ChoosePermanentData) Apply(ctx *EffectContext) error {
-	playerIDs := e.Player.Select(ctx)
-	if len(playerIDs) == 0 {
-		return nil
-	}
-	player := ctx.Game.GetPlayer(playerIDs[0])
-	if player == nil {
-		return nil
-	}
-	candidates := ctx.Game.FilterBattlefield(e.Filter, ctx.abilityContext())
-	if len(candidates) == 0 {
-		ctx.SetBool(e.StoreAs+".missing", true)
-		return nil
-	}
-	chosen := player.ChoosePermanent(candidates, e.Reason, ctx.Game)
-	if chosen == nil {
-		ctx.SetBool(e.StoreAs+".missing", true)
-		return nil
-	}
-	ctx.SetUUID(e.StoreAs, chosen.ID())
-	ctx.SetInt(e.StoreAs+".power", chosen.CurrentPower(ctx.Game))
-	ctx.SetInt(e.StoreAs+".toughness", chosen.CurrentToughness(ctx.Game))
-	ctx.SetUUID(e.StoreAs+".controller", chosen.ControllerID())
-	return nil
 }
 
 // ---------------------------------------------------------------------------

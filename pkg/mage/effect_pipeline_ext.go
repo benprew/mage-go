@@ -55,37 +55,6 @@ func TapGathered(v string) Effect { return TapObjects(VarObject(v)) }
 // UntapGathered untaps a var-bound permanent.
 func UntapGathered(v string) Effect { return UntapObjects(VarObject(v)) }
 
-// DealDamageToGatheredData deals damage to a var-bound permanent.
-type DealDamageToGatheredData struct {
-	VarName string
-	Amount  ValueSource
-}
-
-func DealDamageToGathered(v string, amount ValueSource) Effect {
-	return &DealDamageToGatheredData{VarName: v, Amount: amount}
-}
-
-func (e *DealDamageToGatheredData) Text() string { return "deal damage" }
-func (e *DealDamageToGatheredData) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeDetriment}
-}
-
-func (e *DealDamageToGatheredData) Apply(ctx *EffectContext) error {
-	id := ctx.TryGetUUID(e.VarName)
-	if id == uuid.Nil() {
-		return nil
-	}
-	amount := e.Amount.Resolve(ctx)
-	if amount <= 0 {
-		return nil
-	}
-	perm := ctx.Game.FindPermanent(id)
-	if perm != nil {
-		ctx.Game.DealDamageToPermanent(perm, amount, ctx.SourceID)
-	}
-	return nil
-}
-
 // RegenerateGatheredData adds a regeneration shield to a var-bound permanent.
 type RegenerateGatheredData struct{ VarName string }
 
@@ -102,31 +71,6 @@ func (e *RegenerateGatheredData) Apply(ctx *EffectContext) error {
 		return nil
 	}
 	ctx.Game.AddRegenerationShield(id)
-	return nil
-}
-
-// PreventDamageToGatheredData adds a prevention shield to a var-bound permanent.
-type PreventDamageToGatheredData struct {
-	VarName string
-	Amount  ValueSource
-}
-
-func PreventDamageToGathered(v string, amount ValueSource) Effect {
-	return &PreventDamageToGatheredData{VarName: v, Amount: amount}
-}
-
-func (e *PreventDamageToGatheredData) Text() string { return "prevent damage" }
-func (e *PreventDamageToGatheredData) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeBenefit}
-}
-
-func (e *PreventDamageToGatheredData) Apply(ctx *EffectContext) error {
-	id := ctx.TryGetUUID(e.VarName)
-	if id == uuid.Nil() {
-		return nil
-	}
-	amount := e.Amount.Resolve(ctx)
-	ctx.Game.AddPreventionShield(id, amount)
 	return nil
 }
 
@@ -173,10 +117,6 @@ type RegisterDelayedTriggerData struct {
 
 func RegisterDelayedTriggerStep(evtType EventType, targetVar string, effects ...Effect) Effect {
 	return &RegisterDelayedTriggerData{EventType: evtType, TargetVar: targetVar, Effects: effects}
-}
-
-func RegisterPersistentDelayedTriggerStep(evtType EventType, targetVar string, effects ...Effect) Effect {
-	return &RegisterDelayedTriggerData{EventType: evtType, TargetVar: targetVar, Effects: effects, Persistent: true}
 }
 
 func (e *RegisterDelayedTriggerData) Text() string                 { return "" }
@@ -253,25 +193,6 @@ func (e *AddManaFromVarData) Apply(ctx *EffectContext) error {
 		return nil
 	}
 	p.ManaPool().Add(e.Color, amount)
-	return nil
-}
-
-// ---------------------------------------------------------------------------
-// Prevent all damage to target (for one turn)
-// ---------------------------------------------------------------------------
-
-// PreventAllDamageFromSourceData prevents all damage from the source for this turn.
-type PreventAllDamageFromSourceData struct{}
-
-func PreventAllDamageFromSource() Effect { return &PreventAllDamageFromSourceData{} }
-
-func (e *PreventAllDamageFromSourceData) Text() string { return "prevent all damage from source" }
-func (e *PreventAllDamageFromSourceData) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeBenefit}
-}
-
-func (*PreventAllDamageFromSourceData) Apply(ctx *EffectContext) error {
-	ctx.Game.PreventAllDamageFrom(ctx.SourceID)
 	return nil
 }
 
@@ -435,32 +356,6 @@ func (*DestroyAttachedData) Apply(ctx *EffectContext) error {
 	return nil
 }
 
-// GrantAttrToAttachedData grants an attribute/keyword to the attached permanent permanently.
-type GrantAttrToAttachedData struct {
-	Attr Keyword
-}
-
-func GrantAttrToAttachedStep(attr Keyword) Effect {
-	return &GrantAttrToAttachedData{Attr: attr}
-}
-
-func (e *GrantAttrToAttachedData) Text() string { return "grant keyword to enchanted permanent" }
-func (e *GrantAttrToAttachedData) Properties() EffectProperties {
-	return EffectProperties{Outcome: OutcomeBenefit}
-}
-
-func (e *GrantAttrToAttachedData) Apply(ctx *EffectContext) error {
-	src := ctx.Game.FindPermanent(ctx.SourceID)
-	if src == nil || src.AttachedTo == uuid.Nil() {
-		return nil
-	}
-	target := ctx.Game.FindPermanent(src.AttachedTo)
-	if target != nil {
-		target.GrantBaseAttr(e.Attr)
-	}
-	return nil
-}
-
 // ---------------------------------------------------------------------------
 // Deal damage to source
 // ---------------------------------------------------------------------------
@@ -502,10 +397,6 @@ type ForEachBlockerOfSourceData struct {
 	Filter ObjectFilter // optional: filter blockers
 	Inner  Effect
 	Txt    string
-}
-
-func ForEachBlockerOfSource(inner Effect, text string) Effect {
-	return &ForEachBlockerOfSourceData{Inner: inner, Txt: text}
 }
 
 func ForEachBlockerOfSourceMatching(filter ObjectFilter, inner Effect, text string) Effect {
@@ -589,86 +480,6 @@ func (e *ForEachCombatOpponentData) Apply(ctx *EffectContext) error {
 		}
 	}
 	return ctx.withIterationTargets(opponentIDs, e.Inner)
-}
-
-// ForEachBlockerOfTargetData iterates all creatures blocking a target attacker
-// (targets[0]). Each blocker's ID replaces targets[0] for the inner effect.
-// Used by spells that target an attacker and affect its blockers (e.g. Feint).
-type ForEachBlockerOfTargetData struct {
-	Inner Effect
-	Txt   string
-}
-
-func ForEachBlockerOfTarget(inner Effect, text string) Effect {
-	return &ForEachBlockerOfTargetData{Inner: inner, Txt: text}
-}
-
-func (e *ForEachBlockerOfTargetData) Text() string                 { return e.Txt }
-func (e *ForEachBlockerOfTargetData) Properties() EffectProperties { return EffectProperties{} }
-
-func (e *ForEachBlockerOfTargetData) Apply(ctx *EffectContext) error {
-	if len(ctx.legacyTargets()) == 0 {
-		return nil
-	}
-	attackerID := ctx.legacyTargets()[0]
-	group := ctx.Game.CombatGroupFor(attackerID)
-	if group == nil {
-		return nil
-	}
-	blockerIDs := slices.Clone(group.BlockerIDs)
-	return ctx.withIterationTargets(blockerIDs, e.Inner)
-}
-
-// ForEachAttackerBlockedByTargetData iterates all attackers that a target
-// creature (targets[0]) is blocking. Each attacker's ID replaces targets[0].
-// Used by spells that target a Wall and affect creatures it blocked (Glyph of Doom).
-type ForEachAttackerBlockedByTargetData struct {
-	Inner Effect
-	Txt   string
-}
-
-func ForEachAttackerBlockedByTarget(inner Effect, text string) Effect {
-	return &ForEachAttackerBlockedByTargetData{Inner: inner, Txt: text}
-}
-
-func (e *ForEachAttackerBlockedByTargetData) Text() string                 { return e.Txt }
-func (e *ForEachAttackerBlockedByTargetData) Properties() EffectProperties { return EffectProperties{} }
-
-func (e *ForEachAttackerBlockedByTargetData) Apply(ctx *EffectContext) error {
-	if len(ctx.legacyTargets()) == 0 {
-		return nil
-	}
-	blockerID := ctx.legacyTargets()[0]
-	var attackerIDs []uuid.UUID
-	for _, group := range ctx.Game.CombatGroups() {
-		if slices.Contains(group.BlockerIDs, blockerID) {
-			attackerIDs = append(attackerIDs, group.AttackerID)
-		}
-	}
-	return ctx.withIterationTargets(attackerIDs, e.Inner)
-}
-
-// BlockerCountVarData stores the number of blockers of the source attacker
-// into a context variable. Used for Rampage calculations.
-type BlockerCountVarData struct {
-	StoreAs string
-}
-
-func BlockerCountVar(storeAs string) Effect {
-	return &BlockerCountVarData{StoreAs: storeAs}
-}
-
-func (e *BlockerCountVarData) Text() string                 { return "count blockers" }
-func (e *BlockerCountVarData) Properties() EffectProperties { return EffectProperties{} }
-
-func (e *BlockerCountVarData) Apply(ctx *EffectContext) error {
-	group := ctx.Game.CombatGroupFor(ctx.SourceID)
-	if group == nil {
-		ctx.SetInt(e.StoreAs, 0)
-		return nil
-	}
-	ctx.SetInt(e.StoreAs, len(group.BlockerIDs))
-	return nil
 }
 
 // RampageEffectData implements Rampage N: +N/+N for each blocker beyond the first.
