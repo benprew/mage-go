@@ -92,9 +92,15 @@ including when Scryfall removes rulings. [Scryfall bulk rulings](https://api.scr
 
 ```bash
 make test        # Unit tests.
+make lint        # Format Go files and run all checks.
 go build ./...   # Build check.
 go vet ./...     # Vet.
 ```
+
+Go downloads the tools listed in `go.mod` on first use. Run `make lint` from a
+Git checkout with `xargs` available. It runs `go fix` and `goimports` before the
+checks. To run one check without formatting, use its target, such as
+`make lint-staticcheck` or `make lint-revive`.
 
 `go run ./cmd/aibench` compares the working tree AI with committed `HEAD`. Each run
 resolves and prints the full HEAD commit hash. It copies the committed

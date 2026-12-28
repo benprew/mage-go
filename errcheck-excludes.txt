@@ -1,0 +1,4 @@
+(io.Closer).Close
+fmt.Fprint
+fmt.Fprintf
+fmt.Fprintln

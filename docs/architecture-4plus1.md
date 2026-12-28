@@ -408,7 +408,7 @@ Generated set packages normally contain:
 |--------|-----------------|
 | Test everything | `make test` -> `go test ./...` |
 | Build packages | `make build` -> `go build ./...` |
-| Format/lint/fix | `make lint` -> `modernize -fix`, `golangci-lint fmt`, `golangci-lint run --fix` |
+| Format/lint/fix | `make lint` runs `go fix`, `go tool goimports`, `go vet`, and the linters in `go.mod`. |
 | Build card art tool | `make cardart` |
 
 Engine and card changes follow test-driven development. Card behavior is tested through `gametest.TestGame`; lower-level engine tests live beside `pkg/mage` code. The suite also contains comprehensive-rules-oriented tests grouped by rule chapter, AI/search tests, replay tests, FFI encoder tests and catalog/tool tests.
