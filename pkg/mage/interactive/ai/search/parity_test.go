@@ -8,9 +8,7 @@ package search
 // algorithm without depending on the card registry.
 
 import (
-	"fmt"
 	"math"
-	"strings"
 	"testing"
 	"uuid"
 
@@ -555,21 +553,3 @@ func TestParity_DeclareBlockers_RouteEquivalence(t *testing.T) {
 		t.Fatalf("route score mismatch: short=%.6f want=-deep=%.6f", short.Score, -deep.Score)
 	}
 }
-
-// ── Smoke: a debug-print helper used when failures need investigating ───────
-
-// dumpChain is unused by passing tests; failing-test debugging may call it
-// from the test body. Keep it linked so we don't get an unused-function lint.
-func dumpChain(g *mage.Game, chain []ChainStep) string {
-	if len(chain) == 0 {
-		return "(empty)"
-	}
-	parts := make([]string, len(chain))
-	for i, c := range chain {
-		parts[i] = fmt.Sprintf("%d. %s", i+1, c.String())
-	}
-	_ = g
-	return strings.Join(parts, " | ")
-}
-
-var _ = dumpChain

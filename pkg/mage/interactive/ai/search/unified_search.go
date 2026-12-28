@@ -111,22 +111,6 @@ func blockerSubsetName(g *mage.Game, blk []mage.BlockAssignment) string {
 	return "[" + strings.Join(parts, ", ") + "]"
 }
 
-func Search(g *mage.Game) Result {
-	return SearchAsWithTrace(g, g.ActivePlayerObj().PlayerID(), nil)
-}
-
-func SearchWithTrace(g *mage.Game, trace func(string)) Result {
-	return SearchAsWithTrace(g, g.ActivePlayerObj().PlayerID(), trace)
-}
-
-func SearchAs(g *mage.Game, rootPlayerID uuid.UUID) Result {
-	return SearchAsWithTrace(g, rootPlayerID, nil)
-}
-
-func SearchAsWithTrace(g *mage.Game, rootPlayerID uuid.UUID, trace func(string)) Result {
-	return searchAsWithOptions(g, rootPlayerID, trace, true, DefaultZobrist)
-}
-
 func searchAsWithOptions(g *mage.Game, rootPlayerID uuid.UUID, trace func(string), useTT bool, z *ZobristTables) Result {
 	if g == nil || g.ActivePlayerObj() == nil {
 		return Result{}

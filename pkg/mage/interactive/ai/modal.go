@@ -5,8 +5,6 @@ import (
 	"uuid"
 
 	"github.com/benprew/mage-go/pkg/mage"
-	"github.com/benprew/mage-go/pkg/mage/core"
-	"github.com/benprew/mage-go/pkg/mage/interactive/eval"
 )
 
 // ChooseModeHeuristic selects a mode for a modal spell based on the mode
@@ -19,71 +17,6 @@ func ChooseModeHeuristic(modes []string, life, handSize int) int {
 	for i, mode := range modes {
 		lower := strings.ToLower(mode)
 		score := scoreModeText(lower, life, handSize)
-
-		if score > bestScore {
-			bestScore = score
-			bestMode = i
-		}
-	}
-
-	return bestMode
-}
-
-// ChooseModeWithContext selects a mode using full game state for board-relative
-// evaluation. Falls back to text heuristic when game context is unavailable.
-func ChooseModeWithContext(modes []string, g *mage.Game, playerID uuid.UUID) int {
-	me := g.GetPlayer(playerID)
-	if me == nil {
-		return ChooseModeHeuristic(modes, 20, 3)
-	}
-
-	opponent := g.GetOpponent(playerID)
-	life := me.Life()
-	handSize := len(me.Hand())
-
-	// Count board state for context.
-	myCreatures, oppCreatures := 0, 0
-	for _, perm := range g.AllBattlefield() {
-		if !perm.HasType(core.TypeCreature) {
-			continue
-		}
-		if perm.ControllerID() == playerID {
-			myCreatures++
-		} else if opponent != nil && perm.ControllerID() == opponent.PlayerID() {
-			oppCreatures++
-		}
-	}
-
-	bestMode := 0
-	bestScore := -1
-
-	for i, mode := range modes {
-		lower := strings.ToLower(mode)
-		score := scoreModeText(lower, life, handSize)
-
-		// Board-relative adjustments.
-		if strings.Contains(lower, "destroy") || strings.Contains(lower, "exile") {
-			if oppCreatures > myCreatures {
-				score += 3
-			}
-			if oppCreatures == 0 {
-				score -= 4 // no targets
-			}
-		}
-
-		if strings.Contains(lower, "token") || strings.Contains(lower, "creature") {
-			if strings.Contains(lower, "create") || strings.Contains(lower, "put") {
-				if myCreatures < oppCreatures {
-					score += 2
-				}
-			}
-		}
-
-		if strings.Contains(lower, "damage") || strings.Contains(lower, "deal") {
-			if opponent != nil && opponent.Life() <= 5 {
-				score += 3 // closer to lethal
-			}
-		}
 
 		if score > bestScore {
 			bestScore = score
@@ -210,17 +143,3 @@ func scoreModeText(lower string, life, handSize int) int {
 
 	return score
 }
-
-// ChooseModeForAI picks a mode using game context when available.
-func ChooseModeForAI(modes []string, g *mage.Game, playerID uuid.UUID) int {
-	if g != nil {
-		return ChooseModeWithContext(modes, g, playerID)
-	}
-	return ChooseModeHeuristic(modes, 20, 3)
-}
-
-// Ensure packages are used.
-var (
-	_ = eval.EvalCreatureInGame
-	_ uuid.UUID
-)

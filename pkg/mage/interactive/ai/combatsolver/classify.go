@@ -68,27 +68,6 @@ func ClassifyCombat(card *mage.Card) CombatRole {
 	return role
 }
 
-// ClassifyAbility returns the combat role of an activated ability on a
-// permanent. Same priority logic as ClassifyCombat.
-//
-// Note: many activated abilities require {T} or have one-shot constraints
-// (sacrifice, "once per turn") — those are still combat-eligible so long as
-// the ability is currently activatable. Caller is expected to enumerate via
-// g.GetActivatableAbilities and only invoke ClassifyAbility on the result.
-func ClassifyAbility(def *mage.ActionDefinition) CombatRole {
-	if def == nil || def.Kind() != mage.ActionActivated {
-		return RoleNone
-	}
-	role := RoleNone
-	for _, e := range def.Effects() {
-		r := classifyEffect(e)
-		if rolePriority(r) > rolePriority(role) {
-			role = r
-		}
-	}
-	return role
-}
-
 func classifyEffect(e mage.Effect) CombatRole {
 	if e == nil {
 		return RoleNone

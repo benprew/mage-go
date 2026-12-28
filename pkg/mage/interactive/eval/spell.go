@@ -8,23 +8,13 @@ import (
 )
 
 // ThreatPerMana returns a permanent's threat-per-mana-spent ratio.
-// Uses base stats only. Prefer ThreatPerManaInGame when a *Game is available.
+// It uses the base power and toughness.
 func ThreatPerMana(perm *mage.Permanent) float64 {
 	cmc := perm.Card.ManaCost().CMC()
 	if cmc == 0 {
 		return 0
 	}
 	return float64(EvalCreature(perm)) / float64(cmc)
-}
-
-// ThreatPerManaInGame returns a permanent's threat-per-mana-spent ratio,
-// using CurrentPower/CurrentToughness for accurate continuous-effect-aware scoring.
-func ThreatPerManaInGame(perm *mage.Permanent, g *mage.Game) float64 {
-	cmc := perm.Card.ManaCost().CMC()
-	if cmc == 0 {
-		return 0
-	}
-	return float64(EvalCreatureInGame(perm, g)) / float64(cmc)
 }
 
 // SpellIsWorthless returns true if the spell requires at least one target but

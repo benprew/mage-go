@@ -68,51 +68,6 @@ func New(cfg Config, wp ai.WeightedPersonality) *Strategy {
 	}
 }
 
-// NewAdaptive returns a search-backed strategy that switches between an
-// aggressive and a defensive search based on relative life totals.
-func NewAdaptive(cfg Config) ai.AIStrategy {
-	return &adaptiveStrategy{
-		Aggressive: &Strategy{
-			Config:      cfg,
-			Evaluator:   eval.NewWeightedEvaluator(ai.AggroWeighted.Weights),
-			Personality: ai.AggroWeighted,
-			tt:          NewTranspositionTable(DefaultTTSizeMB),
-			zobrist:     DefaultZobrist,
-		},
-		Defensive: &Strategy{
-			Config:      cfg,
-			Evaluator:   eval.NewWeightedEvaluator(ai.ControlWeighted.Weights),
-			Personality: ai.ControlWeighted,
-			tt:          NewTranspositionTable(DefaultTTSizeMB),
-			zobrist:     DefaultZobrist,
-		},
-	}
-}
-
-type adaptiveStrategy struct {
-	Aggressive ai.AIStrategy
-	Defensive  ai.AIStrategy
-}
-
-func (s *adaptiveStrategy) active(p mage.Player, g *mage.Game) ai.AIStrategy {
-	if eval.DefaultEvaluator(g, p.PlayerID()) >= 0 {
-		return s.Aggressive
-	}
-	return s.Defensive
-}
-
-func (s *adaptiveStrategy) PriorityAction(p mage.Player, g *mage.Game, landsPlayed int, mainPhase bool) interactive.PriorityAction {
-	return s.active(p, g).PriorityAction(p, g, landsPlayed, mainPhase)
-}
-
-func (s *adaptiveStrategy) Attackers(p mage.Player, g *mage.Game) []uuid.UUID {
-	return s.active(p, g).Attackers(p, g)
-}
-
-func (s *adaptiveStrategy) Blockers(p mage.Player, g *mage.Game) []mage.BlockAssignment {
-	return s.active(p, g).Blockers(p, g)
-}
-
 func (s *Strategy) PriorityAction(p mage.Player, g *mage.Game, _ int, _ bool) interactive.PriorityAction {
 	start := time.Now()
 	if skipEarlyStepSearch(g) {

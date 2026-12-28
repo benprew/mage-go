@@ -92,11 +92,6 @@ func New(w ai.WeightedPersonality) *Strategy {
 	return &Strategy{Weights: w, weightsInit: true}
 }
 
-// NewFromOld creates a Strategy from a legacy boolean Personality.
-func NewFromOld(p ai.Personality) *Strategy { //nolint:staticcheck // This is the legacy compatibility constructor.
-	return &Strategy{Personality: p, Weights: p.ToWeighted(), weightsInit: true}
-}
-
 func (s *Strategy) weights() ai.WeightedPersonality {
 	if !s.weightsInit {
 		s.Weights = s.Personality.ToWeighted()
