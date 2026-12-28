@@ -46,8 +46,20 @@ lint-staticcheck:
 lint-unparam:
 	go tool unparam ./cmd/... ./internal/... ./pkg/...
 
+# Python calls the cgo exports directly. Give deadcode a Go reference to each entry point.
 lint-deadcode:
-	go tool deadcode -test ./...
+	@set -eu; \
+	files=$$(go list -compiled -f '{{range .CompiledGoFiles}}{{println .}}{{end}}' ./cmd/pylib); \
+	roots=$$(mktemp cmd/pylib/zz_deadcode_XXXXXX.go); \
+	trap 'rm -f "$$roots"' EXIT; \
+	( cd cmd/pylib; \
+	  printf '//go:build deadcode\n\npackage main\n\nvar deadcodeExports = []any{\n'; \
+	  printf '%s\n' "$$files" | while IFS= read -r file; do \
+	    awk '$$1 == "//go:cgo_export_static" { print $$2 "," }' "$$file"; \
+	  done; \
+	  echo '}'; \
+	) > "$$roots"; \
+	go tool deadcode -test -tags=deadcode ./...
 
 lint-nilaway:
 	go tool nilaway -exclude-test-files ./...
