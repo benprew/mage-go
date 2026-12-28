@@ -162,14 +162,6 @@ func (c *sacrificeMatchingCost) Text() string { return c.text }
 // SacrificeSource sacrifices the source if its resolving controller controls it.
 func SacrificeSource() Effect { return MoveObjects(SourceObject(), ZoneGraveyard, AsSacrifice()) }
 
-// SacrificeTarget makes the selected permanent's controller sacrifice it.
-func SacrificeTarget() Effect {
-	return MoveObjects(legacyFirstReference{}, ZoneGraveyard, AsSacrificeBy(ObjectController(legacyFirstReference{})))
-}
-
-// SacrificeTargetStep provides the same effect for a pipeline.
-func SacrificeTargetStep() Effect { return SacrificeTarget() }
-
 // SacrificeGathered makes the stored permanent's controller sacrifice it.
 func SacrificeGathered(name string) Effect {
 	return MoveObjects(VarObject(name), ZoneGraveyard, AsSacrificeBy(ObjectController(VarObject(name))))

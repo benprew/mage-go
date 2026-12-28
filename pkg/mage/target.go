@@ -855,12 +855,6 @@ func TargetArtifactWithManaValueX() Target {
 	return TargetPermanent(IsCardType(TypeArtifact), ManaValueIs(EqualTo(XValue())))
 }
 
-// TargetArtifactOrEnchantment creates a target that selects an artifact or enchantment on the battlefield.
-// Convenience wrapper for TargetPermanent(Or(IsArtifact, IsEnchantment)).
-func TargetArtifactOrEnchantment() Target {
-	return TargetPermanent(Or(IsArtifact, IsEnchantment))
-}
-
 // SpellOrPermanentTarget targets either a spell on the stack or a permanent
 // on the battlefield.
 type SpellOrPermanentTarget struct {

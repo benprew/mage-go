@@ -3,7 +3,7 @@ package gametest
 // Engine tests for type-granting / subtype-changing continuous effects
 // (CR 614 layer 4) and color-changing continuous effects (CR 614 layer 5).
 // Covers GrantSubTypeToControlled (Allosaurus Shepherd static),
-// GrantSubTypeToAll, GrantSubTypeToTarget, BecomesSubType (Wishful Merfolk),
+// GrantSubTypeToTarget, BecomesSubType (Wishful Merfolk),
 // and BecomesColor (Scuttlemutt).
 
 import (

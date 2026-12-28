@@ -243,22 +243,6 @@ func ManaSpentToCast(obj *StackObject) int {
 	return n
 }
 
-// ManaSpentForSpellEvent returns the mana spent to cast the spell in a cast event.
-// If the spell has left the stack, it returns zero.
-func ManaSpentForSpellEvent(evt *GameEvent, g GameReader) int {
-	return ManaSpentToCast(stackSpellForCastEvent(evt, g))
-}
-
-// WheneverYouCastSpellWithManaSpent is a trigger shorthand: fires whenever
-// the controller casts a spell of any type matching `filters`. The effect
-// closure runs in a normal stack-effect context, but it can read the mana
-// spent through the cast context — typical use is to wrap the closure in a
-// FuncEffect that calls Game.ResolvingCastContext() or to pass the mana
-// amount via OpusEffect / IncrementEffect.
-func WheneverYouCastSpellWithManaSpent(effect Effect, optional bool, filters ...ObjectFilter) *GenericTriggered {
-	return WheneverYouCastSpellTrigger(effect, optional, filters...)
-}
-
 // OpusEffect builds an Effect that runs `fn` with the total mana that was
 // spent to cast the triggering spell, looked up via ResolvingCastContext.
 // (Opus triggers are non-targeted; the closure receives the mana value, the

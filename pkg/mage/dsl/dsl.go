@@ -126,7 +126,6 @@ type (
 	SourceAttackedOrBlockedThisTurn        = mage.SourceAttackedOrBlockedThisTurn
 	SpellCastIsType                        = mage.SpellCastIsType
 	OpponentCastNthSpellOfType             = mage.OpponentCastNthSpellOfType
-	OpponentCastSpellOfType                = mage.OpponentCastSpellOfType
 	EventTargetIsSelf                      = mage.EventTargetIsSelf
 	EventSourceHasSubType                  = mage.EventSourceHasSubType
 	AttachedToIsEventSourceNoTapCost       = mage.AttachedToIsEventSourceNoTapCost

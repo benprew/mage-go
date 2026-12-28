@@ -388,7 +388,6 @@ type damagePreventionRule struct {
 	from       ObjectFilter
 	to         ObjectFilter
 	toPlayerID uuid.UUID
-	oneShot    bool
 	combatOnly bool
 	playerOnly bool
 }
@@ -413,13 +412,6 @@ func WithTo(to ObjectFilter) damagePreventionRuleOption {
 func WithToPlayer(playerID uuid.UUID) damagePreventionRuleOption {
 	return func(dpr *damagePreventionRule) {
 		dpr.toPlayerID = playerID
-	}
-}
-
-// WithOneShot marks a rule as consumed after first match.
-func WithOneShot(oneshot bool) damagePreventionRuleOption {
-	return func(dpr *damagePreventionRule) {
-		dpr.oneShot = oneshot
 	}
 }
 

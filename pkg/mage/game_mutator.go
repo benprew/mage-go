@@ -782,7 +782,6 @@ func (g *Game) AddDamagePreventionRule(opts ...damagePreventionRuleOption) {
 		from:       dpr.from,
 		to:         dpr.to,
 		toPlayerID: dpr.toPlayerID,
-		oneShot:    dpr.oneShot,
 		combatOnly: dpr.combatOnly,
 		playerOnly: dpr.playerOnly,
 	})

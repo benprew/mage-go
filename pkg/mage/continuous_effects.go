@@ -200,33 +200,6 @@ func AssignsDamageEqualToToughnessForCreaturesYouControl() ContinuousEffect {
 	})
 }
 
-// AssignsDamageEqualToToughnessSelf grants AttrAssignsDamageEqualToToughness
-// to the source permanent itself. Used by Doran the Siege Tower-style cards
-// where only the source assigns toughness instead of power.
-func AssignsDamageEqualToToughnessSelf() ContinuousEffect {
-	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
-		g.effects.GrantAttr(sourceID, AttrAssignsDamageEqualToToughness)
-		return nil
-	})
-}
-
-// PreventActivationsOfMatching creates a continuous effect that stops non-mana
-// activated abilities from being activated for permanents matching filter.
-// Used by static effects like "Activated abilities of artifacts your opponents
-// control can't be activated" — pass an opponent-scoped filter.
-func PreventActivationsOfMatching(filter ObjectFilter) ContinuousEffect {
-	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
-		ability := abilityContextForSource(g, sourceID)
-		for _, p := range g.zones.battlefield {
-			if !filter.Match(p, g, ability) {
-				continue
-			}
-			g.effects.GrantAttr(p.ID(), AttrCantActivateNonManaAbilities)
-		}
-		return nil
-	})
-}
-
 // RemoveKeywordFromAttached creates a continuous effect removing a keyword from the attached creature.
 func RemoveKeywordFromAttached(kw Keyword, at AttachType) ContinuousEffect {
 	return AttachedEffect(LayerAbility, func(g *Game, source, target *Permanent) error {
@@ -1733,24 +1706,6 @@ func BodyguardContinuous() ContinuousEffect {
 	}, SourceUntapped)
 }
 
-// PersonalIncarnationRedirect creates a continuous effect for Personal Incarnation.
-// Redirects ALL damage from a player to Personal Incarnation (unlike Veteran Bodyguard
-// which only redirects combat damage).
-func PersonalIncarnationRedirect() ContinuousEffect {
-	return FuncContinuousEffect(LayerAbility, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
-		src := g.FindPermanent(sourceID)
-		if src == nil {
-			return nil
-		}
-		g.effects.AddCycleReplacement(&playerToCreatureRedirectReplacement{
-			sourceID:       sourceID,
-			controllerID:   src.ControllerID(),
-			redirectPermID: src.ID(),
-		})
-		return nil
-	})
-}
-
 // ---------------------------------------------------------------------------
 // Source conditions (predicates for conditional continuous effects)
 // ---------------------------------------------------------------------------
@@ -2032,21 +1987,6 @@ func GrantSubTypeToControlled(subtype string, filter ObjectFilter) ContinuousEff
 			}
 			p = g.MutablePermanent(p.ID())
 			if p == nil {
-				continue
-			}
-			addSubTypeAddition(p, subtype)
-		}
-		return nil
-	})
-}
-
-// GrantSubTypeToAll grants a subtype to all permanents matching the filter
-// (no controller restriction). Operates at LayerType.
-func GrantSubTypeToAll(subtype string, filter ObjectFilter) ContinuousEffect {
-	return FuncContinuousEffect(LayerType, WhileOnBattlefield, func(g *Game, sourceID uuid.UUID) error {
-		for _, p := range g.FilterBattlefield(filter, abilityContextForSource(g, sourceID)) {
-			p = g.MutablePermanent(p.ID())
-			if p == nil || !p.supportsSubtypeFamily(SubtypeCreature) {
 				continue
 			}
 			addSubTypeAddition(p, subtype)

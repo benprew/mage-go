@@ -129,15 +129,6 @@ func SpellHasKeyword(kw Attr) SpellPredicate {
 	}
 }
 
-// SpellIsSelf matches only the very card that registered the reducer (used by
-// activated/triggered abilities that grant their owner card a cost reduction).
-// Compares card IDs — the casting card must be the same Card instance.
-func SpellIsSelf() SpellPredicate {
-	return func(_ *Game, _ uuid.UUID, c *Card, sourceID uuid.UUID) bool {
-		return c.ID() == sourceID
-	}
-}
-
 // SpellSubTypeMatchesChosen matches spells whose card has a subtype equal to
 // the source permanent's ChosenSubtype field (Herald's Horn pattern).
 func SpellSubTypeMatchesChosen() SpellPredicate {
@@ -212,21 +203,6 @@ func CondControlsMatching(f ObjectFilter) SpellCondition {
 			}
 		}
 		return false
-	}
-}
-
-// CondAnd combines conditions with logical AND. A nil entry is ignored.
-func CondAnd(cs ...SpellCondition) SpellCondition {
-	return func(g *Game, controller uuid.UUID, c *Card, sourceID uuid.UUID) bool {
-		for _, cd := range cs {
-			if cd == nil {
-				continue
-			}
-			if !cd(g, controller, c, sourceID) {
-				return false
-			}
-		}
-		return true
 	}
 }
 
@@ -422,13 +398,6 @@ func SelfCostReduction(amount SpellAmount, condition SpellCondition) *SelfCostRe
 		Amount:    amount,
 		Condition: condition,
 	}
-}
-
-// SelfCostReductionLabeled is like SelfCostReduction but with a debug label.
-func SelfCostReductionLabeled(label string, amount SpellAmount, condition SpellCondition) *SelfCostReductionAbility {
-	a := SelfCostReduction(amount, condition)
-	a.Label = label
-	return a
 }
 
 // WithTargetConditionalCostReduction attaches a self cost-reduction ability

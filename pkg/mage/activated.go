@@ -100,16 +100,6 @@ func WithAIHint(hint AIHint) ActionOption {
 	}
 }
 
-// WithTiming sets the timing rule for an action.
-func WithTiming(rule TimingRule) ActionOption {
-	return func(a *ActionDefinition) { a.timing = rule }
-}
-
-// WithStepTiming restricts an action to a specific step.
-func WithStepTiming(step PhaseStep) ActionOption {
-	return WithStepOnly(step)
-}
-
 // WithSorcerySpeed marks an activated ability as "activate only as a sorcery"
 // (CR 602.5d). ActivateAbilityByIndex enforces the timing restriction.
 func WithSorcerySpeed() ActionOption {
@@ -181,11 +171,6 @@ func WithActivationCondition(cond ActivationCondition) ActionOption {
 // WithActivationLimit applies activation limits to an action.
 func WithActivationLimit(limits ActivationLimits) ActionOption {
 	return func(a *ActionDefinition) { a.limits = limits }
-}
-
-// WithActivationPermission applies activation permissions to an action.
-func WithActivationPermission(permission ActivationPermission) ActionOption {
-	return func(a *ActionDefinition) { a.permission = permission }
 }
 
 // WithActivationZone restricts the zone from which an activated ability may be activated.

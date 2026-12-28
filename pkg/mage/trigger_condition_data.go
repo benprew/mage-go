@@ -577,15 +577,6 @@ func (EventTargetIsSelfFirstTimeThisTurn) CheckTriggerCond(evt *GameEvent, g Gam
 	return g.TimesTargetedThisTurn(sourceID) == 1
 }
 
-// EventBecomesTargetSourceIsNotSelf checks that the event was caused by a
-// spell or ability whose source is not the trigger's own source (so a creature
-// doesn't trigger when it targets itself with its own ability).
-type EventBecomesTargetSourceIsNotSelf struct{}
-
-func (EventBecomesTargetSourceIsNotSelf) CheckTriggerCond(evt *GameEvent, _ GameReader, sourceID, _ uuid.UUID) bool {
-	return evt.SourceID != sourceID
-}
-
 // ---------------------------------------------------------------------------
 // Battlefield state predicates
 // ---------------------------------------------------------------------------
@@ -648,32 +639,6 @@ type SpellCastIsType struct {
 }
 
 func (c SpellCastIsType) CheckTriggerCond(evt *GameEvent, g GameReader, _, _ uuid.UUID) bool {
-	card := g.FindCardAnywhere(evt.SourceID)
-	return card != nil && card.HasType(c.Type)
-}
-
-// OpponentCastSpellOfType checks that an opponent cast a spell of a given type.
-type OpponentCastSpellOfType struct {
-	Type CardType
-}
-
-func (c OpponentCastSpellOfType) CheckTriggerCond(evt *GameEvent, g GameReader, _, controllerID uuid.UUID) bool {
-	if evt.PlayerID == controllerID {
-		return false
-	}
-	card := g.FindCardAnywhere(evt.SourceID)
-	return card != nil && card.HasType(c.Type)
-}
-
-// ControllerCastSpellOfType checks that the controller cast a spell of a given type.
-type ControllerCastSpellOfType struct {
-	Type CardType
-}
-
-func (c ControllerCastSpellOfType) CheckTriggerCond(evt *GameEvent, g GameReader, _, controllerID uuid.UUID) bool {
-	if evt.PlayerID != controllerID {
-		return false
-	}
 	card := g.FindCardAnywhere(evt.SourceID)
 	return card != nil && card.HasType(c.Type)
 }

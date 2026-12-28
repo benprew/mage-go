@@ -164,11 +164,6 @@ func (d *CardDefinition) CastCondition() GameCondition { return d.castCondition 
 // schedules its permanent to be sacrificed at the next cleanup step.
 func (d *CardDefinition) HasFlashSacrifice() bool { return d.flashSacrifice }
 
-// NewCardFromDefinition creates an owned instance of a shared printed face.
-func NewCardFromDefinition(definition *CardDefinition, owner uuid.UUID) *Card {
-	return definition.NewInstance(owner)
-}
-
 func (d *CardDefinition) OracleText() string        { return d.oracleText }
 func (d *CardDefinition) BaseLoyalty() int          { return d.baseLoyalty }
 func (d *CardDefinition) PowerIsStar() bool         { return d.powerStar }

@@ -389,15 +389,6 @@ func PreventBlockingIfAttackerControlsAsManyOrMore(filter ObjectFilter) Continuo
 	return revokeCombatAttrByCountComparison(filter, AttrCanBlock, true)
 }
 
-// PowerLessOrEqual returns a ObjectFilter matching creatures whose current
-// power is <= n. Useful for "can't be blocked by creatures with power N or
-// less" (Ghirapur Guide).
-func PowerLessOrEqual(n int) ObjectFilter {
-	filter := And(IsCreature, HasPowerLTE(n))
-	filter.label = "power " + strconv.Itoa(n) + " or less"
-	return filter
-}
-
 // PowerGreaterThan returns a ObjectFilter matching creatures whose current
 // power is > n. The natural complement for "can't be blocked except by
 // creatures with power N+1 or greater" expressions.

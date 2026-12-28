@@ -48,8 +48,8 @@
 // Construction options and characteristic setters create a private definition.
 // They do not change another card or a published definition. Factory registration
 // finalizes the printed face after the factory completes.
-// [NewCard], [NewCardFromDefinition], and [CardDefinition.NewInstance] create
-// identities from shared definitions. The last two also assign an owner.
+// [NewCard] and [CardDefinition.NewInstance] create
+// identities from shared definitions. NewInstance also assigns an owner.
 // [Registry.RegisterDefinition] and [Registry.RegisterDefinitions] publish
 // definitions. Batch registration checks all conflicts before publication.
 // The pkg/mage/mtgish package owns its JSON schema, parser, and compiler.
@@ -276,7 +276,7 @@
 // # Sacrifice
 //
 // [Sacrifice] executes a sacrifice action. It emits a zone-change event and an
-// [EvtSacrifice] event. [SacrificeSource], [SacrificeTarget], and
+// [EvtSacrifice] event. [SacrificeSource] and
 // [SacrificeGathered] provide resolving effects. [SacrificeSourceCost] and
 // [SacrificeMatchingCost] provide activation costs. Sacrifice costs record the
 // identifier of the sacrificed object. Resolving effects can read the

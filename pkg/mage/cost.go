@@ -864,32 +864,20 @@ func (c *exileMatchingCardFromGraveyardCost) Text() string {
 
 // returnToHandCost requires returning a permanent you control to its owner's hand.
 type returnToHandCost struct {
-	filter        *ObjectFilter
-	includeSource bool
-	text          string
-}
-
-// ReturnToHandCost creates a cost that requires bouncing a permanent you control to hand.
-// Pass nil for filter to allow any permanent.
-func ReturnToHandCost(filter *ObjectFilter) Cost {
-	return &returnToHandCost{filter: filter}
+	filter ObjectFilter
+	text   string
 }
 
 // ReturnMatchingToHandCost creates a cost that returns a matching permanent that
 // the controller controls to its owner's hand, including the source.
 func ReturnMatchingToHandCost(filter ObjectFilter, text string) Cost {
-	f := filter
-	return &returnToHandCost{filter: &f, includeSource: true, text: text}
-}
-
-func (c *returnToHandCost) matchFilter(p *Permanent, g *Game, ability AbilityContext) bool {
-	return c.filter == nil || c.filter.Match(p, g, ability)
+	return &returnToHandCost{filter: filter, text: text}
 }
 
 func (c *returnToHandCost) CanPay(sourceID, controller uuid.UUID, g *Game) bool {
 	ability := AbilityContext{SourceID: sourceID, Controller: controller}
 	for _, p := range g.zones.battlefield {
-		if p.ControllerID() == controller && (c.includeSource || p.ID() != sourceID) && c.matchFilter(p, g, ability) {
+		if p.ControllerID() == controller && c.filter.Match(p, g, ability) {
 			return true
 		}
 	}
@@ -900,7 +888,7 @@ func (c *returnToHandCost) Pay(sourceID, controller uuid.UUID, g *Game) error {
 	ability := AbilityContext{SourceID: sourceID, Controller: controller}
 	var candidates []*Permanent
 	for _, p := range g.zones.battlefield {
-		if !p.PhasedOut && p.ControllerID() == controller && (c.includeSource || p.ID() != sourceID) && c.matchFilter(p, g, ability) {
+		if !p.PhasedOut && p.ControllerID() == controller && c.filter.Match(p, g, ability) {
 			candidates = append(candidates, p)
 		}
 	}

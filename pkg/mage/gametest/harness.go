@@ -1588,23 +1588,3 @@ func (tg *TestGame) AssertAnteCount(p PlayerRef, name string, want int) {
 		tg.t.Errorf("AssertAnteCount(%v, %s): got %d, want %d", p, name, got, want)
 	}
 }
-
-// AssertOwnedAnteCount checks the shared ante zone for cards with the given
-// name and current owner.
-func (tg *TestGame) AssertOwnedAnteCount(p PlayerRef, name string, want int) {
-	tg.t.Helper()
-	cards, err := tg.AnteCardsOwnedBy(tg.getPlayerID(p))
-	if err != nil {
-		tg.t.Errorf("AssertOwnedAnteCount(%v, %s): %v", p, name, err)
-		return
-	}
-	got := 0
-	for _, c := range cards {
-		if c.Name() == name {
-			got++
-		}
-	}
-	if got != want {
-		tg.t.Errorf("AssertOwnedAnteCount(%v, %s): got %d, want %d", p, name, got, want)
-	}
-}

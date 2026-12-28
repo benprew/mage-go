@@ -189,11 +189,6 @@ func (r *Registry) RegisteredCardNames() []string {
 	return names
 }
 
-// RegisterDefinition adds an immutable definition to the default registry.
-func RegisterDefinition(definition *CardDefinition) error {
-	return DefaultRegistry.RegisterDefinition(definition)
-}
-
 // CreateInstance creates an owned instance from a definition in the default registry.
 func CreateInstance(name string, owner uuid.UUID) (*Card, error) {
 	return DefaultRegistry.CreateInstance(name, owner)

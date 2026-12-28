@@ -652,19 +652,6 @@ func WheneverYouGainLifeTrigger(effect Effect, optional bool) *GenericTriggered 
 		SetConditionData(EventPlayerIsController{})
 }
 
-// WheneverPlayerGainsLifeTrigger fires whenever any player gains life.
-// evt.PlayerID identifies the gaining player; evt.Amount is the amount gained.
-func WheneverPlayerGainsLifeTrigger(effect Effect, optional bool) *GenericTriggered {
-	return NewTriggered(EvtLifeGained, optional, effect)
-}
-
-// WheneverYouLoseLifeTrigger fires whenever the controller loses life
-// (CR 119.9). evt.Amount is the amount lost.
-func WheneverYouLoseLifeTrigger(effect Effect, optional bool) *GenericTriggered {
-	return NewTriggered(EvtLifeLost, optional, effect).
-		SetConditionData(EventPlayerIsController{})
-}
-
 // WheneverOpponentLosesLifeTrigger fires whenever an opponent loses life
 // (CR 119.9; used by Exquisite Blood). evt.Amount is the amount lost.
 func WheneverOpponentLosesLifeTrigger(effect Effect, optional bool) *GenericTriggered {
@@ -678,23 +665,11 @@ func WheneverPlayerLosesLifeTrigger(effect Effect, optional bool) *GenericTrigge
 	return NewTriggered(EvtLifeLost, optional, effect)
 }
 
-// WheneverPlayerDiscardsTrigger fires whenever any player discards a card.
-// evt.PlayerID is the discarding player; evt.SourceID is the discarded card ID.
-func WheneverPlayerDiscardsTrigger(effect Effect, optional bool) *GenericTriggered {
-	return NewTriggered(EvtDiscard, optional, effect)
-}
-
 // WheneverOpponentDiscardsTrigger fires whenever an opponent discards a card
 // (used by Fell Specter, Sangromancer).
 func WheneverOpponentDiscardsTrigger(effect Effect, optional bool) *GenericTriggered {
 	return NewTriggered(EvtDiscard, optional, effect).
 		SetConditionData(EventPlayerIsOpponent{})
-}
-
-// WheneverYouDiscardTrigger fires whenever the controller discards a card.
-func WheneverYouDiscardTrigger(effect Effect, optional bool) *GenericTriggered {
-	return NewTriggered(EvtDiscard, optional, effect).
-		SetConditionData(EventPlayerIsController{})
 }
 
 // WheneverYouSacrificeAnotherCreatureTrigger fires whenever the controller
@@ -717,16 +692,6 @@ func WheneverYouSacrificeCreatureTrigger(effect Effect, optional bool) *GenericT
 		SetConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
 			EventPlayerIsController{},
 			EventSacrificedPermanentIsCreature{},
-		}})
-}
-
-// WheneverYouSacrificeTrigger fires whenever the controller sacrifices any
-// permanent (creature or otherwise), excluding the source itself.
-func WheneverYouSacrificeTrigger(effect Effect, optional bool) *GenericTriggered {
-	return NewTriggered(EvtSacrifice, optional, effect).
-		SetConditionData(AndTriggerCond{Conditions: []TriggerConditionData{
-			EventPlayerIsController{},
-			EventSourceNotSelf{},
 		}})
 }
 

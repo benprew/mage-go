@@ -125,18 +125,6 @@ func ProtectionFromSubType(subtype string) *ProtectionAbility {
 	}
 }
 
-// ProtectionFromAll creates a static ability granting protection from everything
-// (e.g. Progenitus). Matches all objects.
-func ProtectionFromAll() *ProtectionAbility {
-	return &ProtectionAbility{
-		id:          uuid.New(),
-		abilityType: AbilityStatic,
-		Filter: CharacteristicFilter("everything", func(ObjectView, GameReader) bool {
-			return true
-		}),
-	}
-}
-
 // Blocks returns true if this protection prevents interaction with the given card.
 func (pa *ProtectionAbility) Blocks(card *Card) bool {
 	if pa.exempts(card) {
